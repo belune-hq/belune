@@ -110,7 +110,9 @@ func TestRealStack_WAF_TheSwitchReachesCaddy(t *testing.T) {
 	blocking := wafRouteJSON(t, adminURL)
 	assert.Contains(t, blocking, "ctl:ruleEngine=On")
 	assert.Contains(t, blocking, `waf-a\\.belune\\.local`)
-	assert.NotContains(t, blocking, "waf-dash")
+	// Only the directives: the route's matcher names the dashboard on purpose, in
+	// the `not` that keeps a wildcard application domain from inspecting it (#138).
+	assert.NotContains(t, wafRouteDirectives(t, adminURL), "waf-dash")
 	_, err = pool.Exec(ctx, `UPDATE applications SET waf_blocking = FALSE WHERE id = $1`, app.ID)
 	require.NoError(t, err)
 	pass()
@@ -146,6 +148,25 @@ func wafRouteJSON(t *testing.T, adminURL string) string {
 	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(resp.Body)
 	return string(b)
+}
+
+// wafRouteDirectives reads back the SecLang the WAF route's handlers carry: the
+// rules themselves, without the matchers around them.
+func wafRouteDirectives(t *testing.T, adminURL string) string {
+	t.Helper()
+	var route struct {
+		Handle []struct {
+			Directives string `json:"directives"`
+		} `json:"handle"`
+	}
+	body := wafRouteJSON(t, adminURL)
+	require.NoError(t, json.Unmarshal([]byte(body), &route), body)
+	var out string
+	for _, h := range route.Handle {
+		out += h.Directives
+	}
+	require.NotEmpty(t, out, "the WAF route carries no directives: %s", body)
+	return out
 }
 
 // wafRouteHosts reads the WAF route's host matcher back from Caddy.

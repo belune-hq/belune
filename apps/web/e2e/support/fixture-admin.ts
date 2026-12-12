@@ -29,10 +29,9 @@ export async function createFixtureAdmin(
   return { id: user.id, email, password };
 }
 
-export async function signInFixtureAdmin(
+async function submitLogin(
   page: Page,
   actor: Awaited<ReturnType<typeof createFixtureAdmin>>,
-  origin: string,
 ) {
   await page.goto("/login");
   await page.locator("#email").fill(actor.email);
@@ -43,7 +42,36 @@ export async function signInFixtureAdmin(
       response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  const response = await login;
+  return login;
+}
+
+// The drill signs in six times from one address against a limit of five a
+// minute, and httprate's windows start when Belune boots, so whether the last
+// sign-in lands in a fresh window is timing. Waiting out the limiter's own
+// Retry-After respects the limit instead of switching it off. The extra 10s is
+// arithmetic, not slack: httprate rounds a sliding-window rate, and a retry
+// less than 6s into the next window still rounds to the full five. A rejected
+// attempt does not count against the limit, so one wait is enough.
+const LIMIT_MARGIN_SECONDS = 10;
+
+export async function signInFixtureAdmin(
+  page: Page,
+  actor: Awaited<ReturnType<typeof createFixtureAdmin>>,
+  origin: string,
+) {
+  let response = await submitLogin(page, actor);
+  let waitedSeconds = 0;
+  if (response.status() === 429) {
+    const retryAfter = Number(response.headers()["retry-after"]);
+    expect(
+      retryAfter,
+      "a 429 from the login limiter names its own wait",
+    ).toBeGreaterThan(0);
+    waitedSeconds = retryAfter + LIMIT_MARGIN_SECONDS;
+    console.log(`Login limited; waiting ${waitedSeconds}s as Retry-After asks`);
+    await page.waitForTimeout(waitedSeconds * 1000);
+    response = await submitLogin(page, actor);
+  }
   expect(
     response.status(),
     "fixture login must respect the real IP limit",
@@ -58,6 +86,7 @@ export async function signInFixtureAdmin(
     origin,
     status: response.status(),
     remaining: response.headers()["x-ratelimit-remaining"],
+    waitedSeconds,
   };
   console.log("Fixture login budget:", budget);
   return budget;

@@ -68,6 +68,10 @@ export const queryKeys = {
         "host-mounts",
       ] as const,
   },
+  appPorts: {
+    all: (projectId: string, applicationId: string) =>
+      ["projects", projectId, "applications", applicationId, "ports"] as const,
+  },
   processTypes: {
     all: (projectId: string, applicationId: string) =>
       [

@@ -138,6 +138,33 @@ export interface ApplicationHostMount {
   created_at: string;
 }
 
+export type AppPortProtocol = "tcp" | "udp";
+export type AppPortAccess = "local" | "public";
+
+export interface ApplicationPort {
+  id?: string;
+  protocol: AppPortProtocol;
+  host_port: number;
+  container_port: number;
+  access: AppPortAccess;
+  allow_cidrs: string[];
+  created_at?: string;
+}
+
+/** What the port proxy container is doing, read from Docker (no column stores it). */
+export interface AppPortProxyState {
+  state: "none" | "starting" | "running" | "restarting" | "failed" | "unknown";
+  error: string;
+}
+
+export interface ApplicationPorts {
+  /** False only when Caddy is KNOWN to lack the layer4 module. */
+  available: boolean;
+  capability: "available" | "unavailable" | "unknown";
+  ports: ApplicationPort[];
+  proxy: AppPortProxyState;
+}
+
 export interface ApplicationVolume {
   external_name?: string | null;
   id: string;

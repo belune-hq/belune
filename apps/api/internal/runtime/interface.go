@@ -452,6 +452,10 @@ type NetworkInfo struct {
 	Containers []NetworkContainer
 	// Subnets are the network's address ranges (IPAM), as CIDRs.
 	Subnets []string
+	// Gateways are the networks' gateway addresses (IPAM), as bare IPs. Traffic that
+	// Docker's userland proxy forwards (a client on loopback, or an IPv6 client
+	// reaching an IPv4 container) arrives from the gateway, not from the client.
+	Gateways []string
 }
 
 // DockerSystemInfo is a trimmed view of `docker info` for the overview page.

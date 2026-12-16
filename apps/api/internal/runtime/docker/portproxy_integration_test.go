@@ -84,7 +84,9 @@ func (r *proxyRig) proxy(t *testing.T, alias string, ports []appports.Port) stri
 	t.Helper()
 	validated, err := appports.Validate(ports)
 	require.NoError(t, err)
-	cfg, _, err := portproxy.ContainerConfig(uniqueName(t, "pp"), caddyImageName(), r.network, "11111111-1111-4111-8111-111111111111", alias, validated)
+	gateways, err := portproxy.Gateways(context.Background(), r.c, r.network)
+	require.NoError(t, err)
+	cfg, _, err := portproxy.ContainerConfig(uniqueName(t, "pp"), caddyImageName(), r.network, "11111111-1111-4111-8111-111111111111", alias, gateways, validated)
 	require.NoError(t, err)
 	return r.run(t, cfg)
 }
@@ -282,7 +284,7 @@ func TestPortProxyHostPortInUseSurfacesDockersError(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	cfg, _, err := portproxy.ContainerConfig(uniqueName(t, "pp2"), caddyImageName(), r.network, "11111111-1111-4111-8111-111111111111", alias,
+	cfg, _, err := portproxy.ContainerConfig(uniqueName(t, "pp2"), caddyImageName(), r.network, "11111111-1111-4111-8111-111111111111", alias, nil,
 		[]appports.Port{tcpPort(port, 8080, "local")})
 	require.NoError(t, err)
 	id, err := r.c.CreateContainer(ctx, cfg)
@@ -302,4 +304,45 @@ func TestPortProxyHostPortInUseSurfacesDockersError(t *testing.T) {
 	missing, err := r.c.InspectContainerState(ctx, uniqueName(t, "nope"))
 	require.NoError(t, err)
 	assert.Nil(t, missing, "an absent container is (nil, nil), not an error")
+}
+
+// ⛔ Docker's userland proxy forwards a loopback client FROM the network's gateway. An
+// allowlist that contains the gateway (here: the network's own subnet) would admit it
+// without naming it; the gateway guard must refuse it, while an explicit allow-everyone
+// still serves it.
+//
+// ⚠️ Only a Linux daemon forwards loopback traffic as the gateway. Docker Desktop and
+// OrbStack on a Mac deliver it from some other address, where this test passes with or
+// without the guard; CI is where it can fail. Verified by hand on a Linux daemon
+// (docker:dind): without the guard the loopback request is served, with it it is refused.
+func TestPortProxyAllowlistContainingTheGatewayDoesNotAdmitLoopback(t *testing.T) {
+	r := newProxyRig(t)
+	alias := uniqueName(t, "alias")
+	r.httpUpstream(t, alias, "hello-gw")
+
+	nets, err := r.c.ListNetworks(context.Background())
+	require.NoError(t, err)
+	var subnets []string
+	for _, n := range nets {
+		if n.Name == r.network {
+			subnets = n.Subnets
+		}
+	}
+	require.NotEmpty(t, subnets, "the test network has a subnet")
+
+	guarded, everyone := freeTCPPort(t), freeTCPPort(t)
+	r.proxy(t, alias, []appports.Port{tcpPort(everyone, 8080, "public", "0.0.0.0/0")})
+	r.proxy(t, alias, []appports.Port{tcpPort(guarded, 8080, "public", subnets...)})
+
+	eventuallyGet(t, everyone, "hello-gw")
+	require.Eventually(t, func() bool {
+		conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", guarded), time.Second)
+		if err != nil {
+			return false
+		}
+		_ = conn.Close()
+		return true
+	}, 45*time.Second, 300*time.Millisecond, "the guarded proxy never published its port")
+	body, err := get(guarded)
+	assert.Error(t, err, "a loopback client arrives as the gateway and was never named by the allowlist; got %q", body)
 }

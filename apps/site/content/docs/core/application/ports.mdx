@@ -43,6 +43,8 @@ Docker publishes ports **past the host firewall**. A `ufw` rule denying the port
 
 Clients outside the allowlist can open a connection, but it is closed at once without reaching the application.
 
+The allowlist matches the address the server sees. Traffic that Docker forwards itself, such as a client on the server's own loopback, or an IPv6 client reaching an application that listens on IPv4, arrives from Docker's network gateway instead of from the client. Belune refuses it on any port whose allowlist is narrower than everyone, even when a range in the allowlist would contain the gateway. Only an explicit `0.0.0.0/0` admits it.
+
 ## Examples
 
 A **Minecraft** server: protocol TCP, server port `25565`, application port `25565`, **Public**, allowlist the addresses of your players, or `0.0.0.0/0` for an open server.

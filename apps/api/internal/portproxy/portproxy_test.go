@@ -1,6 +1,7 @@
 package portproxy
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -21,7 +22,7 @@ func samplePorts() []appports.Port {
 
 func render(t *testing.T, ports []appports.Port) map[string]any {
 	t.Helper()
-	b, err := RenderConfig("my-app", ports)
+	b, err := RenderConfig("my-app", ports, nil)
 	require.NoError(t, err)
 	var out map[string]any
 	require.NoError(t, json.Unmarshal(b, &out))
@@ -64,7 +65,7 @@ func TestRenderConfig_PublicPortsCarryTheAllowlistAndLocalOnesNone(t *testing.T)
 }
 
 func TestRenderConfig_RefusesAPublicPortWithoutAnAllowlist(t *testing.T) {
-	_, err := RenderConfig("my-app", []appports.Port{{Protocol: "tcp", HostPort: 1000, ContainerPort: 1, Access: "public"}})
+	_, err := RenderConfig("my-app", []appports.Port{{Protocol: "tcp", HostPort: 1000, ContainerPort: 1, Access: "public"}}, nil)
 	require.Error(t, err, "rendering must never turn a missing allowlist into an open listener")
 }
 
@@ -76,7 +77,7 @@ func TestBindings_LocalIsLoopbackPublicIsEveryInterface(t *testing.T) {
 }
 
 func TestContainerConfig_Hardening_And_NoApplicationIDLabel(t *testing.T) {
-	cfg, hash, err := ContainerConfig("my-app-ports", "sha256:abc", "belune-proj", "11111111-1111-4111-8111-111111111111", "my-app", samplePorts())
+	cfg, hash, err := ContainerConfig("my-app-ports", "sha256:abc", "belune-proj", "11111111-1111-4111-8111-111111111111", "my-app", nil, samplePorts())
 	require.NoError(t, err)
 	assert.Equal(t, "sha256:abc", cfg.Image)
 	assert.Equal(t, []string{"ALL"}, cfg.CapDrop)
@@ -93,7 +94,7 @@ func TestContainerConfig_Hardening_And_NoApplicationIDLabel(t *testing.T) {
 
 func TestConfigHash_ChangesWithAnythingThatMakesTheProxyStale(t *testing.T) {
 	base := func(ports []appports.Port, image string) string {
-		_, h, err := ContainerConfig("n", image, "net", "id", "my-app", ports)
+		_, h, err := ContainerConfig("n", image, "net", "id", "my-app", nil, ports)
 		require.NoError(t, err)
 		return h
 	}
@@ -129,3 +130,45 @@ func TestDescribe(t *testing.T) {
 	assert.Equal(t, State{State: StateFailed, Error: "port is already allocated"}, failed, "Docker's own words")
 	assert.Equal(t, "exited with code 2", Describe(&runtime.ContainerState{Status: "exited", ExitCode: 2}).Error)
 }
+
+// ⛔ Docker's userland proxy forwards a loopback client, or an IPv6 client reaching an
+// IPv4 container, FROM the network gateway. An allowlist narrower than "everyone" that
+// contains the gateway would admit them without naming them.
+func TestRenderConfig_RestrictedAllowlistsGuardAgainstTheGateway(t *testing.T) {
+	ports := []appports.Port{
+		{Protocol: "tcp", HostPort: 1000, ContainerPort: 1, Access: "public", AllowCIDRs: []string{"172.16.0.0/12", "10.0.0.0/8"}},
+		{Protocol: "tcp", HostPort: 1001, ContainerPort: 1, Access: "public", AllowCIDRs: []string{"0.0.0.0/0", "::/0"}},
+	}
+	b, err := RenderConfig("my-app", ports, []string{"172.20.0.1"})
+	require.NoError(t, err)
+	var cfg map[string]any
+	require.NoError(t, json.Unmarshal(b, &cfg))
+	s := servers(cfg)
+
+	restricted := s["tcp-1000"].(map[string]any)["routes"].([]any)[0].(map[string]any)["match"].([]any)[0].(map[string]any)
+	assert.Equal(t, []any{"172.16.0.0/12", "10.0.0.0/8"}, restricted["remote_ip"].(map[string]any)["ranges"])
+	not := restricted["not"].([]any)[0].(map[string]any)["remote_ip"].(map[string]any)["ranges"]
+	assert.Equal(t, []any{"172.20.0.1/32"}, not, "the gateway is excluded from a restricted allowlist")
+
+	everyone := s["tcp-1001"].(map[string]any)["routes"].([]any)[0].(map[string]any)["match"].([]any)[0].(map[string]any)
+	assert.NotContains(t, everyone, "not", "an explicit allow-everyone names the gateway's clients too")
+}
+
+func TestGateways(t *testing.T) {
+	rt := &gwRuntime{nets: []runtime.NetworkInfo{{Name: "a", Gateways: []string{"10.1.0.1"}}, {Name: "belune-p", Gateways: []string{"172.20.0.1"}}, {Name: "nogw"}}}
+	got, err := Gateways(context.Background(), rt, "belune-p")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"172.20.0.1"}, got)
+	_, err = Gateways(context.Background(), rt, "nogw")
+	require.Error(t, err, "no gateway means no trustworthy allowlist: an error, never an empty list")
+	_, err = Gateways(context.Background(), rt, "missing")
+	require.Error(t, err)
+}
+
+// gwRuntime answers ListNetworks only; the embedded nil interface panics on anything else.
+type gwRuntime struct {
+	runtime.ContainerRuntime
+	nets []runtime.NetworkInfo
+}
+
+func (g *gwRuntime) ListNetworks(context.Context) ([]runtime.NetworkInfo, error) { return g.nets, nil }

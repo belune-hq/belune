@@ -32,6 +32,8 @@ func newPortsRig(t *testing.T) (*testutil.MockContainerRuntime, generated.Applic
 		ListSystemContainers_: []runtime.ContainerInfo{{ID: "caddy-id", Name: "belune-caddy", Labels: map[string]string{"belune-system": "caddy"}}},
 		StorageByName:         map[string]runtime.ContainerStorage{"caddy-id": {Image: caddyImage}},
 	}
+	// The project network the proxy joins, with the gateway its allowlists must guard against.
+	rt.ListNetworks_ = []runtime.NetworkInfo{{Name: naming.ProjectNetworkName(projectSlugOf(t, app)), Gateways: []string{"172.20.0.1"}}}
 	h := newTestHandler(rt, nil)
 	caps := &testutil.MockCapabilities{}
 	caps.Set(capability.NewSet(capability.ModuleLayer4))
@@ -55,7 +57,7 @@ func newPortsRig(t *testing.T) (*testutil.MockContainerRuntime, generated.Applic
 
 func wantHash(t *testing.T, app generated.Application, projectSlug, name, image string, ports []appports.Port) string {
 	t.Helper()
-	_, hash, err := portproxy.ContainerConfig(name, image, naming.ProjectNetworkName(projectSlug), uuidString(app.ID), app.Slug, ports)
+	_, hash, err := portproxy.ContainerConfig(name, image, naming.ProjectNetworkName(projectSlug), uuidString(app.ID), app.Slug, []string{"172.20.0.1"}, ports)
 	require.NoError(t, err)
 	return hash
 }
@@ -77,6 +79,7 @@ func TestReconcileAppPorts_CreatesTheProxyFromTheCaddyImage(t *testing.T) {
 		{HostIP: "", HostPort: 51820, ContainerPort: 51820, Protocol: "udp"},
 	}, cfg.PortBindings, "local binds loopback only; public binds every interface")
 	assert.Contains(t, cfg.Env["BELUNE_L4_CONFIG"], app.Slug+":25565", "it forwards to the app's stable alias")
+	assert.Contains(t, cfg.Env["BELUNE_L4_CONFIG"], "172.20.0.1/32", "a restricted public allowlist excludes the network gateway")
 	assert.Equal(t, []string{name}, rt.StartCalls)
 	assert.Empty(t, rt.PullCalls, "the image is already on the host")
 }
@@ -219,4 +222,12 @@ func TestCleanupOrphanContainers_ASweepSparesAPortProxyWhoseApplicationExists(t 
 	assert.NotContains(t, rt.RemoveCalls, app.Slug+"-ports", "a live application's port proxy survives the sweep")
 	assert.NotContains(t, rt.StopCalls, app.Slug+"-ports")
 	assert.Contains(t, rt.RemoveCalls, "gone-ports", "a proxy whose application is gone is still reaped")
+}
+
+// No gateway means no trustworthy allowlist: the proxy is not built, and the task retries.
+func TestReconcileAppPorts_NoGatewayIsAnErrorNotAnUnguardedProxy(t *testing.T) {
+	rt, _, reconcile, _, _ := newPortsRig(t)
+	rt.ListNetworks_ = nil
+	require.Error(t, reconcile())
+	assert.Empty(t, rt.CreateCalls)
 }

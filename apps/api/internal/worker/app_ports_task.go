@@ -154,7 +154,15 @@ func (h *TaskHandler) ReconcileAppPorts(ctx context.Context, appID pgtype.UUID) 
 	}
 
 	network := naming.ProjectNetworkName(row.ProjectSlug)
-	cfg, hash, err := portproxy.ContainerConfig(name, imageID, network, appID.String(), row.Slug, ports)
+	// The network must exist to have a gateway to guard against (see RenderConfig).
+	if err := rt.CreateNetwork(context.WithoutCancel(ctx), network); err != nil {
+		return fmt.Errorf("ensuring the project network: %w", err)
+	}
+	gateways, err := portproxy.Gateways(ctx, rt, network)
+	if err != nil {
+		return err
+	}
+	cfg, hash, err := portproxy.ContainerConfig(name, imageID, network, appID.String(), row.Slug, gateways, ports)
 	if err != nil {
 		return errors.Join(err, asynq.SkipRetry)
 	}
@@ -179,9 +187,6 @@ func (h *TaskHandler) ReconcileAppPorts(ctx context.Context, appID pgtype.UUID) 
 	bg := context.WithoutCancel(ctx)
 	if existing != nil {
 		removePortProxy(bg, rt, name)
-	}
-	if err := rt.CreateNetwork(bg, network); err != nil {
-		return fmt.Errorf("ensuring the project network: %w", err)
 	}
 	createCtx, cancel := context.WithTimeout(bg, portProxyCreateTimeout)
 	defer cancel()

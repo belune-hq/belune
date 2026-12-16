@@ -14,6 +14,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"strconv"
 	"strings"
 
@@ -68,6 +69,8 @@ type (
 	}
 	cfgMatch struct {
 		RemoteIP *cfgRemoteIP `json:"remote_ip,omitempty"`
+		// Not is layer4's negation: a set of matchers that must NOT match.
+		Not []cfgMatch `json:"not,omitempty"`
 	}
 	cfgRemoteIP struct {
 		Ranges []string `json:"ranges"`
@@ -89,7 +92,14 @@ type (
 // ⛔ Only call this with the output of appports.Validate: the allowlist is not
 // re-checked here, and an empty one on a public port would render an open listener.
 // That case is refused rather than rendered.
-func RenderConfig(appSlug string, ports []appports.Port) ([]byte, error) {
+//
+// gateways are the project network's gateway addresses. ⛔ Traffic Docker's userland
+// proxy forwards (a client on this host's loopback, or an IPv6 client reaching an IPv4
+// container) reaches the proxy FROM the gateway, so a restricted allowlist that happens
+// to contain it (10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16 all do, for some network)
+// would admit clients it never named. Those routes carry a `not` guard on the gateway.
+// An allowlist that already admits everyone (a /0) names every client, so it needs none.
+func RenderConfig(appSlug string, ports []appports.Port, gateways []string) ([]byte, error) {
 	servers := map[string]cfgServer{}
 	for _, p := range ports {
 		route := cfgRoute{Handle: []cfgHandle{{
@@ -101,7 +111,11 @@ func RenderConfig(appSlug string, ports []appports.Port) ([]byte, error) {
 			if len(p.AllowCIDRs) == 0 {
 				return nil, fmt.Errorf("%s/%d is public with an empty allowlist", p.Protocol, p.HostPort)
 			}
-			route.Match = []cfgMatch{{RemoteIP: &cfgRemoteIP{Ranges: p.AllowCIDRs}}}
+			m := cfgMatch{RemoteIP: &cfgRemoteIP{Ranges: p.AllowCIDRs}}
+			if len(gateways) > 0 && !admitsEveryone(p.AllowCIDRs) {
+				m.Not = []cfgMatch{{RemoteIP: &cfgRemoteIP{Ranges: hostPrefixes(gateways)}}}
+			}
+			route.Match = []cfgMatch{m}
 		}
 		servers[fmt.Sprintf("%s-%d", p.Protocol, p.HostPort)] = cfgServer{
 			// The container listens on the host port's number, so the published
@@ -114,6 +128,43 @@ func RenderConfig(appSlug string, ports []appports.Port) ([]byte, error) {
 		Admin: cfgAdmin{Disabled: true},
 		Apps:  cfgApps{Layer4: cfgLayer4{Servers: servers}},
 	})
+}
+
+// admitsEveryone reports whether an allowlist contains a /0, which names every client.
+func admitsEveryone(cidrs []string) bool {
+	for _, c := range cidrs {
+		if strings.HasSuffix(c, "/0") {
+			return true
+		}
+	}
+	return false
+}
+
+// hostPrefixes turns bare gateway addresses into /32 and /128 prefixes.
+func hostPrefixes(addrs []string) []string {
+	out := make([]string, 0, len(addrs))
+	for _, a := range addrs {
+		if addr, err := netip.ParseAddr(a); err == nil {
+			out = append(out, netip.PrefixFrom(addr.Unmap(), addr.Unmap().BitLen()).String())
+		}
+	}
+	return out
+}
+
+// Gateways returns the gateway addresses of a Docker network. ⛔ An error, not an empty
+// list, when there are none: the caller must not build a proxy whose allowlist cannot be
+// trusted.
+func Gateways(ctx context.Context, rt runtime.ContainerRuntime, network string) ([]string, error) {
+	nets, err := rt.ListNetworks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listing networks: %w", err)
+	}
+	for _, n := range nets {
+		if n.Name == network && len(n.Gateways) > 0 {
+			return n.Gateways, nil
+		}
+	}
+	return nil, fmt.Errorf("could not find the gateway of network %s", network)
 }
 
 // Bindings is the Docker port publication for a port list: loopback for local, every
@@ -145,8 +196,8 @@ func ConfigHash(config []byte, bindings []runtime.PortBinding, imageID string) s
 
 // ContainerConfig assembles the proxy container. ⛔ It carries LabelPortProxyFor and
 // NOT LabelApplicationID: see runtime.LabelPortProxyFor.
-func ContainerConfig(name, imageID, network, appID, appSlug string, ports []appports.Port) (runtime.ContainerConfig, string, error) {
-	config, err := RenderConfig(appSlug, ports)
+func ContainerConfig(name, imageID, network, appID, appSlug string, gateways []string, ports []appports.Port) (runtime.ContainerConfig, string, error) {
+	config, err := RenderConfig(appSlug, ports, gateways)
 	if err != nil {
 		return runtime.ContainerConfig{}, "", err
 	}

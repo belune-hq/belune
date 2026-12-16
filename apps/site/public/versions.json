@@ -1,6 +1,12 @@
 {
-  "latest": "0.3.7",
+  "latest": "0.3.8",
   "releases": [
+    {
+      "version": "0.3.8",
+      "breaking": false,
+      "requires_host_update": false,
+      "notes_url": "https://github.com/belune-hq/belune/releases/tag/v0.3.8"
+    },
     {
       "version": "0.3.7",
       "breaking": false,

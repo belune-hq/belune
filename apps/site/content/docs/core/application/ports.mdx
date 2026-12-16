@@ -1,0 +1,65 @@
+---
+title: TCP/UDP Ports
+description: Accept non-HTTP traffic, such as game servers, MQTT and WireGuard, on a port of your server.
+---
+
+Domains only carry HTTP and HTTPS. For anything else, such as a Minecraft server, an MQTT broker, WireGuard or Syncthing, add a **TCP/UDP port** to the application. The section sits at the bottom of the **Domains** tab, below the domain list.
+
+Each port forwards a port of the server to a port the application listens on. Nothing is published unless you add it: ports are off by default, one entry at a time.
+
+## How It Works
+
+Belune runs one small extra container per application that has ports, called the **port proxy**. It uses the same image as Belune's own Caddy, joins the application's project network, publishes the ports you chose, and forwards each connection to the application by its stable name.
+
+Because it forwards by name rather than to a particular container, nothing changes when you deploy:
+
+- **Rolling deploys keep the port.** The new version takes over the name while the old one drains, and clients keep connecting.
+- **Replicas work.** Connections are spread across the application's containers.
+- **Stopping or restarting the application** does not touch the proxy. Connections fail while the application is down and resume when it is back.
+
+Saving a change to the list recreates the proxy, so **every port of that application drops for a few seconds**. The same happens when Belune's Caddy image is updated.
+
+The proxy needs the **Belune Caddy image**, which includes the `layer4` module. On a stock Caddy the section says so and ports cannot be added.
+
+## Add a Port
+
+Choose **Add Port**.
+
+- **Protocol** — TCP or UDP. A service that needs both, such as DNS, takes two entries on the same number.
+- **Server port** — where clients connect. Ports 22, 80 and 443 are reserved for SSH and Belune's own proxy and are refused. Each protocol and number can be used by one application on the server.
+- **Application port** — the port the application listens on inside its container.
+- **Who can connect** — one of the two access modes below.
+
+Only administrators can add, edit or remove ports. Members of the project can see them.
+
+## About the Access Modes
+
+- **This server only** — the port is published on `127.0.0.1`, so it is reachable only from the server itself: through an SSH tunnel, or by a script running on the host. This is the default, and it takes no allowlist.
+- **Public** — the port is published on every interface and anyone who matches the **allowlist** can connect. The allowlist is required: one to 32 IPv4 or IPv6 addresses or CIDR ranges, such as `203.0.113.7` or `198.51.100.0/24`. To allow everyone you must type `0.0.0.0/0` (and `::/0` for IPv6) yourself, on purpose.
+
+<Callout type="warn" title="The firewall will not protect these ports">
+Docker publishes ports **past the host firewall**. A `ufw` rule denying the port does not block it. For a public port, the allowlist here is the control that decides who can connect, so keep it as narrow as the service allows.
+</Callout>
+
+Clients outside the allowlist can open a connection, but it is closed at once without reaching the application.
+
+## Examples
+
+A **Minecraft** server: protocol TCP, server port `25565`, application port `25565`, **Public**, allowlist the addresses of your players, or `0.0.0.0/0` for an open server.
+
+A **WireGuard** endpoint: protocol UDP, server port `51820`, application port `51820`, **Public**, allowlist the addresses your peers connect from.
+
+An **MQTT** broker used only by other things on the same server: protocol TCP, server port `1883`, application port `1883`, **This server only**.
+
+## Port Conflicts
+
+If something else on the server already holds the port, such as another service or Belune itself on `8080`, Docker refuses to bind it. The port list then shows **Failed** with Docker's own message, and the application keeps running. Pick another port, or stop whatever holds it; Belune retries every few minutes.
+
+Two applications can never share a protocol and server port, and Belune says so when you save.
+
+## Troubleshooting
+
+- **Failed, "address already in use"** — another process holds the server port. See above.
+- **Listening, but connections are closed immediately** — the client's address is not in the allowlist. For a client that reaches the server through a NAT or a VPN, allow the address the server sees, not the one the client has locally.
+- **Listening, but nothing answers** — the application port is wrong, or the application is stopped or not listening on all interfaces (`0.0.0.0`) inside its container.
+- **Can reach it from the server but not from outside** — the port is set to **This server only**.

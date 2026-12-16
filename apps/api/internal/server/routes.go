@@ -261,6 +261,11 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 				// Adoption reaches install-wide Docker storage, beyond project ownership.
 				r.With(middleware.RequireSession()).Post("/api/projects/{projectId}/applications/{applicationId}/volumes/adopt", h.AdoptApplicationVolume)
 
+				// Host path mounts are a host-access primitive: admin AND session, so a
+				// leaked admin PAT cannot mount the host. No MCP tool, on purpose.
+				r.With(middleware.RequireSession()).Post("/api/projects/{projectId}/applications/{applicationId}/host-mounts", h.CreateApplicationHostMount)
+				r.With(middleware.RequireSession()).Delete("/api/projects/{projectId}/applications/{applicationId}/host-mounts/{hostMountId}", h.DeleteApplicationHostMount)
+
 				// User management is credential issuance — an admin-role PAT
 				// creating a fresh admin account (with a password it chose)
 				// and logging in as it would sail straight through every
@@ -497,6 +502,7 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 
 				// Application persistent volumes
 				r.Get("/api/projects/{projectId}/applications/{applicationId}/volumes", h.ListApplicationVolumes)
+				r.Get("/api/projects/{projectId}/applications/{applicationId}/host-mounts", h.ListApplicationHostMounts)
 				r.Post("/api/projects/{projectId}/applications/{applicationId}/volumes", h.CreateApplicationVolume)
 				r.With(middleware.RequireSession()).Delete("/api/projects/{projectId}/applications/{applicationId}/volumes/{volumeId}", h.DeleteApplicationVolume)
 

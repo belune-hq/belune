@@ -186,6 +186,9 @@ type Config struct {
 	// into the app container. Must be a HOST path the Docker daemon can bind —
 	// on the containerised-API deploy it must be shared into the API container at
 	// the same path. Defaults to $BELUNE_DIR/filemounts.
+	// BeluneDir is the install directory (holds .env, whose keyring key decrypts every
+	// stored secret). Host bind mounts refuse it and its ancestors.
+	BeluneDir     string
 	FileMountsDir string
 	// Image for the short-lived helper that tars/untars a database volume during
 	// "other"-type volume-snapshot backup/restore. Must contain `tar` and `sh`.
@@ -314,6 +317,7 @@ func Load() (*Config, error) {
 		BackupRetainDays:           getEnvInt("BACKUP_RETAIN_DAYS", 30),
 		BackupRetainCount:          getEnvInt("BACKUP_RETAIN_COUNT", 14),
 		DatabaseBackupDir:          getEnv("DATABASE_BACKUP_DIR", beluneDir()+"/backups/databases"),
+		BeluneDir:                  beluneDir(),
 		FileMountsDir:              getEnv("FILE_MOUNTS_DIR", beluneDir()+"/filemounts"),
 		DatabaseBackupHelperImage:  getEnv("DATABASE_BACKUP_HELPER_IMAGE", "alpine:3.20"),
 		DatabaseBackupRetainCount:  getEnvInt("DATABASE_BACKUP_RETAIN_COUNT", 7),

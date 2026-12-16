@@ -75,6 +75,12 @@ jobs:
           BUILDKIT_HOST: tcp://127.0.0.1:1234
         run: go test -count=1 -timeout=300s -tags integration_docker -run '^TestBuild' ./internal/runtime/docker/ ./internal/build/dockerfile/
 
+      # Host bind mounts must go through HostConfig.Mounts: legacy Binds would CREATE a
+      # missing host directory and start the container green. Only a real daemon can
+      # prove the refusal.
+      - name: Test host path mounts against the real daemon
+        run: go test -count=1 -timeout=300s -tags integration_docker -run '^TestHostMount' ./internal/runtime/docker/
+
       # Regenerates the OpenAPI spec and its site pages, then fails if that
       # changes anything already committed — the freshness check this generator
       # was deferred pending a spike on whether testcontainers actually works in

@@ -8163,6 +8163,214 @@
         ]
       }
     },
+    "/api/projects/{projectId}/applications/{applicationId}/host-mounts": {
+      "get": {
+        "operationId": "ListApplicationHostMounts",
+        "summary": "Get Host Mounts",
+        "description": "Scoped to a project-pinned token's pin set — a project outside it is rejected, regardless of scope.",
+        "tags": [
+          "Application Volumes \u0026 Backups"
+        ],
+        "x-belune-order": 20,
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/hostMountResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "read": []
+          },
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "CreateApplicationHostMount",
+        "summary": "Create Host Mount",
+        "description": "Requires the Admin role.",
+        "tags": [
+          "Application Volumes \u0026 Backups"
+        ],
+        "x-belune-order": 21,
+        "x-belune-roles": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/createHostMountRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/hostMountResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{projectId}/applications/{applicationId}/host-mounts/{hostMountId}": {
+      "delete": {
+        "operationId": "DeleteApplicationHostMount",
+        "summary": "Delete Host Mount",
+        "description": "Requires the Admin role.",
+        "tags": [
+          "Application Volumes \u0026 Backups"
+        ],
+        "x-belune-order": 22,
+        "x-belune-roles": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "hostMountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/projects/{projectId}/applications/{applicationId}/instances/{instanceId}/reload": {
       "post": {
         "operationId": "ReloadInstance",
@@ -19803,6 +20011,23 @@
         },
         "type": "object"
       },
+      "createHostMountRequest": {
+        "properties": {
+          "host_path": {
+            "type": "string"
+          },
+          "mount_path": {
+            "type": "string"
+          },
+          "read_only": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "createProjectRequest": {
         "properties": {
           "name": {
@@ -21271,6 +21496,26 @@
           },
           "recorded_at": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "hostMountResponse": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "host_path": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mount_path": {
+            "type": "string"
+          },
+          "read_only": {
+            "type": "boolean"
           }
         },
         "type": "object"

@@ -10,6 +10,7 @@
     "delete-volume-backup-config",
     "run-volume-backup-config",
     "list-volume-backups",
-    "list-volume-restores"
+    "list-volume-restores",
+    "list-application-host-mounts"
   ]
 }

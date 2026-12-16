@@ -41,6 +41,9 @@ func toHostMountResponse(m generated.ApplicationHostMount) hostMountResponse {
 	}
 }
 
+//apidoc:tag applications/volumes-backups
+//apidoc:title Get Host Mounts
+//apidoc:order 20
 func (h *Handler) ListApplicationHostMounts(w http.ResponseWriter, r *http.Request) {
 	var applicationUUID pgtype.UUID
 	if err := applicationUUID.Scan(chi.URLParam(r, "applicationId")); err != nil {
@@ -70,6 +73,9 @@ type createHostMountRequest struct {
 	ReadOnly *bool `json:"read_only"`
 }
 
+//apidoc:tag applications/volumes-backups
+//apidoc:title Create Host Mount
+//apidoc:order 21
 func (h *Handler) CreateApplicationHostMount(w http.ResponseWriter, r *http.Request) {
 	applicationID := chi.URLParam(r, "applicationId")
 	var applicationUUID pgtype.UUID
@@ -171,6 +177,9 @@ func (h *Handler) CreateApplicationHostMount(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusCreated, toHostMountResponse(m))
 }
 
+//apidoc:tag applications/volumes-backups
+//apidoc:title Delete Host Mount
+//apidoc:order 22
 func (h *Handler) DeleteApplicationHostMount(w http.ResponseWriter, r *http.Request) {
 	applicationID := chi.URLParam(r, "applicationId")
 	var applicationUUID, mountUUID pgtype.UUID

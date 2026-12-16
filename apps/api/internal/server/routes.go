@@ -266,6 +266,10 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 				r.With(middleware.RequireSession()).Post("/api/projects/{projectId}/applications/{applicationId}/host-mounts", h.CreateApplicationHostMount)
 				r.With(middleware.RequireSession()).Delete("/api/projects/{projectId}/applications/{applicationId}/host-mounts/{hostMountId}", h.DeleteApplicationHostMount)
 
+				// Published TCP/UDP ports are network exposure: admin AND session, like host
+				// mounts. No MCP tool, on purpose.
+				r.With(middleware.RequireSession()).Put("/api/projects/{projectId}/applications/{applicationId}/ports", h.UpdateApplicationPorts)
+
 				// User management is credential issuance — an admin-role PAT
 				// creating a fresh admin account (with a password it chose)
 				// and logging in as it would sail straight through every
@@ -505,6 +509,7 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 				// Application persistent volumes
 				r.Get("/api/projects/{projectId}/applications/{applicationId}/volumes", h.ListApplicationVolumes)
 				r.Get("/api/projects/{projectId}/applications/{applicationId}/host-mounts", h.ListApplicationHostMounts)
+				r.Get("/api/projects/{projectId}/applications/{applicationId}/ports", h.GetApplicationPorts)
 				r.Post("/api/projects/{projectId}/applications/{applicationId}/volumes", h.CreateApplicationVolume)
 				r.With(middleware.RequireSession()).Delete("/api/projects/{projectId}/applications/{applicationId}/volumes/{volumeId}", h.DeleteApplicationVolume)
 

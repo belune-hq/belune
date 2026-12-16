@@ -50,6 +50,17 @@ func (c *Client) CreateContainer(ctx context.Context, cfg runtime.ContainerConfi
 		}
 	}
 
+	// Per-port bindings (the port proxy): bind address and protocol vary per port.
+	for _, b := range cfg.PortBindings {
+		proto := b.Protocol
+		if proto == "" {
+			proto = "tcp"
+		}
+		cp := nat.Port(fmt.Sprintf("%d/%s", b.ContainerPort, proto))
+		exposedPorts[cp] = struct{}{}
+		portBindings[cp] = append(portBindings[cp], nat.PortBinding{HostIP: b.HostIP, HostPort: strconv.Itoa(b.HostPort)})
+	}
+
 	// Convert volume map to Docker format
 	var binds []string
 	for hostPath, containerPath := range cfg.Volumes {
@@ -519,4 +530,26 @@ func (c *Client) ContainerStorage(ctx context.Context, id string) (runtime.Conta
 		result.Mounts = append(result.Mounts, runtime.ContainerMount{Type: string(m.Type), Name: m.Name, Destination: m.Destination, Writable: m.RW})
 	}
 	return result, nil
+}
+
+// InspectContainerState inspects a container by name or ID; absent is (nil, nil).
+func (c *Client) InspectContainerState(ctx context.Context, nameOrID string) (st *runtime.ContainerState, err error) {
+	defer func() { metrics.RecordDockerOp("inspect_container_state", err) }()
+	info, err := c.cli.ContainerInspect(ctx, nameOrID)
+	if err != nil {
+		if strings.Contains(err.Error(), "No such container") {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("inspect container %s: %w", nameOrID, err)
+	}
+	out := &runtime.ContainerState{ID: info.ID, ImageID: info.Image}
+	if info.Config != nil {
+		out.Labels = info.Config.Labels
+	}
+	if info.State != nil {
+		out.Status = info.State.Status
+		out.Error = info.State.Error
+		out.ExitCode = info.State.ExitCode
+	}
+	return out, nil
 }

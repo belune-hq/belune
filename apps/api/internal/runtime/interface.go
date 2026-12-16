@@ -36,12 +36,39 @@ type HostMount struct {
 	ReadOnly bool
 }
 
+// PortBinding publishes one container port on the host.
+type PortBinding struct {
+	HostIP        string // "" = all interfaces
+	HostPort      int
+	ContainerPort int
+	Protocol      string // "tcp" or "udp"
+}
+
+// ContainerState is what an inspect says about one container, for callers that
+// need more than the list summary carries.
+type ContainerState struct {
+	ID string
+	// ImageID is the content-addressed image (sha256:...), unlike ContainerInfo.Image,
+	// which is whatever name the container was created with.
+	ImageID string
+	Labels  map[string]string
+	// Status is Docker's state: running, restarting, exited, created, ...
+	Status string
+	// Error is State.Error: why the last start failed ("address already in use").
+	Error    string
+	ExitCode int
+}
+
 type ContainerConfig struct {
-	AutoRemove    bool // One-shot helpers clean themselves up if their caller exits.
-	Name          string
-	Image         string
-	Env           map[string]string
-	Ports         map[string]string // host:container
+	AutoRemove bool // One-shot helpers clean themselves up if their caller exits.
+	Name       string
+	Image      string
+	Env        map[string]string
+	Ports      map[string]string // host:container
+	// PortBindings publish ports with a per-port bind address and protocol, which
+	// Ports/HostBindIP cannot say (one bind IP for every port, TCP only). Used by the
+	// per-application port proxy; databases keep using Ports.
+	PortBindings  []PortBinding
 	HostBindIP    string            // host IP for port bindings (empty = 0.0.0.0; "127.0.0.1" = loopback only)
 	Volumes       map[string]string // host:container
 	ReadOnlyBinds []BindMount       // host-file → container-path, mounted read-only (file/config mounts)
@@ -181,6 +208,22 @@ const (
 	LabelInstanceIdx   = "instance-idx"
 )
 
+// LabelPortProxyFor marks an application's port-proxy container (the layer-4 proxy
+// behind its published TCP/UDP ports) and carries the application id.
+//
+// ⛔ It is deliberately NOT LabelApplicationID. That label means "this is an
+// instance of the application": the event watcher, log collector, metrics and the
+// deploy path all read it, and a running proxy carrying it could mark a stopped
+// application running. The orphan sweep reads THIS label instead, so a proxy whose
+// application is gone is still reaped.
+//
+// LabelPortProxyConfig is the sha256 of the rendered config plus the image id, for
+// drift detection.
+const (
+	LabelPortProxyFor    = "port-proxy-for"
+	LabelPortProxyConfig = "port-proxy-config"
+)
+
 // ContainerResourceStats holds resource usage stats for a single container.
 type ContainerResourceStats struct {
 	CPUPercent     float64
@@ -295,6 +338,9 @@ type ContainerRuntime interface {
 	// "healthy", "unhealthy", "starting", or "none" (no HEALTHCHECK configured).
 	ContainerHealth(ctx context.Context, containerID string) (string, error)
 	ContainerStorage(ctx context.Context, containerID string) (ContainerStorage, error)
+	// InspectContainerState inspects a container by name or ID. A missing container
+	// is (nil, nil), so a caller can tell "absent" from "Docker failed".
+	InspectContainerState(ctx context.Context, nameOrID string) (*ContainerState, error)
 	ContainerEvents(ctx context.Context, filters map[string][]string) (<-chan ContainerEvent, <-chan error)
 	// ContainerExecTTY creates a new exec session in the named container with TTY enabled.
 	// cmd is the command to run (e.g. ["sh"] or ["bash"]).

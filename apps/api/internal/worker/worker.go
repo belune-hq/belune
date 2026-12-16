@@ -17,6 +17,7 @@ import (
 	"github.com/belune-hq/belune/internal/crowdsec"
 	"github.com/belune-hq/belune/internal/pkg/crypto"
 	"github.com/belune-hq/belune/internal/proxy"
+	"github.com/belune-hq/belune/internal/proxy/capability"
 	"github.com/belune-hq/belune/internal/quota"
 	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/service"
@@ -65,6 +66,9 @@ type TaskHandler struct {
 	AuditLog              auditLogger
 	Notifier              notifier
 	Enqueuer              TaskEnqueuer
+	// Capabilities says which optional Caddy modules exist (layer4, for port proxies).
+	// Nil means "unknown", which never blocks work: see ReconcileAppPorts.
+	Capabilities capability.Provider
 	// CrowdSec bans addresses whose WAF detections cross the operator's line. Nil
 	// when CrowdSec is not wired, in which case the task does nothing.
 	CrowdSec AutobanEvaluator
@@ -180,6 +184,11 @@ func (w *Worker) Start() error {
 	mux.HandleFunc(TypeCrowdSecCAPI, w.handler.HandleCrowdSecCAPITask)
 	mux.HandleFunc(TypeTemplateFinalize, w.handler.HandleTemplateFinalizeTask)
 	mux.HandleFunc(TypeNotifyDeliver, w.handler.HandleNotifyDeliverTask)
+	mux.HandleFunc(TypeReconcileAppPorts, w.handler.HandleReconcileAppPortsTask)
+	mux.HandleFunc(TypeAppPortsSweep, func(ctx context.Context, t *asynq.Task) error {
+		w.handler.HandleAppPortsSweep(ctx)
+		return nil
+	})
 	mux.HandleFunc(TypeTLSProbe, func(ctx context.Context, t *asynq.Task) error {
 		return w.handler.HandleTLSProbeTask(ctx, t.Payload())
 	})
@@ -273,6 +282,23 @@ func (w *Worker) StartScheduler() (*asynq.Scheduler, error) {
 	autobanTask := asynq.NewTask(TypeCrowdSecAutoban, nil)
 	if _, err := scheduler.Register("@every 1m", autobanTask, asynq.Queue("low"), asynq.Unique(55*time.Second)); err != nil {
 		return nil, err
+	}
+
+	// Port proxies: converge every application's published ports with its rows, so a
+	// proxy removed by hand, or one on an old Caddy image, comes back without a redeploy.
+	// ⚠️ "@every" first fires after a full interval, so one more shortly after boot (a
+	// host reboot or an image update is exactly when a proxy is missing). TaskID makes
+	// the boot run idempotent across restart loops.
+	portsSweepTask := asynq.NewTask(TypeAppPortsSweep, nil)
+	if _, err := scheduler.Register("@every 10m", portsSweepTask, asynq.Queue("low"), asynq.Unique(9*time.Minute)); err != nil {
+		return nil, err
+	}
+	if w.handler.Enqueuer != nil {
+		if _, err := w.handler.Enqueuer.Enqueue(portsSweepTask,
+			asynq.Queue("low"), asynq.ProcessIn(time.Minute), asynq.TaskID("app-ports-sweep-boot"),
+		); err != nil && !errors.Is(err, asynq.ErrTaskIDConflict) {
+			slog.Warn("could not enqueue the boot-time port sweep", "error", err)
+		}
 	}
 
 	// Daily update-check — fetches belune.dev/versions.json and notifies admins

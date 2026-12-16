@@ -219,6 +219,8 @@ func New(cfg *config.Config) (*App, error) {
 	// caches and two execs, and they could disagree about the same Caddy. Built
 	// after resolveCaddyContainer so it execs into the real container name.
 	caddyCaps := capability.NewProber(dockerClient, cfg.CaddyContainerName)
+	// The port-proxy reconcile asks it whether layer4 is there before creating one.
+	taskHandler.Capabilities = caddyCaps
 	reconciler := proxy.NewReconciler(queries, caddyClient, cfg.Keyring, 30*time.Second).
 		WithNetworkAttacher(dockerClient, cfg.CaddyContainerName).
 		WithCapabilities(caddyCaps).

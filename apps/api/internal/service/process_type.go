@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/store"
 	"github.com/belune-hq/belune/internal/store/generated"
 )
@@ -571,8 +572,10 @@ var ErrInstanceNotFound = errors.New("instance not found")
 
 // The stop and start each get their own deadline, both detached from the request.
 //
-// ⛔ instanceStopTimeout must stay ABOVE Docker's stop grace, which StopContainer
-// hardcodes at 30s (SIGTERM, wait 30s, SIGKILL). Below it, a worker that ignores
+// ⛔ instanceStopTimeout must stay ABOVE the longest stop grace a container can have,
+// runtime.MaxStopGrace: StopContainer honours the container's own StopTimeout (an
+// application may set up to that; everything else gets 30s) -- SIGTERM, wait the
+// grace, SIGKILL. Below it, a worker that ignores
 // SIGTERM -- the compound command or pipeline this feature exists for -- outlives
 // its own stop context, the stop returns a context error, and the container is left
 // down. Delete uses a 5s stop on purpose, because it FORCES removal afterwards and
@@ -580,7 +583,7 @@ var ErrInstanceNotFound = errors.New("instance not found")
 // interface), so its only lever is to outwait the grace. Do not "align" the two.
 // Nothing is waiting on it: the handler answers 202 after 10s.
 const (
-	instanceStopTimeout  = 40 * time.Second
+	instanceStopTimeout  = runtime.MaxStopGrace + 10*time.Second
 	instanceStartTimeout = 15 * time.Second
 )
 

@@ -94,6 +94,7 @@ type Application struct {
 	WafBlocking                   bool               `json:"waf_blocking"`
 	RegistryUsername              pgtype.Text        `json:"registry_username"`
 	RegistryPasswordEncrypted     []byte             `json:"registry_password_encrypted"`
+	RuntimeSettings               []byte             `json:"runtime_settings"`
 }
 
 type ApplicationFileMount struct {

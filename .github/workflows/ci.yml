@@ -81,6 +81,12 @@ jobs:
       - name: Test host path mounts against the real daemon
         run: go test -count=1 -timeout=300s -tags integration_docker -run '^TestHostMount' ./internal/runtime/docker/
 
+      # StopContainer must honour the container's own StopTimeout (the app's stop grace)
+      # and the per-app shm/user/init/ulimit/extra-host settings must reach the daemon.
+      # Only a real daemon can prove either.
+      - name: Test runtime settings against the real daemon
+        run: go test -count=1 -timeout=300s -tags integration_docker -run '^TestRuntimeSettings' ./internal/runtime/docker/
+
       # Regenerates the OpenAPI spec and its site pages, then fails if that
       # changes anything already committed — the freshness check this generator
       # was deferred pending a spike on whether testcontainers actually works in

@@ -1,4 +1,4 @@
-import type { Application, DeployHook } from "@/lib/types";
+import type { Application, DeployHook, RuntimeSettings } from "@/lib/types";
 import { api } from "./client";
 
 export function listApplications(projectId: string) {
@@ -72,6 +72,18 @@ export function updateApplicationRuntime(
 ) {
   return api.put<{ readonly_rootfs: boolean; container_caps: string }>(
     `/projects/${projectId}/applications/${applicationId}/runtime`,
+    data,
+  );
+}
+
+/** Replaces the whole document: absent fields go back to their defaults. */
+export function updateApplicationRuntimeSettings(
+  projectId: string,
+  applicationId: string,
+  data: RuntimeSettings,
+) {
+  return api.put<RuntimeSettings>(
+    `/projects/${projectId}/applications/${applicationId}/runtime-settings`,
     data,
   );
 }

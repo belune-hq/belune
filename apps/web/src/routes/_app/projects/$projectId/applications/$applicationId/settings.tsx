@@ -11,6 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { ApplicationSettingsForm } from "@/components/applications/application-settings-form";
 import { BuildCacheSection } from "@/components/applications/build-cache-section";
 import { RuntimeSection } from "@/components/applications/runtime-section";
+import { AdvancedRuntimeSection } from "@/components/applications/advanced-runtime-section";
 import { ResourcesSection } from "@/components/applications/resources-section";
 import { HealthCheckSection } from "@/components/applications/health-check-section";
 import { DeleteApplicationDialog } from "@/components/applications/delete-application-dialog";
@@ -87,6 +88,12 @@ function ApplicationSettingsPage() {
       <Separator />
 
       <RuntimeSection
+        projectId={projectId}
+        applicationId={applicationId}
+        application={application}
+      />
+
+      <AdvancedRuntimeSection
         projectId={projectId}
         applicationId={applicationId}
         application={application}

@@ -78,6 +78,33 @@ export function useUpdateApplicationRuntime(
   });
 }
 
+// No read hook: the application's own detail response carries runtime_settings, so
+// this invalidates that rather than keeping a second copy that could disagree.
+export function useUpdateApplicationRuntimeSettings(
+  projectId: string,
+  applicationId: string,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (
+      data: Parameters<
+        typeof applicationsApi.updateApplicationRuntimeSettings
+      >[2],
+    ) =>
+      applicationsApi.updateApplicationRuntimeSettings(
+        projectId,
+        applicationId,
+        data,
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({
+        queryKey: queryKeys.applications.detail(projectId, applicationId),
+      });
+    },
+    onError: (error) => toast.error(error.message),
+  });
+}
+
 export function useDeleteApplication(projectId: string) {
   const qc = useQueryClient();
   return useMutation({

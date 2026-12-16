@@ -432,6 +432,7 @@ func (h *TaskHandler) loadApplication(ctx context.Context, dc *deployContext) er
 		HealthCheckRetries:            appRow.HealthCheckRetries,
 		HealthCheckStartPeriodSeconds: appRow.HealthCheckStartPeriodSeconds,
 		ReadonlyRootfs:                appRow.ReadonlyRootfs,
+		RuntimeSettings:               appRow.RuntimeSettings,
 		ContainerCaps:                 appRow.ContainerCaps,
 		ContainerPort:                 appRow.ContainerPort,
 		RootDirectory:                 appRow.RootDirectory,
@@ -953,7 +954,7 @@ func (h *TaskHandler) createAndStart(ctx context.Context, dc *deployContext, t *
 	hc := healthCheckRuntimeConfig(dc.app, t.health)
 
 	entrypoint, cmd := commandOverride(t.command)
-	containerID, err := dc.runtime.CreateContainer(ctx, runtime.ContainerConfig{
+	cfg := runtime.ContainerConfig{
 		Name:       t.containerName,
 		Image:      dc.imageName,
 		Entrypoint: entrypoint,
@@ -1004,7 +1005,11 @@ func (h *TaskHandler) createAndStart(ctx context.Context, dc *deployContext, t *
 		SecurityOpt:    []string{"no-new-privileges"},
 		ReadonlyRootfs: dc.app.ReadonlyRootfs,
 		Tmpfs:          tmpfs,
-	})
+	}
+	if err := applyRuntimeSettings(&cfg, dc.app.RuntimeSettings); err != nil {
+		return fmt.Errorf("apply runtime settings: %w", err)
+	}
+	containerID, err := dc.runtime.CreateContainer(ctx, cfg)
 	if err != nil {
 		return fmt.Errorf("create container: %w", err)
 	}

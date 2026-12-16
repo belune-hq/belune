@@ -89,6 +89,7 @@ export interface Application {
   git_integration_id: string | null;
   readonly_rootfs: boolean;
   container_caps: "minimal" | "standard";
+  runtime_settings: RuntimeSettings;
   created_at: string;
   updated_at: string;
 }
@@ -1491,4 +1492,20 @@ export interface ScheduledTask {
   latest_run?: ScheduledTaskRun;
   created_at: string;
   updated_at: string;
+}
+
+/**
+ * Per-application container runtime settings. Every field is optional: absent
+ * means the image's or Docker's default. Mirrors internal/runtimesettings.
+ */
+export interface RuntimeSettings {
+  shm_size_bytes?: number;
+  user?: string;
+  init?: boolean;
+  working_dir?: string;
+  stop_signal?: string;
+  stop_grace_seconds?: number;
+  tmpfs?: { path: string; options?: string }[];
+  ulimits?: { name: string; soft: number; hard: number }[];
+  extra_hosts?: string[];
 }

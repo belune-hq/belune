@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"time"
+
+	"github.com/belune-hq/belune/internal/runtimesettings"
 )
 
 // TerminalExecSession represents an active exec session with TTY in a container.
@@ -84,7 +86,34 @@ type ContainerConfig struct {
 	SecurityOpt    []string          // security options (e.g. "no-new-privileges")
 	ReadonlyRootfs bool              // when true, container rootfs is read-only
 	Tmpfs          map[string]string // path → mount options (empty options OK)
+
+	// Per-application runtime settings (internal/runtimesettings). Every zero or
+	// nil value means "unset", so a config without them is byte-for-byte what it
+	// was before they existed.
+	ShmSize     int64    // bytes; HostConfig.ShmSize
+	User        string   // Config.User
+	Init        *bool    // HostConfig.Init
+	WorkingDir  string   // Config.WorkingDir
+	StopSignal  string   // Config.StopSignal
+	StopTimeout *int     // Config.StopTimeout, seconds; what StopContainer honours
+	Ulimits     []Ulimit // HostConfig.Ulimits
+	ExtraHosts  []string // HostConfig.ExtraHosts, "name:ip" or "name:host-gateway"
 }
+
+// Ulimit is one resource limit; -1 means unlimited where the validator allows it.
+type Ulimit struct {
+	Name       string
+	Soft, Hard int64
+}
+
+// MaxStopGrace is the longest stop grace an application may ask for. ⛔ Every
+// caller that WAITS OUT a stop must give its context at least this plus a margin:
+// a deadline shorter than the container's grace cancels the stop partway, leaving
+// the container down and the next Docker call silently doing nothing.
+const MaxStopGrace = runtimesettings.MaxStopGrace
+
+// DefaultStopGrace is what a container with no StopTimeout of its own gets.
+const DefaultStopGrace = runtimesettings.DefaultStopGraceSeconds
 
 // ContainerStorage identifies the image and actual mounts of one container.
 type ContainerStorage struct {

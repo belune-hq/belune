@@ -11,6 +11,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/belune-hq/belune/internal/proxy"
+	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/status"
 	"github.com/belune-hq/belune/internal/store/generated"
 )
@@ -20,9 +21,11 @@ const (
 	// stops sending it new requests, so in-flight ones finish. Caddy applies a route
 	// change gracefully; this covers long-lived requests, not the proxy's own lag.
 	defaultRollDrain = 5 * time.Second
-	// rollRemoveTimeout bounds stopping one drained container. StopContainer's own
-	// grace is 30s (SIGTERM, wait, SIGKILL), so this must stay above it.
-	rollRemoveTimeout = 60 * time.Second
+	// rollRemoveTimeout bounds stopping AND removing one drained container.
+	// StopContainer waits out the container's own grace (SIGTERM, wait, SIGKILL),
+	// which an application may set up to runtime.MaxStopGrace, so this must stay
+	// above it with room for the removal.
+	rollRemoveTimeout = runtime.MaxStopGrace + 30*time.Second
 	// dockerNameMax is Docker's container-name limit, as in service.dockerNameLimit.
 	dockerNameMax = 255
 )

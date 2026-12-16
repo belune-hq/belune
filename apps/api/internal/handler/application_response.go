@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/belune-hq/belune/internal/runtime"
@@ -50,6 +51,7 @@ type applicationResponse struct {
 	SourceKind                pgtype.Text        `json:"source_kind"`
 	SourceRef                 pgtype.Text        `json:"source_ref"`
 	ReadonlyRootfs            bool               `json:"readonly_rootfs"`
+	RuntimeSettings           json.RawMessage    `json:"runtime_settings"`
 	ContainerCaps             string             `json:"container_caps"`
 	ContainerPort             pgtype.Int4        `json:"container_port"`
 	HealthCheckTimeoutSeconds pgtype.Int4        `json:"health_check_timeout_seconds"`
@@ -119,6 +121,7 @@ func toApplicationResponse(a generated.Application) applicationResponse {
 		SourceKind:                a.SourceKind,
 		SourceRef:                 a.SourceRef,
 		ReadonlyRootfs:            a.ReadonlyRootfs,
+		RuntimeSettings:           runtimeSettingsJSON(a.RuntimeSettings),
 		ContainerCaps:             a.ContainerCaps,
 		ContainerPort:             a.ContainerPort,
 		HealthCheckTimeoutSeconds: a.HealthCheckTimeoutSeconds,
@@ -151,4 +154,13 @@ func toApplicationResponses(apps []generated.Application) []applicationResponse 
 		out = append(out, toApplicationResponse(a))
 	}
 	return out
+}
+
+// runtimeSettingsJSON passes the stored document through, never null: a client
+// reading a row that predates the column still gets an object.
+func runtimeSettingsJSON(raw []byte) json.RawMessage {
+	if len(raw) == 0 {
+		return json.RawMessage(`{}`)
+	}
+	return json.RawMessage(raw)
 }

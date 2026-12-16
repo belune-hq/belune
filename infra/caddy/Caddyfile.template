@@ -1,5 +1,13 @@
 {
-	admin 0.0.0.0:2019
+	# The admin API can rewrite every route and certificate, and it has no
+	# authentication. On TCP it was reachable from every app container, because
+	# Caddy joins each project network to proxy it. A Unix socket on a volume
+	# that only the caddy and belune containers mount takes it off every network.
+	# 0666 is safe because that volume is the only way in, and Belune runs
+	# non-root. Dev overrides this with 0.0.0.0:2019 (published to loopback
+	# only), since the dev API runs on the host and cannot reach a socket inside
+	# a Docker volume.
+	admin {$BELUNE_CADDY_ADMIN_LISTEN:unix//run/caddy-admin/admin.sock|0666}
 	# Belune renders its own per-domain HTTP→HTTPS redirect (the ForceHTTPS
 	# subroute in proxy/caddy/routes.go). Caddy's automatic redirect routes
 	# would shadow it and ignore the per-domain toggle, so suppress them.

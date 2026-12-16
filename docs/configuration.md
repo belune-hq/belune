@@ -80,7 +80,7 @@ Rotation is a procedure, not a setting — see
 
 | Variable | Default | Notes |
 |---|---|---|
-| `CADDY_ADMIN_URL` | `http://localhost:2019` | Caddy admin API |
+| `CADDY_ADMIN_URL` | `http://localhost:2019` | Caddy admin API: `http://…` or `unix:///path/to/socket`. The production stack uses `unix:///run/caddy-admin/admin.sock`, set in its compose file |
 | `CADDY_CONTAINER_NAME` | *auto-detect* | *Internal* — found by the `belune-system=caddy` label; only set it if you run Caddy outside the Compose stack |
 | `CADDY_TLS_PROBE_ADDR` | `caddy:443` | *Internal* — where the TLS status probe dials |
 | `DASHBOARD_UPSTREAM` | `belune:8080` | *Internal* — set by Compose and the Caddyfile template |

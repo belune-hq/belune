@@ -43,6 +43,8 @@ services:
     networks:
       - default
       - belune-infra
+      # BuildKit lives only on the build network (see infra/docker-compose.yml).
+      - build
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,3 +62,4 @@ networks:
     name: belune-infra
     external: true
   default: {}
+  build: {}

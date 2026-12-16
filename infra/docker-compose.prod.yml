@@ -30,8 +30,15 @@ services:
     env_file:
       - ./.env
     environment:
-      # railpack (and pack) build via this BuildKit daemon on the internal network.
+      # railpack (and pack) build via this BuildKit daemon on the build network.
       BUILDKIT_HOST: tcp://buildkit:1234
+      # Caddy's admin API is a Unix socket on the caddyadmin volume, never a TCP
+      # port (see infra/caddy/Caddyfile.template). Set here rather than in .env
+      # because `environment:` beats `env_file:`, so installs whose .env still
+      # says http://caddy:2019 switch over without a .env rewrite. That also means
+      # CADDY_ADMIN_URL in .env no longer has any effect: a Caddy that is not this
+      # stack's is named with BELUNE_CADDY_ADMIN_URL in .env instead.
+      CADDY_ADMIN_URL: ${BELUNE_CADDY_ADMIN_URL:-unix:///run/caddy-admin/admin.sock}
       # Where Caddy's access log lands inside THIS container. The default is a
       # repo-relative dev path (../../infra/caddy/logs/access.log) that does not
       # exist here, so without this the tailer silently found nothing and the
@@ -77,12 +84,19 @@ services:
       # install dir. scripts/backup.sh and belune-backup-upload read the same
       # file for the host/CLI backup path.
       - ./backup-remote.env:/opt/belune/backup-remote.env
+      # Caddy's admin socket. Read-only is enough: connecting to a socket is not
+      # a write to the filesystem.
+      - caddyadmin:/run/caddy-admin:ro
     # The image runs as the non-root `belune` user, so mounting the socket is not
     # enough — it must also be in the group that owns it on the host. The GID
     # differs per distro (Debian/Ubuntu usually 999), hence the override:
     #   echo "DOCKER_GID=$(getent group docker | cut -d: -f3)" >> .env
     group_add:
       - "${DOCKER_GID:-999}"
+    # default: Postgres, Redis, Caddy. build: BuildKit, which is on nothing else.
+    networks:
+      - default
+      - build
     depends_on:
       postgres:
         condition: service_healthy
@@ -154,10 +168,20 @@ services:
 
   # BuildKit daemon that railpack/pack use to build app images. Pinned to match
   # dev (infra/docker-compose.yml). Not exposed to the host — only the belune
-  # service reaches it over the internal network. Requires privileged mode.
+  # service reaches it. Requires privileged mode.
+  #
+  # ⛔ Keep it OFF the default network. Every RUN step of every build runs in
+  # this container's network namespace, so a build is a container on whatever
+  # network BuildKit is on. On the default network a repo's install script, or
+  # any dependency's, reached Redis and the Caddy admin API by IP (by name it
+  # fails, because BuildKit swaps Docker's DNS for public resolvers, which hides
+  # the exposure without closing it). The build network has internet egress for
+  # base images and packages, and nothing on it but BuildKit and belune.
   buildkit:
     image: moby/buildkit:v0.31.1
     privileged: true
+    networks:
+      - build
     command: --addr tcp://0.0.0.0:1234 --config /etc/buildkit/buildkitd.toml
     volumes:
       - buildkitcache:/var/lib/buildkit
@@ -180,9 +204,10 @@ services:
     ports:
       - "80:80"
       - "443:443"
-      - "127.0.0.1:2019:2019"
     volumes:
       - ./infra/caddy/Caddyfile.template:/etc/caddy/Caddyfile
+      # The admin API's socket; belune mounts the same volume read-only.
+      - caddyadmin:/run/caddy-admin
       - ./infra/caddy/sites:/etc/caddy/sites
       - caddydata:/data
       - caddyconfig:/config
@@ -193,6 +218,9 @@ services:
       # directory to rehearse issuance without burning production rate limits:
       #   BELUNE_CADDY_GLOBAL_OPTIONS=acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
       BELUNE_CADDY_GLOBAL_OPTIONS: ${BELUNE_CADDY_GLOBAL_OPTIONS:-}
+      # ⛔ No BELUNE_CADDY_ADMIN_LISTEN here, not even as ${…:-}: Caddy's
+      # placeholder default applies only when the variable is UNSET, and an empty
+      # one silently moves the admin API off the socket to localhost:2019.
     labels:
       # Streams Caddy's own logs into container_logs, which is how ACME failure
       # reasons reach the TLS status badge instead of dying in stdout.
@@ -360,3 +388,8 @@ volumes:
   crowdsecdata:
   crowdsecconfig:
   registrydata:
+  caddyadmin:
+
+networks:
+  # Builds only: see the buildkit service. A plain bridge, so it has egress.
+  build:

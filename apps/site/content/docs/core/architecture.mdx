@@ -36,9 +36,9 @@ Six services make up a Belune host, all defined in one `docker-compose.yml`:
 - **belune** — a single Go binary serving the HTTP API (Chi router), the background worker (Asynq), and the embedded React dashboard, all in one process bound to `127.0.0.1:8080`. Reached only through Caddy.
 - **Postgres** — the source of truth for all platform state (projects, applications, deployments, users, audit log — accessed via sqlc-generated queries). Named volume `pgdata`.
 - **Redis** — backs the Asynq job queue (deploys, backups, template instantiation) and the pub/sub channels that push live status/log updates to the dashboard over WebSocket. Named volume `redisdata`.
-- **BuildKit** (`moby/buildkit:v0.31.1`, privileged) — the daemon Railpack, Cloud Native Buildpacks, and Dockerfile builds all build images against, reached by the API over `BUILDKIT_HOST=tcp://buildkit:1234`. Not exposed to the host; only `belune` talks to it. Named volume `buildkitcache` holds layer cache across builds.
+- **BuildKit** (`moby/buildkit:v0.31.1`, privileged) — the daemon Railpack, Cloud Native Buildpacks, and Dockerfile builds all build images against, reached by the API over `BUILDKIT_HOST=tcp://buildkit:1234`. Not exposed to the host, and on a network of its own that only `belune` shares, so a build has internet access but cannot reach Postgres, Redis or Caddy. Named volume `buildkitcache` holds layer cache across builds.
 - **CrowdSec** (`crowdsecurity/crowdsec`) — the local API only, holding the bans that Caddy's bouncer enforces. Its log-parsing agent is off, and Central API communication is off by default. Admins can opt into community blocklists and signal sharing in Proxy → CrowdSec. Not exposed to the host; `belune` runs `cscli` inside it. Named volume `crowdsecdata`. See [CrowdSec](/docs/core/server/caddy#crowdsec).
-- **Caddy** — reverse proxy and automatic HTTPS for every domain on the host, including the dashboard's own. Its admin API on `127.0.0.1:2019` is how Belune programs routes and reads certificate status live — see [Certificates](/docs/core/server/certificates).
+- **Caddy** — reverse proxy and automatic HTTPS for every domain on the host, including the dashboard's own. Its admin API, a Unix socket on a volume only `caddy` and `belune` mount, is how Belune programs routes and reads certificate status live — see [Certificates](/docs/core/server/certificates).
 
 <Callout type="info" title="About the Dashboard">
   The dashboard itself is not a separate service: the React app is embedded into
@@ -85,7 +85,8 @@ Without that access the Belune container starts and serves the dashboard, but ev
 ## Networking
 
 - `belune` is bound to `127.0.0.1:8080` — not reachable from outside the host except through Caddy.
-- Caddy's `80` and `443` are the only ports published to the world; its admin API on `2019` is loopback-only.
+- Caddy's `80` and `443` are the only ports published to the world. Its admin API is not on any network: it is a Unix socket shared with `belune` alone, so neither app containers nor builds can reach it, although Caddy joins every project network.
+- BuildKit sits on a dedicated `build` network with internet access. Every build step runs in BuildKit's network, so builds see the internet and BuildKit itself, never the control plane.
 - Each **project** gets its own private Docker bridge network, created on first use and named after the project. Every application and database in that project joins it, which is what lets services address each other by container name (e.g. an app reaching its database at `db-hostname:5432`) without being reachable from other projects.
 - Databases are attached to their project network only — there is no public port by default. [External Access](/docs/core/database/overview) opens a database to the outside world through an on-demand SSH tunnel rather than a permanent published port.
 

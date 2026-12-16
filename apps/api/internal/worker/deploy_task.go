@@ -923,6 +923,18 @@ func (h *TaskHandler) createAndStart(ctx context.Context, dc *deployContext, t *
 		return fmt.Errorf("write file mounts: %w", err)
 	}
 
+	// Admin-chosen host paths. Keyed by application ID, so a preview (its own row,
+	// created without any of these) gets none -- untrusted PR code must never mount
+	// a host path. Nothing here creates, checks or deletes the host directory.
+	hostMountRows, err := h.Queries.ListApplicationHostMounts(ctx, dc.applicationID)
+	if err != nil {
+		return fmt.Errorf("load host mounts: %w", err)
+	}
+	var hostMounts []runtime.HostMount
+	for _, m := range hostMountRows {
+		hostMounts = append(hostMounts, runtime.HostMount{Source: m.HostPath, Target: m.MountPath, ReadOnly: m.ReadOnly})
+	}
+
 	// Runtime profile (v0.0.32, migration 000043). "Hardened" (read-only rootfs +
 	// all caps dropped + tmpfs /tmp,/run) is the default for untrusted code — the
 	// operator's own git builds and manually-added images. "Standard" (writable
@@ -984,6 +996,7 @@ func (h *TaskHandler) createAndStart(ctx context.Context, dc *deployContext, t *
 		Volumes: volumes,
 		// Read-only file/config mounts materialised above.
 		ReadOnlyBinds: fileBinds,
+		HostMounts:    hostMounts,
 		// Security hardening (v0.0.9-alpha Phase 2, made per-app in v0.0.32): the
 		// capability and rootfs posture come from the app's runtime profile
 		// computed above; no-new-privileges is always on.

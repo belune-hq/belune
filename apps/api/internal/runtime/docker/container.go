@@ -12,6 +12,7 @@ import (
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/events"
 	"github.com/docker/docker/api/types/filters"
+	"github.com/docker/docker/api/types/mount"
 	"github.com/docker/docker/api/types/network"
 	"github.com/docker/go-connections/nat"
 
@@ -57,6 +58,18 @@ func (c *Client) CreateContainer(ctx context.Context, cfg runtime.ContainerConfi
 	// Read-only file/config mounts: bind a managed host file at a container path.
 	for _, b := range cfg.ReadOnlyBinds {
 		binds = append(binds, fmt.Sprintf("%s:%s:ro", b.Source, b.Target))
+	}
+
+	// Host paths go through Mounts, not binds: Mounts REFUSES a missing source where
+	// Binds silently creates it. See runtime.HostMount.
+	var mounts []mount.Mount
+	for _, m := range cfg.HostMounts {
+		mounts = append(mounts, mount.Mount{
+			Type:     mount.TypeBind,
+			Source:   m.Source,
+			Target:   m.Target,
+			ReadOnly: m.ReadOnly,
+		})
 	}
 
 	labels := map[string]string{
@@ -111,6 +124,7 @@ func (c *Client) CreateContainer(ctx context.Context, cfg runtime.ContainerConfi
 			AutoRemove:     cfg.AutoRemove,
 			PortBindings:   portBindings,
 			Binds:          binds,
+			Mounts:         mounts,
 			RestartPolicy:  restartPolicy,
 			NetworkMode:    networkMode,
 			Resources:      resources,

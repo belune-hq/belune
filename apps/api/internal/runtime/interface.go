@@ -20,6 +20,20 @@ type BindMount struct {
 	Target string // container path
 }
 
+// HostMount is a user-chosen host directory bound into a container.
+//
+// ⛔ It is created through HostConfig.Mounts, never the legacy Binds strings.
+// With Binds, Docker CREATES a missing source directory (root-owned) and starts
+// the container happily, so a typo like /mnt/meida deploys green with an empty
+// library. With Mounts, Docker refuses ("bind source path does not exist") and the
+// deploy fails with that message. The API cannot os.Stat the path itself: it runs
+// in a container, so it would be checking its own filesystem, not the host's.
+type HostMount struct {
+	Source   string // host path
+	Target   string // container path
+	ReadOnly bool
+}
+
 type ContainerConfig struct {
 	AutoRemove    bool // One-shot helpers clean themselves up if their caller exits.
 	Name          string
@@ -29,6 +43,7 @@ type ContainerConfig struct {
 	HostBindIP    string            // host IP for port bindings (empty = 0.0.0.0; "127.0.0.1" = loopback only)
 	Volumes       map[string]string // host:container
 	ReadOnlyBinds []BindMount       // host-file → container-path, mounted read-only (file/config mounts)
+	HostMounts    []HostMount       // user-chosen host paths, bound via Mounts (see HostMount)
 	Network       string
 	// NetworkAliases are extra DNS names for the container on Network. A container's
 	// own name is always resolvable; an alias lets a STABLE name follow whichever

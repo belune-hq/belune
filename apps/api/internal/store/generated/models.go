@@ -107,6 +107,16 @@ type ApplicationFileMount struct {
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
 }
 
+type ApplicationHostMount struct {
+	ID            pgtype.UUID        `json:"id"`
+	ApplicationID pgtype.UUID        `json:"application_id"`
+	HostPath      string             `json:"host_path"`
+	MountPath     string             `json:"mount_path"`
+	ReadOnly      bool               `json:"read_only"`
+	CreatedBy     pgtype.UUID        `json:"created_by"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
 type ApplicationInstance struct {
 	ID            pgtype.UUID        `json:"id"`
 	ApplicationID pgtype.UUID        `json:"application_id"`

@@ -138,6 +138,17 @@ func (s *ApplicationService) validateScale(ctx context.Context, appID pgtype.UUI
 		if len(vols) > 0 {
 			return invalid("this application has persistent volumes, and volumes are mounted into every process type, so more than one container would write the same volume; remove the volumes or keep replicas at 1")
 		}
+		// Read-write host paths are shared the same way. Read-only ones are not
+		// counted: several replicas can safely read one media library.
+		hms, err := s.queries.ListApplicationHostMounts(ctx, appID)
+		if err != nil {
+			return fmt.Errorf("listing host mounts: %w", err)
+		}
+		for _, m := range hms {
+			if !m.ReadOnly {
+				return invalid("this application has a read-write host path mount, and host mounts are mounted into every process type, so more than one container would write the same directory; make it read-only or keep replicas at 1")
+			}
+		}
 	}
 	return nil
 }

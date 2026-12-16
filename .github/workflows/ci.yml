@@ -87,6 +87,14 @@ jobs:
       - name: Test runtime settings against the real daemon
         run: go test -count=1 -timeout=300s -tags integration_docker -run '^TestRuntimeSettings' ./internal/runtime/docker/
 
+      # The port proxy is Belune's Caddy image running layer4. TCP and UDP traffic
+      # through a published port, the allowlist, a low port under CapDrop ALL, and the
+      # alias following a replacement backend are only provable on a real daemon.
+      - name: Test the TCP/UDP port proxy against the real daemon
+        run: |
+          docker pull ghcr.io/belune-hq/belune-caddy:2
+          go test -count=1 -timeout=300s -tags integration_docker -run '^TestPortProxy' ./internal/runtime/docker/
+
       # Regenerates the OpenAPI spec and its site pages, then fails if that
       # changes anything already committed — the freshness check this generator
       # was deferred pending a spike on whether testcontainers actually works in

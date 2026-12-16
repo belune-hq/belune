@@ -7,6 +7,7 @@
     "deployments",
     "environment-variables",
     "domains",
+    "ports",
     "mounts",
     "process-types",
     "logs-metrics",

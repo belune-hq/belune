@@ -10,6 +10,7 @@
     "list-route-features",
     "upsert-route-feature",
     "delete-route-feature",
-    "get-proxy-capabilities"
+    "get-proxy-capabilities",
+    "get-application-ports"
   ]
 }

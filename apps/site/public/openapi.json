@@ -8860,6 +8860,136 @@
         ]
       }
     },
+    "/api/projects/{projectId}/applications/{applicationId}/ports": {
+      "get": {
+        "operationId": "GetApplicationPorts",
+        "summary": "Get Application Ports",
+        "description": "Scoped to a project-pinned token's pin set — a project outside it is rejected, regardless of scope.",
+        "tags": [
+          "Application Domains \u0026 TLS"
+        ],
+        "x-belune-order": 21,
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/appPortsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "read": []
+          },
+          {
+            "session": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "UpdateApplicationPorts",
+        "summary": "Update Application Ports",
+        "description": "Requires the Admin role.",
+        "tags": [
+          "Application Domains \u0026 TLS"
+        ],
+        "x-belune-order": 22,
+        "x-belune-roles": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/updateApplicationPortsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/appPortsResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/projects/{projectId}/applications/{applicationId}/previews": {
       "get": {
         "operationId": "ListPreviews",
@@ -18511,6 +18641,29 @@
         },
         "type": "object"
       },
+      "Port": {
+        "properties": {
+          "access": {
+            "type": "string"
+          },
+          "allow_cidrs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "container_port": {
+            "type": "integer"
+          },
+          "host_port": {
+            "type": "integer"
+          },
+          "protocol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Project": {
         "properties": {
           "created_at": {
@@ -18858,6 +19011,17 @@
             "type": "string"
           },
           "working_dir": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "State": {
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "state": {
             "type": "string"
           }
         },
@@ -19302,6 +19466,55 @@
               "type": "string"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "appPortResponse": {
+        "properties": {
+          "access": {
+            "type": "string"
+          },
+          "allow_cidrs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "container_port": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "host_port": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "appPortsResponse": {
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "capability": {
+            "type": "string"
+          },
+          "ports": {
+            "items": {
+              "$ref": "#/components/schemas/appPortResponse"
+            },
+            "type": "array"
+          },
+          "proxy": {
+            "$ref": "#/components/schemas/State"
           }
         },
         "type": "object"
@@ -23266,6 +23479,17 @@
           },
           "quota_threshold_percent": {
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "updateApplicationPortsRequest": {
+        "properties": {
+          "ports": {
+            "items": {
+              "$ref": "#/components/schemas/Port"
+            },
+            "type": "array"
           }
         },
         "type": "object"

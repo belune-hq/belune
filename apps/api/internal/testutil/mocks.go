@@ -98,6 +98,11 @@ type MockContainerRuntime struct {
 	// its error is returned — lets a test block a pull to prove it does not
 	// depend on the caller's context.
 	PullFunc func(ctx context.Context, image string) error
+	// StorageByName is what ContainerStorage returns per container name; InspectStates
+	// and InspectErr back InspectContainerState.
+	StorageByName map[string]runtime.ContainerStorage
+	InspectStates map[string]*runtime.ContainerState
+	InspectErr    error
 	// SpawnUpdateHelperErr, when set, is returned by SpawnUpdateHelper instead
 	// of a fake container id.
 	SpawnUpdateHelperErr error
@@ -705,6 +710,19 @@ func (m *MockTaskEnqueuer) Enqueue(task *asynq.Task, opts ...asynq.Option) (*asy
 	return &asynq.TaskInfo{}, nil
 }
 
-func (m *MockContainerRuntime) ContainerStorage(_ context.Context, _ string) (runtime.ContainerStorage, error) {
-	return runtime.ContainerStorage{}, nil
+func (m *MockContainerRuntime) ContainerStorage(_ context.Context, name string) (runtime.ContainerStorage, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.StorageByName[name], nil
+}
+
+// InspectContainerState returns InspectStates[name]; a name with no entry is absent
+// (nil, nil), exactly as a missing container is for the real runtime.
+func (m *MockContainerRuntime) InspectContainerState(_ context.Context, name string) (*runtime.ContainerState, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.InspectErr != nil {
+		return nil, m.InspectErr
+	}
+	return m.InspectStates[name], nil
 }

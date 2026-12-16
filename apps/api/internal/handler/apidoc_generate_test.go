@@ -536,7 +536,8 @@ func TestGenerateAPIReference(t *testing.T) {
 	// 58 -> 61: CAPI status, configuration and explicit connection check require sessions.
 	// 63 -> 64: adopting host-wide storage requires an admin session.
 	// 64 -> 66: host path mounts (POST, DELETE) are a host-access primitive and require an admin session.
-	require.Equal(t, 66, sessionRoutes, "expected exactly 66 RequireSession routes")
+	// 66 -> 67: publishing host TCP/UDP ports (PUT .../ports) is network exposure and requires an admin session.
+	require.Equal(t, 67, sessionRoutes, "expected exactly 67 RequireSession routes")
 
 	sig, directives, behaviour, reg := apidocExtractTypes(t)
 	apidocAssertEmbedsPromoted(t, reg)

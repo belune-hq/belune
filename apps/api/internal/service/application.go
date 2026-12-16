@@ -14,6 +14,7 @@ import (
 	"github.com/belune-hq/belune/internal/instances"
 	"github.com/belune-hq/belune/internal/naming"
 	"github.com/belune-hq/belune/internal/pkg/crypto"
+	"github.com/belune-hq/belune/internal/portproxy"
 	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/store"
 	"github.com/belune-hq/belune/internal/store/generated"
@@ -322,6 +323,11 @@ func (s *ApplicationService) Delete(ctx context.Context, appID pgtype.UUID, proj
 				names = append(names, inst.ContainerName)
 			}
 		}
+	}
+	// The port proxy (a layer-4 listener for the app's TCP/UDP ports) goes with it, or it
+	// would sit holding the host ports until the orphan sweep found it an hour later.
+	if proxyName, err := portproxy.ContainerName(appSlug); err == nil {
+		names = append(names, proxyName)
 	}
 	RemoveContainersBounded(ctx, rt, names, "app deletion")
 

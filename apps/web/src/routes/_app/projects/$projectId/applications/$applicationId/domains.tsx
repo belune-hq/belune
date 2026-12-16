@@ -18,6 +18,7 @@ import { DomainFeaturesDialog } from "@/components/domains/domain-features";
 import { DomainsTable } from "@/components/domains/domains-table";
 import { DomainEmptyState } from "@/components/domains/domain-empty-state";
 import { DomainListSkeleton } from "@/components/domains/domain-list-skeleton";
+import { PortsSection } from "@/components/applications/ports-section";
 import type { DomainExpanded } from "@/lib/types";
 import { RouteError } from "@/lib/components/route-error";
 
@@ -93,6 +94,8 @@ function DomainsPage() {
           )}
         </CardContent>
       </Card>
+
+      <PortsSection projectId={projectId} applicationId={applicationId} />
 
       <DomainFormDialog
         projectId={projectId}

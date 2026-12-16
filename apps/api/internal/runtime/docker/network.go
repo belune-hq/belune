@@ -91,6 +91,9 @@ func (c *Client) ListNetworks(ctx context.Context) (result []runtime.NetworkInfo
 			if cfg.Subnet != "" {
 				info.Subnets = append(info.Subnets, cfg.Subnet)
 			}
+			if cfg.Gateway != "" {
+				info.Gateways = append(info.Gateways, cfg.Gateway)
+			}
 		}
 		// Inspect to resolve attached containers; ignore per-network errors so
 		// one removed network mid-list doesn't fail the whole page.

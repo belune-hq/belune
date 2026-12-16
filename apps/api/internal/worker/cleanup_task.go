@@ -404,6 +404,12 @@ type containerClaims struct {
 // and a label that does not parse counts as no label, because a container we
 // cannot read is not thereby garbage.
 func (c containerClaims) claimed(ctr runtime.ContainerInfo) bool {
+	// A port proxy names its application in its own label, never application-id (see
+	// runtime.LabelPortProxyFor). Decisive like the other ids: a proxy whose
+	// application is gone is an orphan.
+	if id, ok := labelledUUID(ctr.Labels, runtime.LabelPortProxyFor); ok {
+		return c.applications[id]
+	}
 	if id, ok := labelledUUID(ctr.Labels, runtime.LabelApplicationID); ok {
 		return c.applications[id]
 	}

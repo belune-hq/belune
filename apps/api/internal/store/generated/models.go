@@ -131,6 +131,18 @@ type ApplicationInstance struct {
 	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
 }
 
+type ApplicationPort struct {
+	ID            pgtype.UUID        `json:"id"`
+	ApplicationID pgtype.UUID        `json:"application_id"`
+	Protocol      string             `json:"protocol"`
+	HostPort      int32              `json:"host_port"`
+	ContainerPort int32              `json:"container_port"`
+	Access        string             `json:"access"`
+	AllowCidrs    []string           `json:"allow_cidrs"`
+	CreatedBy     pgtype.UUID        `json:"created_by"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
 type ApplicationProcessType struct {
 	ID                 pgtype.UUID        `json:"id"`
 	ApplicationID      pgtype.UUID        `json:"application_id"`

@@ -74,6 +74,10 @@ Beyond routing and TLS, a domain can carry **Route Features** — Caddy middlewa
 
 These live in their own dialog off the domain's actions menu. See [Caddy's directives documentation](https://caddyserver.com/docs/caddyfile/directives) for the underlying behavior of each.
 
+## Beyond HTTP
+
+Domains carry HTTP and HTTPS only. For TCP or UDP traffic, such as a game server or WireGuard, see [TCP/UDP Ports](/docs/core/application/ports).
+
 ## Troubleshooting
 
 A domain stuck on anything other than **HTTPS active** almost always traces back to DNS or reachability. See [Certificates](/docs/core/server/certificates) for what each status actually means and the specific fixes for the common failure reasons.

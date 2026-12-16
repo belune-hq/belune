@@ -196,3 +196,21 @@ func TestHostMounts_DeletingTheAppLeavesTheHostDirectory(t *testing.T) {
 }
 
 func writeFile(p, s string) error { return os.WriteFile(p, []byte(s), 0o644) }
+
+// A preview is an ordinary application row with parent_application_id set; the route
+// takes any id, so it must refuse one itself.
+func TestHostMounts_PreviewApplicationIsRefused(t *testing.T) {
+	f := newHMFixture(t)
+	app2 := env.CreateApplication(t, f.member, f.projectID, map[string]any{"name": "Preview", "type": "image", "build_type": "image", "source_image": "busybox:latest"})
+	previewID := extractID(app2["id"])
+	_, err := env.Pool.Exec(context.Background(), `UPDATE applications SET parent_application_id = $1, branch = 'feat/x' WHERE id = $2`, f.appID, previewID)
+	require.NoError(t, err)
+
+	path := fmt.Sprintf("/api/projects/%s/applications/%s/host-mounts", f.projectID, previewID)
+	resp := env.DoRequest(t, "POST", path, hm("/mnt/media", "/media"), testutil.AuthHeader(f.admin))
+	require.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	require.Contains(t, testutil.ReadJSON(t, resp)["error"], "preview")
+	var n int
+	require.NoError(t, env.Pool.QueryRow(context.Background(), `SELECT count(*) FROM application_host_mounts`).Scan(&n))
+	require.Zero(t, n)
+}

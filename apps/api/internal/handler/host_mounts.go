@@ -82,6 +82,19 @@ func (h *Handler) CreateApplicationHostMount(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ⛔ A preview runs untrusted PR code and is redeployed on every push, so it must
+	// never carry a host path. Previews don't inherit the parent's mounts, but this
+	// route takes any application id: refuse a preview here, not just at deploy.
+	app, err := h.queries.GetApplication(r.Context(), applicationUUID)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "application not found")
+		return
+	}
+	if app.ParentApplicationID.Valid {
+		writeError(w, http.StatusBadRequest, "preview deployments cannot mount host paths; add the mount to the parent application")
+		return
+	}
+
 	var req createHostMountRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")

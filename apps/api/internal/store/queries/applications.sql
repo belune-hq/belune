@@ -308,3 +308,10 @@ RETURNING *;
 SELECT p.server_id FROM applications a
 JOIN projects p ON p.id = a.project_id
 WHERE a.id = $1;
+
+-- name: SetApplicationRuntimeSettings :exec
+-- Its own statement, not part of UpdateApplicationRuntime: that one is a full
+-- replace of two fields, and folding this document into it would let an old
+-- two-field client wipe it.
+UPDATE applications SET runtime_settings = $2, updated_at = NOW()
+WHERE id = $1;

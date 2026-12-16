@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/belune-hq/belune/internal/runtimesettings"
 	"github.com/belune-hq/belune/internal/store/generated"
 )
 
@@ -48,6 +49,22 @@ func (h *Handler) SetResources(w http.ResponseWriter, r *http.Request) {
 	if req.CPULimit < 0 || req.MemoryLimit < 0 {
 		writeError(w, http.StatusBadRequest, "limits cannot be negative")
 		return
+	}
+
+	// The memory limit and shm_size_bytes constrain each other, so the rule runs
+	// in BOTH directions: here as well as on the runtime-settings PUT.
+	if req.MemoryLimit > 0 {
+		cur, err := h.queries.GetApplication(r.Context(), applicationUUID)
+		if err != nil {
+			writeServerError(w, r, "failed to read application", err)
+			return
+		}
+		if rs, perr := runtimesettings.Parse(cur.RuntimeSettings); perr == nil && rs.ShmSizeBytes != nil {
+			if err := runtimesettings.CheckShmAgainstMemory(*rs.ShmSizeBytes, req.MemoryLimit); err != nil {
+				writeError(w, http.StatusBadRequest, err.Error()+"; lower the shared memory size first")
+				return
+			}
+		}
 	}
 
 	app, err := h.queries.SetApplicationResources(r.Context(), generated.SetApplicationResourcesParams{

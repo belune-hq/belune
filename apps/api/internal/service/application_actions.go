@@ -27,8 +27,9 @@ var (
 
 // ⛔ Stop, Start and Restart run their Docker calls on a context DETACHED from the request.
 //
-// The request is under the 15s handler timeout (server.handlerTimeout) and Docker's stop
-// grace is 30s (StopContainer hardcodes it: SIGTERM, wait 30s, SIGKILL). A container whose
+// The request is under the 15s handler timeout (server.handlerTimeout) and the stop grace is
+// up to runtime.MaxStopGrace (StopContainer honours the container's own StopTimeout, 30s when
+// it has none: SIGTERM, wait the grace, SIGKILL). A container whose
 // PID 1 ignores SIGTERM -- a compound command or pipeline leaves the shell as PID 1 --
 // burns the whole grace, so the request's context dies mid-stop, and anything issued on it
 // afterwards silently does nothing: a Restart used to leave the container Exited (137) for

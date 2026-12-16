@@ -6,6 +6,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/belune-hq/belune/internal/runtimesettings"
 	"github.com/belune-hq/belune/internal/service"
 	"github.com/belune-hq/belune/internal/store/generated"
 )
@@ -97,6 +98,15 @@ func registerApplicationSettingsTools(srv *mcp.Server, d Deps) {
 		if in.MemoryLimit > 0 && in.MemoryLimit < minMemoryLimitBytes {
 			return nil, nil, errors.New("memory_limit must be 0 (unlimited) or at least 6291456 bytes (6 MiB) — " +
 				"Docker cannot create a container with a smaller limit. Note the unit is bytes, not megabytes")
+		}
+
+		// Same two-way rule as the REST endpoint: /dev/shm is charged to the memory cgroup.
+		if in.MemoryLimit > 0 {
+			if rs, perr := runtimesettings.Parse(app.RuntimeSettings); perr == nil && rs.ShmSizeBytes != nil {
+				if err := runtimesettings.CheckShmAgainstMemory(*rs.ShmSizeBytes, in.MemoryLimit); err != nil {
+					return nil, nil, errors.New(err.Error() + "; lower the application's shm_size_bytes first")
+				}
+			}
 		}
 
 		updated, err := d.Queries.SetApplicationResources(ctx, generated.SetApplicationResourcesParams{

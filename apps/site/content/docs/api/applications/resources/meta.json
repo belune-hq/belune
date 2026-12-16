@@ -6,6 +6,8 @@
     "set-health-check",
     "update-application-runtime",
     "get-build-cache",
-    "clear-build-cache"
+    "get-application-runtime-settings",
+    "clear-build-cache",
+    "update-application-runtime-settings"
   ]
 }

@@ -126,6 +126,42 @@ Options for container hardening:
   The [frameworks guides](/docs/core/application/frameworks/laravel) show real combinations.
 </Callout>
 
+## Advanced Runtime Settings
+
+The **Advanced Runtime** card (collapsed by default) holds container settings most apps
+never touch but a few cannot run without. Every field is optional: leave it empty and
+the image's or Docker's default applies. Any project member can change them. Like the
+other config sections, they **take effect on the next deploy**.
+
+- **Shared memory size** — the size of `/dev/shm`, 1 MiB to 16 GiB. Chromium and
+  Playwright need far more than Docker's 64 MiB, for example `1 GiB`. It cannot exceed
+  the app's memory limit, and lowering the memory limit below it is refused.
+- **Run as user** — a name, uid, `uid:gid` or `name:group`, for example `1000:1000`.
+- **Init process** — runs a tiny init as PID 1 that reaps zombie processes and forwards
+  signals.
+- **Working directory** — an absolute path, for example `/app`.
+- **Stop signal** — the signal sent first when the app stops: `SIGTERM` (the usual
+  default), `SIGINT`, `SIGQUIT`, `SIGHUP`, `SIGUSR1`, `SIGUSR2` or `SIGWINCH`. `SIGKILL`
+  is not offered, because it would leave no grace period.
+- **Stop grace period** — how many seconds Belune waits after the stop signal before
+  killing the container, 1 to **120**. The default is 30. Databases and other apps that
+  flush to disk on shutdown want a longer one, for example `90`.
+- **Extra tmpfs** — in-memory directories, for example `/cache` with `size=64m,mode=1777`.
+  Only `size=` and `mode=` options are accepted. An entry at `/tmp` or `/run` replaces the
+  default one, which is how you give the hardened profile a bigger `/tmp`.
+- **Ulimits** — `nofile`, `nproc`, `memlock`, `core` or `stack`, with a soft and a hard
+  limit, for example `nofile` `1024` / `65536`. Hard limits go up to 1,048,576; `memlock`,
+  `core` and `stack` may also be `-1` (unlimited).
+- **Extra hosts** — extra `/etc/hosts` entries as `hostname:IP`, for example
+  `db.internal:10.0.0.5`, or `hostname:host-gateway` to reach the Docker host.
+
+<Callout type="info" title="The 120-Second Grace Cap">
+  The grace period applies whenever Belune stops, restarts, scales down or redeploys the
+  app, and it is capped at 120 seconds so a stuck app cannot hold a stop open forever.
+  An app that ignores the stop signal is killed once the grace runs out. Deleting an app
+  does not wait: it removes the container after five seconds.
+</Callout>
+
 ## Danger Zone
 
 **Delete Application** stops the running container and permanently deletes the app.

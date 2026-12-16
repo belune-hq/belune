@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/service"
 	"github.com/belune-hq/belune/internal/status"
 	"github.com/belune-hq/belune/internal/store/generated"
@@ -45,13 +46,14 @@ func NewScaleTask(plan service.ScalePlan) (*asynq.Task, error) {
 	return asynq.NewTask(TypeScaleProcessType, body), nil
 }
 
-// ⛔ scaleStopTimeout must stay ABOVE Docker's stop grace, which StopContainer
-// hardcodes at 30s (SIGTERM, wait 30s, SIGKILL). Below it a worker that ignores SIGTERM
+// ⛔ scaleStopTimeout must stay ABOVE the longest stop grace a container can have,
+// runtime.MaxStopGrace (StopContainer honours the container's own StopTimeout:
+// SIGTERM, wait the grace, SIGKILL). Below it a worker that ignores SIGTERM
 // outlives its own stop context. Removal is forced afterwards, so a stop that fails or
 // times out never leaves the surplus container behind -- the stop is only the polite
 // attempt.
 const (
-	scaleStopTimeout   = 40 * time.Second
+	scaleStopTimeout   = runtime.MaxStopGrace + 10*time.Second
 	scaleRemoveTimeout = 15 * time.Second
 )
 

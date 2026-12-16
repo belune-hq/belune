@@ -427,6 +427,8 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 				r.Get("/api/projects/{projectId}/applications/{applicationId}", h.GetApplication)
 				r.Put("/api/projects/{projectId}/applications/{applicationId}", h.UpdateApplication)
 				r.Put("/api/projects/{projectId}/applications/{applicationId}/runtime", h.UpdateApplicationRuntime)
+				r.Get("/api/projects/{projectId}/applications/{applicationId}/runtime-settings", h.GetApplicationRuntimeSettings)
+				r.Put("/api/projects/{projectId}/applications/{applicationId}/runtime-settings", h.UpdateApplicationRuntimeSettings)
 				r.With(middleware.RequireSession()).Delete("/api/projects/{projectId}/applications/{applicationId}", h.DeleteApplication)
 				r.Put("/api/projects/{projectId}/applications/{applicationId}/webhook", h.UpdateApplicationWebhook)
 				// Reveal endpoints decrypt a real secret and return it in plaintext

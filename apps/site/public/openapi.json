@@ -9945,6 +9945,136 @@
         ]
       }
     },
+    "/api/projects/{projectId}/applications/{applicationId}/runtime-settings": {
+      "get": {
+        "operationId": "GetApplicationRuntimeSettings",
+        "summary": "Get Runtime Settings",
+        "description": "Scoped to a project-pinned token's pin set — a project outside it is rejected, regardless of scope.",
+        "tags": [
+          "Application Resources"
+        ],
+        "x-belune-order": 5,
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "arbitrary JSON — see the handler for the exact shape"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "read": []
+          },
+          {
+            "session": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "UpdateApplicationRuntimeSettings",
+        "summary": "Update Runtime Settings",
+        "description": "Scoped to a project-pinned token's pin set — a project outside it is rejected, regardless of scope.",
+        "tags": [
+          "Application Resources"
+        ],
+        "x-belune-order": 6,
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Settings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "arbitrary JSON — see the handler for the exact shape"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "write": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/projects/{projectId}/applications/{applicationId}/scheduled-tasks": {
       "get": {
         "operationId": "ListScheduledTasks",
@@ -18683,6 +18813,56 @@
         },
         "type": "object"
       },
+      "Settings": {
+        "properties": {
+          "extra_hosts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "init": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "shm_size_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "stop_grace_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "stop_signal": {
+            "type": "string"
+          },
+          "tmpfs": {
+            "items": {
+              "$ref": "#/components/schemas/Tmpfs"
+            },
+            "type": "array"
+          },
+          "ulimits": {
+            "items": {
+              "$ref": "#/components/schemas/Ulimit"
+            },
+            "type": "array"
+          },
+          "user": {
+            "type": "string"
+          },
+          "working_dir": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Stats": {
         "properties": {
           "dropped": {
@@ -18755,6 +18935,31 @@
           },
           "state": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Tmpfs": {
+        "properties": {
+          "options": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Ulimit": {
+        "properties": {
+          "hard": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "soft": {
+            "type": "integer"
           }
         },
         "type": "object"
@@ -19358,6 +19563,9 @@
               "string",
               "null"
             ]
+          },
+          "runtime_settings": {
+            "description": "arbitrary JSON — see the handler for the exact shape"
           },
           "slug": {
             "type": "string"

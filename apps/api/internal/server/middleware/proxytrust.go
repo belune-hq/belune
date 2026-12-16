@@ -77,10 +77,16 @@ type ProxyLister func(ctx context.Context) ([]netip.Addr, error)
 // source address. A shared secret would also cover container RCE, at the cost of a
 // secret lifecycle and a host update; revisit if that enters the threat model.
 type ProxyTrust struct {
-	list    ProxyLister
-	extra   []netip.Prefix
-	gateway netip.Addr
-	now     func() time.Time
+	list  ProxyLister
+	extra []netip.Prefix
+	now   func() time.Time
+	// gatewayFn re-reads the default-route gateway. Docker can MOVE that route to
+	// another network when Belune joins a project network, so the value read at
+	// startup goes stale and host calls to the published port start arriving from
+	// an address nobody trusts.
+	gatewayFn func() netip.Addr
+	gwMu      sync.RWMutex
+	gateway   netip.Addr // under gwMu
 
 	refreshMu sync.Mutex // held while asking; a concurrent caller waits for the answer
 	lastTry   time.Time  // under refreshMu
@@ -95,10 +101,36 @@ type ProxyTrust struct {
 }
 
 // NewProxyTrust builds the decision. extra are always-trusted peers from
-// configuration; gateway is the container's default-route gateway, or the zero
-// Addr when there is none.
-func NewProxyTrust(list ProxyLister, extra []netip.Prefix, gateway netip.Addr) *ProxyTrust {
-	return &ProxyTrust{list: list, extra: extra, gateway: gateway, now: time.Now}
+// configuration; gatewayFn reads the container's default-route gateway (the zero
+// Addr when there is none) and may be nil.
+func NewProxyTrust(list ProxyLister, extra []netip.Prefix, gatewayFn func() netip.Addr) *ProxyTrust {
+	p := &ProxyTrust{list: list, extra: extra, gatewayFn: gatewayFn, now: time.Now}
+	if gatewayFn != nil {
+		p.gateway = gatewayFn()
+	}
+	return p
+}
+
+func (p *ProxyTrust) cachedGateway() netip.Addr {
+	p.gwMu.RLock()
+	defer p.gwMu.RUnlock()
+	return p.gateway
+}
+
+// regateway re-reads the default gateway and reports whether peer is it. Called
+// only on the path that would otherwise refuse the peer, so the (tiny) file read
+// costs nothing on a request that is already admitted. Fail-closed: only the
+// CURRENT default-route gateway qualifies, never an address that merely looks
+// like one.
+func (p *ProxyTrust) regateway(peer netip.Addr) bool {
+	if p.gatewayFn == nil {
+		return false
+	}
+	gw := p.gatewayFn()
+	p.gwMu.Lock()
+	p.gateway = gw
+	p.gwMu.Unlock()
+	return gw.IsValid() && peer == gw
 }
 
 // Classify says what a peer is, asking for the proxy's addresses again when the
@@ -113,7 +145,7 @@ func (p *ProxyTrust) Classify(ctx context.Context, peer netip.Addr) PeerClass {
 			return PeerProxy
 		}
 	}
-	if peer.IsLoopback() || (p.gateway.IsValid() && peer == p.gateway) {
+	if gw := p.cachedGateway(); peer.IsLoopback() || (gw.IsValid() && peer == gw) {
 		return PeerHost
 	}
 
@@ -132,7 +164,11 @@ func (p *ProxyTrust) Classify(ctx context.Context, peer netip.Addr) PeerClass {
 	if in {
 		return PeerProxy
 	}
-	return p.classifyMiss()
+	class := p.classifyMiss()
+	if class == PeerOther && p.regateway(peer) {
+		return PeerHost
+	}
+	return class
 }
 
 // classifyMiss decides what a peer that is not in the held set is. It is "other"

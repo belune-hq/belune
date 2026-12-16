@@ -110,8 +110,17 @@ func (c *Client) CreateContainer(ctx context.Context, cfg runtime.ContainerConfi
 	if cfg.Network == "none" {
 		networkMode = "none"
 	}
+	var ulimits []*container.Ulimit
+	for _, u := range cfg.Ulimits {
+		ulimits = append(ulimits, &container.Ulimit{Name: u.Name, Soft: u.Soft, Hard: u.Hard})
+	}
+	resources.Ulimits = ulimits
 	resp, err := c.cli.ContainerCreate(ctx,
 		&container.Config{
+			User:         cfg.User,
+			WorkingDir:   cfg.WorkingDir,
+			StopSignal:   cfg.StopSignal,
+			StopTimeout:  cfg.StopTimeout,
 			Image:        cfg.Image,
 			Env:          env,
 			Cmd:          cfg.Cmd,
@@ -133,6 +142,9 @@ func (c *Client) CreateContainer(ctx context.Context, cfg runtime.ContainerConfi
 			SecurityOpt:    cfg.SecurityOpt,
 			ReadonlyRootfs: cfg.ReadonlyRootfs,
 			Tmpfs:          cfg.Tmpfs,
+			ShmSize:        cfg.ShmSize,
+			Init:           cfg.Init,
+			ExtraHosts:     cfg.ExtraHosts,
 		},
 		&network.NetworkingConfig{
 			EndpointsConfig: func() map[string]*network.EndpointSettings {
@@ -159,10 +171,24 @@ func (c *Client) StartContainer(ctx context.Context, id string) (err error) {
 	return c.cli.ContainerStart(ctx, id, container.StartOptions{})
 }
 
+// StopContainer stops a container and waits out its grace. A container created
+// with a StopTimeout (every application container is) is stopped with ITS grace,
+// by passing Timeout nil so Docker applies it; anything else (databases, helpers,
+// containers made before StopTimeout existed) gets the 30s it always had.
+// ⛔ A caller that waits for this must allow runtime.MaxStopGrace; see its comment.
 func (c *Client) StopContainer(ctx context.Context, id string) (err error) {
 	defer func() { metrics.RecordDockerOp("stop_container", err) }()
-	timeout := 30
-	return c.cli.ContainerStop(ctx, id, container.StopOptions{Timeout: &timeout})
+	return c.cli.ContainerStop(ctx, id, container.StopOptions{Timeout: c.stopTimeoutFor(ctx, id)})
+}
+
+// stopTimeoutFor is nil when the container carries its own grace, else 30. An
+// inspect that fails falls back to 30: the stop itself will report the real error.
+func (c *Client) stopTimeoutFor(ctx context.Context, id string) *int {
+	if info, err := c.cli.ContainerInspect(ctx, id); err == nil && info.Config != nil && info.Config.StopTimeout != nil {
+		return nil
+	}
+	t := runtime.DefaultStopGrace
+	return &t
 }
 
 func (c *Client) RemoveContainer(ctx context.Context, id string) (err error) {

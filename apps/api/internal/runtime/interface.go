@@ -205,7 +205,10 @@ type ContainerRuntime interface {
 	// SystemDiskUsage returns a `docker system df` summary (read-only).
 	SystemDiskUsage(ctx context.Context) (*DockerDiskUsage, error)
 	PullImage(ctx context.Context, image string, auth *RegistryAuth) error
-	BuildImage(ctx context.Context, contextDir, dockerfile, tag string) error
+	// BuildImage builds a Dockerfile and fails on any error the daemon reports,
+	// including the ones it streams inside a 200 response. Build output lines go
+	// to output, which may be nil.
+	BuildImage(ctx context.Context, contextDir, dockerfile, tag string, output io.Writer) error
 	CreateNetwork(ctx context.Context, name string) error
 	RemoveNetwork(ctx context.Context, name string) error
 	ConnectContainerToNetwork(ctx context.Context, containerID, networkName string) error

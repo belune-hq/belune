@@ -31,7 +31,7 @@ func (b *Builder) Build(ctx context.Context, opts build.BuildOptions) (*build.Bu
 		dockerfilePath = "Dockerfile"
 	}
 
-	if err := b.runtime.BuildImage(ctx, opts.SourceDir, dockerfilePath, opts.ImageTag); err != nil {
+	if err := b.runtime.BuildImage(ctx, opts.SourceDir, dockerfilePath, opts.ImageTag, opts.StdoutWriter); err != nil {
 		return nil, fmt.Errorf("docker build: %w", err)
 	}
 

@@ -88,7 +88,8 @@ func (c *Client) PullImage(ctx context.Context, image string, auth *runtime.Regi
 	}
 }
 
-func (c *Client) BuildImage(ctx context.Context, contextDir, dockerfile, tag string) error {
+func (c *Client) BuildImage(ctx context.Context, contextDir, dockerfile, tag string, output io.Writer) (err error) {
+	defer func() { metrics.RecordDockerOp("build_image", err) }()
 	// Create a tar archive of the context directory
 	buf, err := tarDirectory(contextDir)
 	if err != nil {
@@ -105,13 +106,66 @@ func (c *Client) BuildImage(ctx context.Context, contextDir, dockerfile, tag str
 	}
 	defer resp.Body.Close()
 
-	// Must drain the reader for the build to complete
-	_, err = io.Copy(io.Discard, resp.Body)
-	if err != nil {
-		return fmt.Errorf("reading build response: %w", err)
+	// Like a pull, a build answers HTTP 200 and reports a failed step INSIDE the
+	// stream. Draining it unread made every failed Dockerfile build "complete",
+	// and the deploy then died later on "No such image" with the real cause lost.
+	if err := readBuildStream(resp.Body, output); err != nil {
+		return err
 	}
 
+	// Backstop for a stream that ends cleanly without producing anything (a
+	// truncated response, a daemon change): never report a build that left no
+	// image behind as a success.
+	if _, err := c.cli.ImageInspect(ctx, tag); err != nil {
+		return fmt.Errorf("build finished but produced no image %s: %w", tag, err)
+	}
 	return nil
+}
+
+// readBuildStream decodes Docker's build progress messages, forwards the
+// human-readable lines to output (which may be nil), and returns the first
+// error the daemon reports in the stream, unprefixed: the Dockerfile builder
+// and the deploy step each add their own context.
+func readBuildStream(body io.Reader, output io.Writer) error {
+	decoder := json.NewDecoder(body)
+	for {
+		var message struct {
+			Stream       string                 `json:"stream"`
+			Status       string                 `json:"status"`
+			Progress     string                 `json:"progress"`
+			ID           string                 `json:"id"`
+			Error        *jsonmessage.JSONError `json:"errorDetail"`
+			ErrorMessage string                 `json:"error"`
+		}
+		if err := decoder.Decode(&message); err != nil {
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			return fmt.Errorf("reading build response: %w", err)
+		}
+		if message.Error != nil && message.Error.Message != "" {
+			return errors.New(redact.Error(message.Error.Message))
+		}
+		if message.ErrorMessage != "" {
+			return errors.New(redact.Error(message.ErrorMessage))
+		}
+		if output == nil {
+			continue
+		}
+		switch {
+		case message.Stream != "":
+			_, _ = io.WriteString(output, message.Stream)
+		// Base-image pull lines. Per-layer progress bars are skipped: they are
+		// rewritten in place on a terminal and would flood a log with hundreds of
+		// lines each.
+		case message.Status != "" && message.Progress == "":
+			line := message.Status
+			if message.ID != "" {
+				line = message.ID + ": " + line
+			}
+			_, _ = io.WriteString(output, line+"\n")
+		}
+	}
 }
 
 func (c *Client) RemoveImage(ctx context.Context, img string) error {

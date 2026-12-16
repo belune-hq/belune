@@ -273,7 +273,7 @@ func (m *MockContainerRuntime) PullImage(ctx context.Context, image string, auth
 	}
 	return err
 }
-func (m *MockContainerRuntime) BuildImage(_ context.Context, _, _, _ string) error {
+func (m *MockContainerRuntime) BuildImage(_ context.Context, _, _, _ string, _ io.Writer) error {
 	return nil
 }
 func (m *MockContainerRuntime) CreateNetwork(_ context.Context, _ string) error { return nil }

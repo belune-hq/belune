@@ -129,6 +129,14 @@ export interface Deployment {
   finished_at: string | null;
 }
 
+export interface ApplicationHostMount {
+  id: string;
+  host_path: string;
+  mount_path: string;
+  read_only: boolean;
+  created_at: string;
+}
+
 export interface ApplicationVolume {
   external_name?: string | null;
   id: string;

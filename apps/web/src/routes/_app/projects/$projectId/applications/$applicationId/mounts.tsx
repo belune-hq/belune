@@ -6,6 +6,7 @@ import {
 } from "@/components/ui/segmented-control";
 import { VolumesSection } from "@/components/applications/volumes-section";
 import { VolumeBackupConfigsSection } from "@/components/applications/volume-backup-configs-section";
+import { HostMountsSection } from "@/components/applications/host-mounts-section";
 import { FileMountsSection } from "@/components/applications/file-mounts-section";
 import { useProject } from "@/lib/hooks/use-projects";
 import { useAuthStore } from "@/lib/stores/auth";
@@ -29,6 +30,7 @@ function ApplicationMountsPage() {
       <SegmentedControl value={view} onValueChange={setView}>
         <SegmentedControlItem value="volumes">Volumes</SegmentedControlItem>
         <SegmentedControlItem value="files">File Mounts</SegmentedControlItem>
+        <SegmentedControlItem value="host">Host Paths</SegmentedControlItem>
       </SegmentedControl>
 
       {view === "volumes" ? (
@@ -43,6 +45,11 @@ function ApplicationMountsPage() {
             applicationId={applicationId}
           />
         </>
+      ) : view === "host" ? (
+        <HostMountsSection
+          projectId={projectId}
+          applicationId={applicationId}
+        />
       ) : (
         <FileMountsSection
           projectId={projectId}

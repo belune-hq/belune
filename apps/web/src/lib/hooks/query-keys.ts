@@ -58,6 +58,16 @@ export const queryKeys = {
         "volumes",
       ] as const,
   },
+  hostMounts: {
+    all: (projectId: string, applicationId: string) =>
+      [
+        "projects",
+        projectId,
+        "applications",
+        applicationId,
+        "host-mounts",
+      ] as const,
+  },
   processTypes: {
     all: (projectId: string, applicationId: string) =>
       [

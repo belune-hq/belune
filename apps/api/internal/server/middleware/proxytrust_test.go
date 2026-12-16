@@ -51,7 +51,7 @@ func newRig(t *testing.T, addrs ...netip.Addr) *rig {
 	t.Helper()
 	l := &lister{addrs: addrs}
 	r := &rig{t: t, l: l, clock: time.Unix(1_700_000_000, 0)}
-	r.trust = NewProxyTrust(l.list, nil, gatewayAddr)
+	r.trust = NewProxyTrust(l.list, nil, func() netip.Addr { return gatewayAddr })
 	r.trust.now = func() time.Time { return r.clock }
 	return r
 }
@@ -320,4 +320,39 @@ func TestDefaultGateway(t *testing.T) {
 	assert.Equal(t, "172.20.215.1", DefaultGateway(strings.NewReader(route)).String())
 	assert.False(t, DefaultGateway(strings.NewReader("Iface\tDestination\n")).IsValid())
 	assert.False(t, DefaultGateway(strings.NewReader("eth0\t00000000\t00000000\t0001\n")).IsValid(), "no gateway flag")
+}
+
+// The default route moves when Belune joins a project network; the host then
+// reaches the published port from the NEW gateway. This is the stale-gateway 403.
+func TestProxyTrust_GatewayMovesAfterConstruction(t *testing.T) {
+	gw := gatewayAddr
+	moved := netip.MustParseAddr("172.21.0.1")
+	l := &lister{addrs: []netip.Addr{caddyAddr}}
+	p := NewProxyTrust(l.list, nil, func() netip.Addr { return gw })
+	// Establish a verified, known proxy set so a miss is PeerOther (refusable).
+	require.Equal(t, PeerProxy, p.Classify(context.Background(), caddyAddr))
+	assert.Equal(t, PeerHost, p.Classify(context.Background(), gatewayAddr))
+
+	gw = moved
+	assert.Equal(t, PeerHost, p.Classify(context.Background(), moved), "the host arrives from the new default gateway")
+}
+
+func TestProxyTrust_GatewayReReadStaysFailClosed(t *testing.T) {
+	l := &lister{addrs: []netip.Addr{caddyAddr}}
+	p := NewProxyTrust(l.list, nil, func() netip.Addr { return gatewayAddr })
+	require.Equal(t, PeerProxy, p.Classify(context.Background(), caddyAddr))
+	// Neither the proxy, loopback, nor the (fresh) gateway.
+	assert.Equal(t, PeerOther, p.Classify(context.Background(), netip.MustParseAddr("172.30.0.9")))
+	// A different address that merely looks like a gateway is not one.
+	assert.Equal(t, PeerOther, p.Classify(context.Background(), netip.MustParseAddr("172.99.0.1")))
+}
+
+func TestProxyTrust_GatewayReReadIsBounded(t *testing.T) {
+	var reads atomic.Int32
+	l := &lister{addrs: []netip.Addr{caddyAddr}}
+	p := NewProxyTrust(l.list, nil, func() netip.Addr { reads.Add(1); return gatewayAddr })
+	require.Equal(t, PeerProxy, p.Classify(context.Background(), caddyAddr))
+	reads.Store(0)
+	assert.Equal(t, PeerOther, p.Classify(context.Background(), netip.MustParseAddr("172.30.0.9")))
+	assert.EqualValues(t, 1, reads.Load(), "one re-read per refusal, not a loop")
 }

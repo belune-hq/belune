@@ -22,10 +22,13 @@ const caddySystemLabel = "caddy"
 func newProxyTrust(cfg *config.Config, rts runtime.Runtimes) *middleware.ProxyTrust {
 	extra := parsePeerCIDRs(cfg.ProxyPeerCIDRs)
 
-	var gateway netip.Addr
-	if f, err := os.Open("/proc/net/route"); err == nil {
-		gateway = middleware.DefaultGateway(f)
-		_ = f.Close()
+	gateway := func() netip.Addr {
+		f, err := os.Open("/proc/net/route")
+		if err != nil {
+			return netip.Addr{}
+		}
+		defer func() { _ = f.Close() }()
+		return middleware.DefaultGateway(f)
 	}
 
 	list := func(ctx context.Context) ([]netip.Addr, error) {

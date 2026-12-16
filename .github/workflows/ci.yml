@@ -58,6 +58,13 @@ jobs:
       - name: Test
         run: go test -short -count=1 ./...
 
+      # The Dockerfile build path against the real daemon. A failed build arrives
+      # inside an HTTP 200 stream, which no fake daemon can vouch for, and these
+      # tests sit behind the integration_docker tag that nothing else runs. Only
+      # the build tests (~10s); the rest of that tag is ~2m and a separate call.
+      - name: Test Dockerfile builds against the real daemon
+        run: go test -count=1 -timeout=300s -tags integration_docker -run '^TestBuildImage' ./internal/runtime/docker/
+
       # Regenerates the OpenAPI spec and its site pages, then fails if that
       # changes anything already committed — the freshness check this generator
       # was deferred pending a spike on whether testcontainers actually works in

@@ -64,9 +64,35 @@ Marking a file mount **Secret** masks its content in the UI. The edit dialog sho
 
 This mirrors how secret environment variables and other credentials are handled: nothing sensitive round-trips to the browser unless you deliberately ask for it.
 
+## Host Path Mounts
+
+A host path mount binds a directory of the host machine into the container, such as `/mnt/media` for a media server or `/srv/photos` for a photo library. Find it under **Host Paths** on the application's Mounts page.
+
+<Callout type="warn" title="Administrators only">
+Only an administrator can add or remove a host path, and only from a signed-in session: an API token cannot do it, even an administrator's. A mounted host path is readable by every member of the project through the application's terminal (and writable unless the mount is read-only), so it is a host-access decision rather than a project one.
+</Callout>
+
+### Protected Paths
+
+Belune refuses a path that is, sits inside, or **contains** a protected host path: `/`, `/proc`, `/sys`, `/dev`, `/boot`, `/etc`, `/run`, `/var/run`, `/var/lib/docker`, `/var/lib/containerd`, `/usr`, `/bin`, `/sbin`, `/lib`, `/lib64`, `/root` and Belune's own install directory (`/opt/belune` by default, which holds the key that decrypts every stored secret). Containing counts because mounting `/var` would expose `/var/lib/docker`, and mounting `/opt` would expose the install directory.
+
+Allowed examples are `/mnt/media`, `/srv/photos`, `/home/alice/downloads`, `/data` and `/media/usb`. The check is a guardrail against mistakes rather than a security boundary, and it compares paths as written without following symlinks.
+
+### Missing Paths
+
+Belune never creates a host directory. If the path does not exist when the container is created, **the deploy fails** with Docker's `bind source path does not exist` message, so a typo can't deploy green with an empty library. Create the directory on the host first.
+
+### Backups and Deletion
+
+Host paths are **not backed up** by Belune, and Belune never deletes or modifies them: removing a mount, removing the application or deleting its containers leaves the directory and its contents exactly as they were.
+
+### Read-Only and Replicas
+
+Mounts are read-only by default. A **read-write** host path is shared by every container of the application, so it blocks running more than one replica, the same rule as volumes. A read-only host path does not: several replicas can read one library at once. Preview applications never receive host paths.
+
 ## Lifecycle
 
-Neither kind of mount needs a rebuild to take effect: both are attached when the container is (re)created, so a reload picks up any mount change. 
+None of these mounts need a rebuild to take effect: all are attached when the container is (re)created, so a reload picks up any mount change. 
 
 Editing a file mount's content, in particular, is exactly the kind of change reload exists for: the image doesn't change, only what's bind-mounted into it.
 

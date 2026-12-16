@@ -261,7 +261,7 @@ JWT_SECRET=${JWT_SECRET}
 
 ENCRYPTION_KEY=${ENC_KEY}
 
-CADDY_ADMIN_URL=http://caddy:2019
+CADDY_ADMIN_URL=unix:///run/caddy-admin/admin.sock
 
 PORT=8080
 TLS_ENABLED=false

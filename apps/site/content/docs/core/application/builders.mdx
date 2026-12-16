@@ -13,7 +13,9 @@ Dockerfile → Cloud Native Buildpacks → Railpack
 
 ## Dockerfile Builds
 
-If a `Dockerfile` exists at the repository root (or the path you specify), it wins automatically and no other builder is even considered. Belune drives BuildKit against it directly, so anything a normal `docker build` supports works here too.
+If a `Dockerfile` exists at the repository root (or the path you specify), it wins automatically and no other builder is even considered. Belune drives BuildKit against it directly, so anything a normal `docker build` supports works here too: multi-platform args such as `$BUILDPLATFORM` and `TARGETARCH`, `RUN --mount`, heredocs, `# syntax=` directives, and `.dockerignore`. Every build step appears in the deployment's build log, and a step that fails stops the deploy there with Docker's own error.
+
+Builds run on Belune's BuildKit service rather than the host's Docker daemon, so a `FROM` resolves from a registry, never from images that happen to be present on the host. If that service is unreachable, Belune falls back to Docker's classic builder and says so in the build log; Dockerfiles that need BuildKit-only features fail until it is back.
 
 ## Cloud Native Buildpacks
 

@@ -19,6 +19,7 @@ import (
 	"github.com/docker/docker/api/types/filters"
 	imagetypes "github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/api/types/registry"
+	dockerclient "github.com/docker/docker/client"
 	"github.com/docker/docker/pkg/jsonmessage"
 
 	"github.com/belune-hq/belune/internal/pkg/metrics"
@@ -118,6 +119,25 @@ func (c *Client) BuildImage(ctx context.Context, contextDir, dockerfile, tag str
 	// image behind as a success.
 	if _, err := c.cli.ImageInspect(ctx, tag); err != nil {
 		return fmt.Errorf("build finished but produced no image %s: %w", tag, err)
+	}
+	return nil
+}
+
+// LoadImage loads an image tarball (docker save format) into the daemon, as
+// produced by a BuildKit build on the sidecar, and confirms tag exists after.
+// The load answers 200 and streams its errors exactly like a build does.
+func (c *Client) LoadImage(ctx context.Context, tarball io.Reader, tag string, output io.Writer) (err error) {
+	defer func() { metrics.RecordDockerOp("load_image", err) }()
+	resp, err := c.cli.ImageLoad(ctx, tarball, dockerclient.ImageLoadWithQuiet(true))
+	if err != nil {
+		return fmt.Errorf("load image: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if err := readBuildStream(resp.Body, output); err != nil {
+		return fmt.Errorf("load image: %w", err)
+	}
+	if _, err := c.cli.ImageInspect(ctx, tag); err != nil {
+		return fmt.Errorf("image load finished but produced no image %s: %w", tag, err)
 	}
 	return nil
 }

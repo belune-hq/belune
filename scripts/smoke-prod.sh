@@ -51,7 +51,6 @@ DASHBOARD_HOST=smoke.belune.internal
 # An application domain, which is the only kind the access-log tailer records.
 APP_HOST=app.smoke.internal
 CADDY_URL=http://127.0.0.1:18080
-ADMIN_URL=http://127.0.0.1:12019
 # Belune reached directly, bypassing Caddy. Some checks must not go through the
 # proxy: an app or dashboard hostname force-redirects HTTP→HTTPS (correct for a
 # login form), which would mask what the check is actually about.
@@ -130,6 +129,8 @@ PORT=8080
 JWT_SECRET=$(openssl rand -hex 32)
 ENCRYPTION_KEY=$(openssl rand -hex 32)
 
+# The compose file's environment: block overrides this with the admin socket, as
+# it does for every install; the drill must exercise that, not this value.
 CADDY_ADMIN_URL=http://caddy:2019
 BUILDKIT_HOST=tcp://buildkit:1234
 SECURE_COOKIES=false
@@ -252,7 +253,10 @@ info "5. Caddy listens on both :80 and :443"
 # Caught: the Caddyfile adapter emits one server per port, so ':80, :443' became
 # srv0=:443 + srv1=:80 — stranding every route added later, all of which address
 # srv0 by name.
-listen="$(curl -fsS "$ADMIN_URL/config/apps/http/servers/srv0/listen" 2>/dev/null || true)"
+# Read through the admin socket, from the belune container: the only path to the
+# admin API that exists in production, and the one Belune itself uses.
+listen="$("${COMPOSE[@]}" exec -T belune curl -fsS --unix-socket /run/caddy-admin/admin.sock \
+  http://unix/config/apps/http/servers/srv0/listen 2>/dev/null || true)"
 [[ "$listen" == *':80'* && "$listen" == *':443'* ]] \
   && pass "srv0 holds both listeners ($listen)" \
   || fail "srv0 does not listen on :80 and :443" "got: ${listen:-<nothing>}"
@@ -571,6 +575,45 @@ if [[ "$login_code" == "200" && "${allowed:-0}" -eq 0 ]]; then
 else
   fail "the forged address reached the allowlist, or the login did not succeed (HTTP $login_code)" \
     "$(cs_exec allowlists list -o json | cut -c1-300)"
+fi
+
+info "15. Builds and neighbours cannot reach the control plane"
+# Caught: Caddy's admin API listened on TCP with no auth, and Caddy joins every
+# project network, so any app container could rewrite every route. And BuildKit
+# sat on the default network, where a build's RUN step reached Redis and the
+# admin API by IP; by name it failed, which hid the exposure without closing it.
+# Every probe that must fail has a control that must succeed from the same place,
+# so a failure for an unrelated reason (DNS, a wrong address) cannot pass.
+NET="${PROJECT}_default"
+BK="$("${COMPOSE[@]}" ps -q buildkit)"
+REDIS_IP="$(docker inspect -f "{{(index .NetworkSettings.Networks \"$NET\").IPAddress}}" "$("${COMPOSE[@]}" ps -q redis)" 2>/dev/null || true)"
+CADDY_IP="$(docker inspect -f "{{(index .NetworkSettings.Networks \"$NET\").IPAddress}}" "$("${COMPOSE[@]}" ps -q caddy)" 2>/dev/null || true)"
+probe() { docker run --rm --network "$1" busybox:1.37 sh -c "$2" 2>&1 || true; }
+# Any HTTP status line proves the address answered: a 502 from a Caddy with no
+# upstream is reachability too, and wget's exit code would call it a failure.
+answers() { printf 'wget -S -O /dev/null -T 5 %s 2>&1 | grep -q "HTTP/" && echo REACHED' "$1"; }
+
+control="$(probe "$NET" "$(answers http://caddy:80/)")"
+admin="$(probe "$NET" "wget -qO- -T 5 http://caddy:2019/config/ 2>&1 | head -c 80")"
+if [[ "$control" == *REACHED* && "$admin" != *'"admin"'* && "$admin" != *'"apps"'* ]]; then
+  pass "a container next to Caddy reaches :80 but not the admin API"
+else
+  fail "the admin API answered over the network, or the control failed" "control: ${control:-<nothing>} | admin: ${admin:-<nothing>}"
+fi
+
+control="$(probe "$NET" "printf 'PING\r\n' | nc -w 3 $REDIS_IP 6379")"
+from_build="$(probe "container:$BK" "printf 'PING\r\n' | nc -w 3 $REDIS_IP 6379")"
+if [[ -n "$REDIS_IP" && "$control" == *PONG* && "$from_build" != *PONG* ]]; then
+  pass "Redis answers on the default network but not from a build's network ($REDIS_IP)"
+else
+  fail "a build's network reached Redis, or the control failed" "ip: ${REDIS_IP:-<none>} | control: ${control:-<nothing>} | build: ${from_build:-<nothing>}"
+fi
+
+from_build="$(probe "container:$BK" "$(answers "http://$CADDY_IP:2019/config/"); $(answers "http://$CADDY_IP:80/")")"
+if [[ -n "$CADDY_IP" && "$from_build" != *REACHED* ]]; then
+  pass "a build's network reaches neither Caddy's admin API nor Caddy itself ($CADDY_IP)"
+else
+  fail "a build's network reached Caddy" "ip: ${CADDY_IP:-<none>} | build: ${from_build:-<nothing>}"
 fi
 
 # --- result ------------------------------------------------------------------

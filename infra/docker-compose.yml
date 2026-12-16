@@ -39,6 +39,9 @@ services:
       # Dev hostnames are *.belune.local — no public DNS, so ACME can never
       # succeed. Issue from Caddy's internal CA instead (see Caddyfile.template).
       BELUNE_CADDY_GLOBAL_OPTIONS: local_certs
+      # Dev only: the API runs on the host, which cannot reach the admin socket
+      # production uses inside a Docker volume. TCP, published to loopback below.
+      BELUNE_CADDY_ADMIN_LISTEN: 0.0.0.0:2019
       # In dev the API runs on the host (air), not in a container, so Caddy has to
       # reach back out to the host to serve the dashboard.
       BELUNE_DASHBOARD_UPSTREAM: host.docker.internal:8080
@@ -85,6 +88,13 @@ services:
     volumes:
       - buildkitcache:/var/lib/buildkit
       - ./buildkit/buildkitd.toml:/etc/buildkit/buildkitd.toml:ro
+    # Off the default network, as in production: RUN steps share this
+    # container's network, so they must not see Postgres, Redis or Caddy. The
+    # host-run dev API reaches it through the published port. ⚠️ OrbStack on
+    # macOS routes between bridge networks, so this isolation does NOT hold on a
+    # Mac — verify it on Linux (belune-test, CI's smoke drill), never here.
+    networks:
+      - build
 
 volumes:
   pgdata:
@@ -96,6 +106,7 @@ volumes:
 
 networks:
   default: {}
+  build: {}
   belune-infra:
     name: belune-infra
     external: true

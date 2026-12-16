@@ -276,6 +276,11 @@ func (m *MockContainerRuntime) PullImage(ctx context.Context, image string, auth
 func (m *MockContainerRuntime) BuildImage(_ context.Context, _, _, _ string, _ io.Writer) error {
 	return nil
 }
+func (m *MockContainerRuntime) LoadImage(_ context.Context, tarball io.Reader, _ string, _ io.Writer) error {
+	// Drain like the daemon would: the producer writes through a pipe.
+	_, err := io.Copy(io.Discard, tarball)
+	return err
+}
 func (m *MockContainerRuntime) CreateNetwork(_ context.Context, _ string) error { return nil }
 func (m *MockContainerRuntime) RemoveNetwork(_ context.Context, _ string) error { return nil }
 func (m *MockContainerRuntime) ConnectContainerToNetwork(_ context.Context, _, _ string) error {

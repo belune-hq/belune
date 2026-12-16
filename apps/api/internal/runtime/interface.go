@@ -209,6 +209,9 @@ type ContainerRuntime interface {
 	// including the ones it streams inside a 200 response. Build output lines go
 	// to output, which may be nil.
 	BuildImage(ctx context.Context, contextDir, dockerfile, tag string, output io.Writer) error
+	// LoadImage loads a docker-save tarball (a BuildKit build's export) and fails
+	// on streamed daemon errors or when tag is absent afterwards.
+	LoadImage(ctx context.Context, tarball io.Reader, tag string, output io.Writer) error
 	CreateNetwork(ctx context.Context, name string) error
 	RemoveNetwork(ctx context.Context, name string) error
 	ConnectContainerToNetwork(ctx context.Context, containerID, networkName string) error

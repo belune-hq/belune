@@ -1,0 +1,84 @@
+---
+title: Dependencies
+description: Make an application's deploy wait until the applications and databases it needs are ready.
+---
+
+An application often needs something else to be up before it starts: a database that
+accepts connections, or a migration that has finished. A **dependency** tells Belune to
+wait for it. The section is on the application's **Settings** tab, under **Dependencies**.
+
+A dependency only **orders** a deploy. It grants no access, shares no variables and
+mounts nothing. The target has to be in the same project.
+
+## What Ready Means
+
+| Target | Ready when |
+| --- | --- |
+| An application | Its last deploy succeeded, none is in progress, and at least one of its web containers is running and not still starting. |
+| A managed database | It is running **and** accepts connections. |
+| A job | Its last run completed successfully (see [Jobs](/docs/core/application/jobs)). |
+
+A database that Belune has started is not necessarily ready. Postgres, MySQL and MongoDB
+spend their first seconds setting themselves up and refuse connections meanwhile, so
+"running" would let an application start too early. Belune checks that the database's port
+actually answers.
+
+An application that was never deployed, whose last deploy failed, that is stopped or that
+is scaled to zero is **not going to become ready on its own**. The wait fails at once
+rather than running out the clock.
+
+## The Deploy Waits and Never Triggers
+
+The wait happens inside the dependent's own deploy, after its image is built or pulled and
+**before** any of its containers is touched. So:
+
+- The build overlaps the dependency coming up.
+- Waiting never starts, restarts, deploys or re-runs the dependency. If a dependency is
+  stopped, the wait reports that and fails; it does not start it.
+- A deploy that is waiting shows `Waiting for postgres-api (database is starting)` in its
+  log, and `postgres-api is ready` when it clears.
+
+## A Failed Wait Keeps the Old Version Serving
+
+If a dependency fails, or is still not ready when the **wait timeout** passes, the deploy
+fails with a message such as `dependency "migrate": its last run failed` or
+`dependency "postgres-api": not ready after 5m0s: database is starting`.
+
+Nothing of the new deploy exists yet at that point, so the containers that were running
+keep running the previous version.
+
+## The Timeout
+
+The default wait is 300 seconds. Set another value from 10 to 1800 on the Dependencies
+section. A waiting deploy occupies one of the server's eight deploy workers for as long as it
+waits, so keep the timeout as short as the dependency really needs.
+
+## Run a Migration on Every Push
+
+To run a migration before each release, make the migration a [job](/docs/core/application/jobs)
+and make the web application depend on it.
+
+1. Create the migration application from the **same repository** as the web application, with
+   **auto deploy** on.
+2. Set it to **Job** under Run Mode, with the migration command.
+3. Add it as a dependency of the web application.
+
+One push now creates a deployment for each of them. The web application's deploy waits for the
+job's, even though both start together, and fails without touching the running version if the
+migration fails.
+
+## Cycles and Other Refusals
+
+Belune refuses a dependency list that would loop (`api → worker → api`), more than 20
+dependencies, a target in another project, and previews on either side.
+
+Deleting an application or a database removes the dependencies that point at it. The delete
+dialog names the applications that depend on it first.
+
+## Boot Order Is Not Managed
+
+Dependencies apply to **deploys**. When the server reboots, Docker starts every container at once,
+and Belune does not order them. Docker Compose behaves the same way.
+
+The fix lives in the application: have it **retry its database connection** at startup instead of
+exiting on the first failure.

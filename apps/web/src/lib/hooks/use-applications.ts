@@ -80,6 +80,29 @@ export function useUpdateApplicationRuntime(
 
 // No read hook: the application's own detail response carries runtime_settings, so
 // this invalidates that rather than keeping a second copy that could disagree.
+export function useUpdateApplicationRunMode(
+  projectId: string,
+  applicationId: string,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (
+      data: Parameters<typeof applicationsApi.updateApplicationRunMode>[2],
+    ) =>
+      applicationsApi.updateApplicationRunMode(projectId, applicationId, data),
+    onSuccess: () => {
+      qc.invalidateQueries({
+        queryKey: queryKeys.applications.detail(projectId, applicationId),
+      });
+      // A mode change re-derives the conditions of whatever depends on this app.
+      qc.invalidateQueries({
+        queryKey: ["projects", projectId, "applications"],
+      });
+    },
+    // No toast: the section shows the server's refusal reasons inline.
+  });
+}
+
 export function useUpdateApplicationRuntimeSettings(
   projectId: string,
   applicationId: string,

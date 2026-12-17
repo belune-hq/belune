@@ -18,6 +18,7 @@ import { DomainFeaturesDialog } from "@/components/domains/domain-features";
 import { DomainsTable } from "@/components/domains/domains-table";
 import { DomainEmptyState } from "@/components/domains/domain-empty-state";
 import { DomainListSkeleton } from "@/components/domains/domain-list-skeleton";
+import { JobNotice } from "@/components/applications/job-notice";
 import { PortsSection } from "@/components/applications/ports-section";
 import type { DomainExpanded } from "@/lib/types";
 import { RouteError } from "@/lib/components/route-error";
@@ -55,6 +56,10 @@ function DomainsPage() {
     setDialogOpen(open);
     if (!open) setEditing(undefined);
   };
+
+  if (application?.run_mode === "job") {
+    return <JobNotice what="domains or TCP/UDP ports" />;
+  }
 
   return (
     <div className="space-y-4">

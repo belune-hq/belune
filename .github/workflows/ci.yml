@@ -95,6 +95,13 @@ jobs:
           docker pull ghcr.io/belune-hq/belune-caddy:2
           go test -count=1 -timeout=300s -tags integration_docker -run '^TestPortProxy' ./internal/runtime/docker/
 
+      # Dependency readiness and run-once jobs. A database's container is "running"
+      # long before it accepts connections (first-boot init), a job's container must not
+      # be restarted by Docker after it exits 0, and its logs must outlive it: only a
+      # real daemon can prove any of the three.
+      - name: Test dependency readiness and job containers against the real daemon
+        run: go test -count=1 -timeout=300s -tags integration_docker -run '^Test(Dependencies|Job)' ./internal/runtime/docker/
+
       # Regenerates the OpenAPI spec and its site pages, then fails if that
       # changes anything already committed — the freshness check this generator
       # was deferred pending a spike on whether testcontainers actually works in

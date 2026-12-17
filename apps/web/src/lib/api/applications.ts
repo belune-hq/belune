@@ -76,6 +76,24 @@ export function updateApplicationRuntime(
   );
 }
 
+export interface RunModeResult {
+  run_mode: "service" | "job";
+  job_timeout_seconds: number;
+  note: string;
+}
+
+/** Takes effect on the next deploy; nothing is stopped by the call. */
+export function updateApplicationRunMode(
+  projectId: string,
+  applicationId: string,
+  data: { run_mode: "service" | "job"; job_timeout_seconds: number | null },
+) {
+  return api.put<RunModeResult>(
+    `/projects/${projectId}/applications/${applicationId}/run-mode`,
+    data,
+  );
+}
+
 /** Replaces the whole document: absent fields go back to their defaults. */
 export function updateApplicationRuntimeSettings(
   projectId: string,

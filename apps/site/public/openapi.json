@@ -6326,6 +6326,136 @@
         ]
       }
     },
+    "/api/projects/{projectId}/applications/{applicationId}/dependencies": {
+      "get": {
+        "operationId": "GetApplicationDependencies",
+        "summary": "Get Application Dependencies",
+        "description": "Scoped to a project-pinned token's pin set — a project outside it is rejected, regardless of scope.",
+        "tags": [
+          "Application Resources"
+        ],
+        "x-belune-order": 7,
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/dependenciesResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "read": []
+          },
+          {
+            "session": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "UpdateApplicationDependencies",
+        "summary": "Update Application Dependencies",
+        "description": "Scoped to a project-pinned token's pin set — a project outside it is rejected, regardless of scope.",
+        "tags": [
+          "Application Resources"
+        ],
+        "x-belune-order": 8,
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/updateDependenciesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/dependenciesResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "write": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/projects/{projectId}/applications/{applicationId}/deploy": {
       "post": {
         "operationId": "DeployApplication",
@@ -9996,6 +10126,77 @@
         ]
       }
     },
+    "/api/projects/{projectId}/applications/{applicationId}/run-mode": {
+      "put": {
+        "operationId": "UpdateApplicationRunMode",
+        "summary": "Update Run Mode",
+        "description": "Scoped to a project-pinned token's pin set — a project outside it is rejected, regardless of scope.",
+        "tags": [
+          "Application Resources"
+        ],
+        "x-belune-order": 9,
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/updateRunModeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/runModeResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "write": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/projects/{projectId}/applications/{applicationId}/runtime": {
       "put": {
         "operationId": "UpdateApplicationRuntime",
@@ -13300,6 +13501,12 @@
                     "backup_destinations": {
                       "items": {
                         "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "dependents": {
+                      "items": {
+                        "$ref": "#/components/schemas/dependentResponse"
                       },
                       "type": "array"
                     }
@@ -19707,6 +19914,12 @@
               "null"
             ]
           },
+          "job_timeout_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "last_activity_at": {
             "format": "date-time",
             "type": [
@@ -19776,6 +19989,9 @@
               "string",
               "null"
             ]
+          },
+          "run_mode": {
+            "type": "string"
           },
           "runtime_settings": {
             "description": "arbitrary JSON — see the handler for the exact shape"
@@ -21024,6 +21240,71 @@
             "type": "string"
           },
           "version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "dependenciesResponse": {
+        "properties": {
+          "dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/dependencyResponse"
+            },
+            "type": "array"
+          },
+          "dependents": {
+            "items": {
+              "$ref": "#/components/schemas/dependentResponse"
+            },
+            "type": "array"
+          },
+          "timeout_seconds": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "dependencyResponse": {
+        "properties": {
+          "condition": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "target_id": {
+            "type": "string"
+          },
+          "target_run_mode": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "dependencyTarget": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "target_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "dependentResponse": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
             "type": "string"
           }
         },
@@ -22790,6 +23071,20 @@
         },
         "type": "object"
       },
+      "runModeResponse": {
+        "properties": {
+          "job_timeout_seconds": {
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "run_mode": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "saveGitProviderConfigRequest": {
         "properties": {
           "app_id": {
@@ -23634,6 +23929,23 @@
         },
         "type": "object"
       },
+      "updateDependenciesRequest": {
+        "properties": {
+          "dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/dependencyTarget"
+            },
+            "type": "array"
+          },
+          "timeout_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "updateDomainRequest": {
         "properties": {
           "advanced_config": {
@@ -23750,6 +24062,20 @@
         "properties": {
           "shared": {
             "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "updateRunModeRequest": {
+        "properties": {
+          "job_timeout_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "run_mode": {
+            "type": "string"
           }
         },
         "type": "object"

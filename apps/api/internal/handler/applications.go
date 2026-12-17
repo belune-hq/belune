@@ -366,6 +366,13 @@ func (h *Handler) runApplicationAction(
 		return
 	}
 
+	// Starting an exited job container would run it again with no deployment to record
+	// the run. Run Again (a reload) is the way.
+	if snapshot.RunMode == "job" && (auditAction == "start_application" || auditAction == "restart_application") {
+		writeError(w, http.StatusConflict, "this application is a job; it runs on every deploy. Use Run Again instead")
+		return
+	}
+
 	h.audit(r, auditAction, "application", applicationID, nil)
 
 	app, state, err := awaitDetached(r, func(ctx context.Context) (generated.Application, error) {

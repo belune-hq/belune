@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/belune-hq/belune/internal/depwait"
 	"github.com/belune-hq/belune/internal/git/providers"
 	"github.com/belune-hq/belune/internal/preview"
 	"github.com/belune-hq/belune/internal/store/generated"
@@ -99,7 +100,10 @@ func (h *Handler) dispatchAppPush(r *http.Request, app generated.Application, ev
 	}
 
 	// Preview path: branch did not match auto_deploy_branch, but may match a
-	// configured preview pattern on this parent app.
+	// configured preview pattern on this parent app. A job never gets previews.
+	if app.RunMode == depwait.RunModeJob {
+		return false
+	}
 	if !app.PreviewBranchPattern.Valid || app.PreviewBranchPattern.String == "" ||
 		!app.PreviewDomainTemplate.Valid || app.PreviewDomainTemplate.String == "" {
 		return false

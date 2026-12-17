@@ -57,14 +57,28 @@ type ContainerState struct {
 	// Error is State.Error: why the last start failed ("address already in use").
 	Error    string
 	ExitCode int
+	// Health is Docker's health verdict: "starting", "healthy", "unhealthy", or ""
+	// when the container has no HEALTHCHECK. Distinct from "none" on purpose: this
+	// field is read straight off the inspect, where no check means no State.Health.
+	Health string
+	// RestartPolicy is HostConfig.RestartPolicy.Name ("no", "unless-stopped", ...) and
+	// RestartCount how often Docker has restarted it. A job's container must read "no"
+	// and 0 however long ago it exited.
+	RestartPolicy string
+	RestartCount  int
 }
 
 type ContainerConfig struct {
 	AutoRemove bool // One-shot helpers clean themselves up if their caller exits.
-	Name       string
-	Image      string
-	Env        map[string]string
-	Ports      map[string]string // host:container
+	// RestartPolicy is Docker's restart policy name. Empty keeps today's behaviour
+	// (unless-stopped, or no for AutoRemove). A job sets "no": with unless-stopped
+	// Docker restarts a container that exited 0, forever, and AutoRemove is no
+	// substitute because it deletes the logs the Logs tab shows for the last run.
+	RestartPolicy string
+	Name          string
+	Image         string
+	Env           map[string]string
+	Ports         map[string]string // host:container
 	// PortBindings publish ports with a per-port bind address and protocol, which
 	// Ports/HostBindIP cannot say (one bind IP for every port, TCP only). Used by the
 	// per-application port proxy; databases keep using Ports.
@@ -238,6 +252,10 @@ type ContainerRuntime interface {
 	CreateContainer(ctx context.Context, cfg ContainerConfig) (string, error)
 	StartContainer(ctx context.Context, id string) error
 	StopContainer(ctx context.Context, id string) error
+	// WaitContainer blocks until the container is no longer running and returns its
+	// exit code. A container that already exited returns at once. It does not stop
+	// the container when ctx ends: the caller decides what a timeout means.
+	WaitContainer(ctx context.Context, id string) (int, error)
 	RemoveContainer(ctx context.Context, id string) error
 	// ContainerExists reports whether a container with the given name (or ID) is
 	// present on the host, running or stopped. A missing container is (false,

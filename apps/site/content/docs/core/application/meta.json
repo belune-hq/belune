@@ -10,6 +10,8 @@
     "ports",
     "mounts",
     "process-types",
+    "dependencies",
+    "jobs",
     "logs-metrics",
     "terminal",
     "scheduled-tasks",

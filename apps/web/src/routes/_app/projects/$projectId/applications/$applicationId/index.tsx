@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sparkline } from "@/components/ui/sparkline";
 import { MetricCard as StatMetricCard } from "@/lib/components/stats/stat-card";
+import { LastRunCard } from "@/components/applications/last-run-card";
 import { OverviewProcessesCard } from "@/components/applications/overview-processes-card";
 import {
   comparableCeiling,
@@ -270,6 +271,22 @@ function ApplicationOverview() {
   const ceiling = comparableCeiling(latest);
   const series = metrics.map((p) => sumAllContainers(p));
   const lastDeploy = deployments?.[0];
+
+  if (application.run_mode === "job") {
+    // A job is shown by its last run; the running/instances emphasis is a service's.
+    return (
+      <div className="space-y-4">
+        <LastRunCard projectId={projectId} applicationId={applicationId} />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <BuildInfoCard app={application} deploy={lastDeploy} />
+          <RecentEventsCard
+            projectId={projectId}
+            applicationId={applicationId}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">

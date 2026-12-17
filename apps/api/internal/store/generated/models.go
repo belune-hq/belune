@@ -95,6 +95,19 @@ type Application struct {
 	RegistryUsername              pgtype.Text        `json:"registry_username"`
 	RegistryPasswordEncrypted     []byte             `json:"registry_password_encrypted"`
 	RuntimeSettings               []byte             `json:"runtime_settings"`
+	DependencyTimeoutSeconds      pgtype.Int4        `json:"dependency_timeout_seconds"`
+	RunMode                       string             `json:"run_mode"`
+	JobTimeoutSeconds             pgtype.Int4        `json:"job_timeout_seconds"`
+}
+
+type ApplicationDependency struct {
+	ID                     pgtype.UUID        `json:"id"`
+	ApplicationID          pgtype.UUID        `json:"application_id"`
+	DependsOnApplicationID pgtype.UUID        `json:"depends_on_application_id"`
+	DependsOnDatabaseID    pgtype.UUID        `json:"depends_on_database_id"`
+	Condition              string             `json:"condition"`
+	CreatedBy              pgtype.UUID        `json:"created_by"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
 }
 
 type ApplicationFileMount struct {

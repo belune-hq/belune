@@ -117,6 +117,9 @@ func (c *Client) CreateContainer(ctx context.Context, cfg runtime.ContainerConfi
 	if cfg.AutoRemove {
 		restartPolicy.Name = "no"
 	}
+	if cfg.RestartPolicy != "" {
+		restartPolicy.Name = container.RestartPolicyMode(cfg.RestartPolicy)
+	}
 	var networkMode container.NetworkMode
 	if cfg.Network == "none" {
 		networkMode = "none"
@@ -550,6 +553,35 @@ func (c *Client) InspectContainerState(ctx context.Context, nameOrID string) (st
 		out.Status = info.State.Status
 		out.Error = info.State.Error
 		out.ExitCode = info.State.ExitCode
+		if info.State.Health != nil {
+			out.Health = info.State.Health.Status
+		}
 	}
+	if info.HostConfig != nil {
+		out.RestartPolicy = string(info.HostConfig.RestartPolicy.Name)
+	}
+	out.RestartCount = info.RestartCount
 	return out, nil
+}
+
+// WaitContainer blocks until the container stops running and returns its exit code.
+// WaitConditionNotRunning, not next-exit: a container that already exited must
+// return its code at once rather than wait for an exit that has happened.
+func (c *Client) WaitContainer(ctx context.Context, id string) (code int, err error) {
+	defer func() { metrics.RecordDockerOp("wait_container", err) }()
+	statusCh, errCh := c.cli.ContainerWait(ctx, id, container.WaitConditionNotRunning)
+	select {
+	case werr := <-errCh:
+		if werr != nil {
+			return -1, fmt.Errorf("wait for container %s: %w", id, werr)
+		}
+		return -1, fmt.Errorf("wait for container %s: closed without a status", id)
+	case st := <-statusCh:
+		if st.Error != nil && st.Error.Message != "" {
+			return int(st.StatusCode), fmt.Errorf("wait for container %s: %s", id, st.Error.Message)
+		}
+		return int(st.StatusCode), nil
+	case <-ctx.Done():
+		return -1, ctx.Err()
+	}
 }

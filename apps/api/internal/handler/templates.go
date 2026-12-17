@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/belune-hq/belune/internal/depwait"
 	"github.com/belune-hq/belune/internal/instances"
 	"github.com/belune-hq/belune/internal/naming"
 	"github.com/belune-hq/belune/internal/proxy"
@@ -232,6 +233,7 @@ func (h *Handler) InstantiateTemplate(w http.ResponseWriter, r *http.Request) {
 	// so {{db.*}} placeholders resolve synchronously below.
 	dbConns := make(map[string]template.DBConn, len(m.Databases))
 	var databaseIDs []string
+	dbIDByName := make(map[string]pgtype.UUID, len(m.Databases))
 	for _, db := range m.Databases {
 		// Note: dbRow (not "created") — the outer `created` flag that rollback
 		// depends on must not be shadowed here.
@@ -249,6 +251,7 @@ func (h *Handler) InstantiateTemplate(w http.ResponseWriter, r *http.Request) {
 		h.stampSource(ctx, "database", dbRow.ID, ref)
 		dbConns[db.Name] = templateDBConn(db.Engine, dbRow.Slug, creds)
 		databaseIDs = append(databaseIDs, uuidToString(dbRow.ID))
+		dbIDByName[db.Name] = dbRow.ID
 	}
 
 	resolveCtx := template.ResolveContext{
@@ -350,6 +353,36 @@ func (h *Handler) InstantiateTemplate(w http.ResponseWriter, r *http.Request) {
 				rollback()
 				slog.Error("template: failed to create volume", "template", m.ID, "service", svc.Name, "volume", v.Name, "error", err)
 				writeError(w, http.StatusInternalServerError, "failed to create volume")
+				return
+			}
+		}
+	}
+
+	// 2b. Real dependency rows from each service's depends_on, so the first deploy of
+	// every app WAITS for what it needs instead of racing it: the finalize task only
+	// gates on databases being 'running', which is not readiness (see depwait).
+	// Both ends were created above, in this project, and the manifest validator
+	// rejects cycles, so none of the API's checks need repeating here.
+	var depCreatedBy pgtype.UUID
+	_ = depCreatedBy.Scan(middleware.UserIDFromContext(ctx))
+	for _, svc := range m.Services {
+		for _, dep := range svc.DependsOn {
+			params := generated.InsertApplicationDependencyParams{
+				ApplicationID: appIDByService[svc.Name],
+				Condition:     depwait.ConditionReady,
+				CreatedBy:     depCreatedBy,
+			}
+			if id, ok := appIDByService[dep]; ok {
+				params.DependsOnApplicationID = id
+			} else if id, ok := dbIDByName[dep]; ok {
+				params.DependsOnDatabaseID = id
+			} else {
+				continue
+			}
+			if _, err := h.queries.InsertApplicationDependency(ctx, params); err != nil {
+				rollback()
+				slog.Error("template: failed to record a dependency", "template", m.ID, "service", svc.Name, "depends_on", dep, "error", err)
+				writeError(w, http.StatusInternalServerError, "failed to record dependencies")
 				return
 			}
 		}

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/belune-hq/belune/internal/depwait"
 	"github.com/belune-hq/belune/internal/proxy"
 	"github.com/belune-hq/belune/internal/store/generated"
 )
@@ -52,6 +53,12 @@ func (h *Handler) UpdatePreviewConfig(w http.ResponseWriter, r *http.Request) {
 	var req previewConfigRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	// A preview runs PR code, and a job is typically a migration against the shared
+	// database: never give one previews. Clearing the pattern stays allowed.
+	if current.RunMode == depwait.RunModeJob && req.PreviewBranchPattern != nil && strings.TrimSpace(*req.PreviewBranchPattern) != "" {
+		writeError(w, http.StatusBadRequest, depwait.JobRefusal("preview environments"))
 		return
 	}
 

@@ -350,3 +350,14 @@ func (h *Handler) dependencyCycle(r *http.Request, app generated.Application, pr
 	}
 	return depwait.FormatCycle(names), nil
 }
+
+// refuseJob writes a 400 and returns true when the application is a job. what names the
+// thing a job cannot have ("domains", "scheduled tasks").
+func (h *Handler) refuseJob(w http.ResponseWriter, r *http.Request, id pgtype.UUID, what string) bool {
+	app, err := h.queries.GetApplication(r.Context(), id)
+	if err != nil || app.RunMode != depwait.RunModeJob {
+		return false
+	}
+	writeError(w, http.StatusBadRequest, depwait.JobRefusal(what))
+	return true
+}

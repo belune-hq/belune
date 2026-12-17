@@ -259,6 +259,11 @@ func (h *TaskHandler) HandleDeployTask(ctx context.Context, t *asynq.Task) error
 		return err
 	}
 
+	// A job runs ONE container to completion instead of stages 4-5.
+	if isJob(dc) {
+		return h.runJob(ctx, dc, rootSpan)
+	}
+
 	// Stage 4: the NON-ROUTABLE process types, one at a time, in name order, BEFORE
 	// the routable one is touched. They all run the same image, so if a worker cannot
 	// start on it the web type almost certainly cannot either, and because web's
@@ -1023,6 +1028,11 @@ func (h *TaskHandler) createAndStart(ctx context.Context, dc *deployContext, t *
 		ReadonlyRootfs: dc.app.ReadonlyRootfs,
 		Tmpfs:          tmpfs,
 	}
+	if isJob(dc) {
+		// ⛔ "no": unless-stopped would restart a job that exited 0, forever, and
+		// AutoRemove would delete the logs of the last run.
+		cfg.RestartPolicy = "no"
+	}
 	if err := applyRuntimeSettings(&cfg, dc.app.RuntimeSettings); err != nil {
 		return fmt.Errorf("apply runtime settings: %w", err)
 	}
@@ -1363,8 +1373,16 @@ func (h *TaskHandler) wireProxy(ctx context.Context, dc *deployContext) error {
 func (h *TaskHandler) finalize(ctx context.Context, dc *deployContext) error {
 	// Persisted BEFORE the commit for the same reason as failDeployment: the status flip is
 	// what makes the UI read the stored log.
-	dc.log.Logf("Containers up: %s", targetLabels(dc.all()))
+	if !isJob(dc) {
+		dc.log.Logf("Containers up: %s", targetLabels(dc.all()))
+	}
 	dc.log.persist(ctx)
+	// A job that finished is stopped, not running: the same status the event watcher
+	// writes from its exit-0 die event.
+	appStatus := status.ApplicationRunning
+	if isJob(dc) {
+		appStatus = status.ApplicationStopped
+	}
 	return store.WithTx(ctx, h.DB, func(q *generated.Queries) error {
 		if !status.ValidTransition(status.DeploymentDeploying, status.DeploymentSuccess) {
 			slog.Warn("invalid deployment transition skipped", "from", status.DeploymentDeploying, "to", status.DeploymentSuccess)
@@ -1378,9 +1396,9 @@ func (h *TaskHandler) finalize(ctx context.Context, dc *deployContext) error {
 		}
 		if _, err := q.UpdateApplicationStatus(ctx, generated.UpdateApplicationStatusParams{
 			ID:     dc.applicationID,
-			Status: status.ApplicationRunning,
+			Status: appStatus,
 		}); err != nil {
-			return fmt.Errorf("mark the application running: %w", err)
+			return fmt.Errorf("mark the application %s: %w", appStatus, err)
 		}
 		// Alongside the application status, in the same transaction, not instead of
 		// it: each instance records which container is serving. The application
@@ -1394,7 +1412,7 @@ func (h *TaskHandler) finalize(ctx context.Context, dc *deployContext) error {
 				ContainerName: t.containerName,
 				DeploymentID:  dc.deploymentID,
 				ContainerID:   pgtype.Text{String: t.containerID, Valid: t.containerID != ""},
-				Status:        status.ApplicationRunning,
+				Status:        appStatus,
 			}); err != nil {
 				return fmt.Errorf("record the container of process type %q: %w", t.typeName, err)
 			}

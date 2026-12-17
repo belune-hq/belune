@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/belune-hq/belune/internal/depwait"
 	"github.com/belune-hq/belune/internal/instances"
 	"github.com/belune-hq/belune/internal/proxy"
 	"github.com/belune-hq/belune/internal/server/middleware"
@@ -453,6 +454,11 @@ func (h *Handler) AddDomain(w http.ResponseWriter, r *http.Request) {
 
 	if !h.canAccessApplication(r, applicationUUID) {
 		writeError(w, http.StatusForbidden, "access denied")
+		return
+	}
+
+	if app, err := h.queries.GetApplication(r.Context(), applicationUUID); err == nil && app.RunMode == depwait.RunModeJob {
+		writeError(w, http.StatusBadRequest, depwait.JobRefusal("domains"))
 		return
 	}
 

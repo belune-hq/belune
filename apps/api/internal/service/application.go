@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -391,6 +392,9 @@ func (s *ApplicationService) FindOrCreatePreview(
 	parent generated.Application,
 	projectSlug, parentBaseSlug, branch, branchSlug string,
 ) (generated.Application, bool, error) {
+	if parent.RunMode == "job" {
+		return generated.Application{}, false, errors.New("a job application cannot have previews")
+	}
 	existing, err := s.queries.GetPreviewByParentBranch(ctx, generated.GetPreviewByParentBranchParams{
 		ParentApplicationID: pgtype.UUID{Bytes: parent.ID.Bytes, Valid: true},
 		Branch:              pgtype.Text{String: branch, Valid: true},

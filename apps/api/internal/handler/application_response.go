@@ -22,40 +22,43 @@ import (
 // column added later straight to the client, which is how the leak happened in
 // the first place.
 type applicationResponse struct {
-	ID                        pgtype.UUID        `json:"id"`
-	ProjectID                 pgtype.UUID        `json:"project_id"`
-	Name                      string             `json:"name"`
-	Slug                      string             `json:"slug"`
-	Type                      string             `json:"type"`
-	SourceRepo                pgtype.Text        `json:"source_repo"`
-	SourceImage               pgtype.Text        `json:"source_image"`
-	DockerfilePath            pgtype.Text        `json:"dockerfile_path"`
-	RootDirectory             pgtype.Text        `json:"root_directory"`
-	BuildType                 string             `json:"build_type"`
-	BuildTypeOverride         pgtype.Text        `json:"build_type_override"`
-	BuilderImage              pgtype.Text        `json:"builder_image"`
-	CustomBuildpacks          []byte             `json:"custom_buildpacks"`
-	CpuLimit                  float64            `json:"cpu_limit"`
-	MemoryLimit               int64              `json:"memory_limit"`
-	AutoDeployBranch          pgtype.Text        `json:"auto_deploy_branch"`
-	Status                    string             `json:"status"`
-	HealthCheckPath           pgtype.Text        `json:"health_check_path"`
-	CreatedAt                 pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt                 pgtype.Timestamptz `json:"updated_at"`
-	ParentApplicationID       pgtype.UUID        `json:"parent_application_id"`
-	Branch                    pgtype.Text        `json:"branch"`
-	PreviewBranchPattern      pgtype.Text        `json:"preview_branch_pattern"`
-	PreviewDomainTemplate     pgtype.Text        `json:"preview_domain_template"`
-	LastActivityAt            pgtype.Timestamptz `json:"last_activity_at"`
-	GitIntegrationID          pgtype.UUID        `json:"git_integration_id"`
-	SourceKind                pgtype.Text        `json:"source_kind"`
-	SourceRef                 pgtype.Text        `json:"source_ref"`
-	ReadonlyRootfs            bool               `json:"readonly_rootfs"`
-	RuntimeSettings           json.RawMessage    `json:"runtime_settings"`
-	ContainerCaps             string             `json:"container_caps"`
-	ContainerPort             pgtype.Int4        `json:"container_port"`
-	HealthCheckTimeoutSeconds pgtype.Int4        `json:"health_check_timeout_seconds"`
-	HealthCheckExpectStatus   pgtype.Int4        `json:"health_check_expect_status"`
+	ID                    pgtype.UUID        `json:"id"`
+	ProjectID             pgtype.UUID        `json:"project_id"`
+	Name                  string             `json:"name"`
+	Slug                  string             `json:"slug"`
+	Type                  string             `json:"type"`
+	SourceRepo            pgtype.Text        `json:"source_repo"`
+	SourceImage           pgtype.Text        `json:"source_image"`
+	DockerfilePath        pgtype.Text        `json:"dockerfile_path"`
+	RootDirectory         pgtype.Text        `json:"root_directory"`
+	BuildType             string             `json:"build_type"`
+	BuildTypeOverride     pgtype.Text        `json:"build_type_override"`
+	BuilderImage          pgtype.Text        `json:"builder_image"`
+	CustomBuildpacks      []byte             `json:"custom_buildpacks"`
+	CpuLimit              float64            `json:"cpu_limit"`
+	MemoryLimit           int64              `json:"memory_limit"`
+	AutoDeployBranch      pgtype.Text        `json:"auto_deploy_branch"`
+	Status                string             `json:"status"`
+	HealthCheckPath       pgtype.Text        `json:"health_check_path"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
+	ParentApplicationID   pgtype.UUID        `json:"parent_application_id"`
+	Branch                pgtype.Text        `json:"branch"`
+	PreviewBranchPattern  pgtype.Text        `json:"preview_branch_pattern"`
+	PreviewDomainTemplate pgtype.Text        `json:"preview_domain_template"`
+	LastActivityAt        pgtype.Timestamptz `json:"last_activity_at"`
+	GitIntegrationID      pgtype.UUID        `json:"git_integration_id"`
+	SourceKind            pgtype.Text        `json:"source_kind"`
+	SourceRef             pgtype.Text        `json:"source_ref"`
+	ReadonlyRootfs        bool               `json:"readonly_rootfs"`
+	RuntimeSettings       json.RawMessage    `json:"runtime_settings"`
+	ContainerCaps         string             `json:"container_caps"`
+	// RunMode is "service" (runs continuously) or "job" (runs once per deploy).
+	RunMode                   string      `json:"run_mode"`
+	JobTimeoutSeconds         pgtype.Int4 `json:"job_timeout_seconds"`
+	ContainerPort             pgtype.Int4 `json:"container_port"`
+	HealthCheckTimeoutSeconds pgtype.Int4 `json:"health_check_timeout_seconds"`
+	HealthCheckExpectStatus   pgtype.Int4 `json:"health_check_expect_status"`
 
 	HealthCheckType               string      `json:"health_check_type"`
 	HealthCheckCommand            pgtype.Text `json:"health_check_command"`
@@ -123,6 +126,8 @@ func toApplicationResponse(a generated.Application) applicationResponse {
 		ReadonlyRootfs:            a.ReadonlyRootfs,
 		RuntimeSettings:           runtimeSettingsJSON(a.RuntimeSettings),
 		ContainerCaps:             a.ContainerCaps,
+		RunMode:                   a.RunMode,
+		JobTimeoutSeconds:         a.JobTimeoutSeconds,
 		ContainerPort:             a.ContainerPort,
 		HealthCheckTimeoutSeconds: a.HealthCheckTimeoutSeconds,
 		HealthCheckExpectStatus:   a.HealthCheckExpectStatus,

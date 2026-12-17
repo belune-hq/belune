@@ -41,6 +41,12 @@ func ConditionFor(kind, targetRunMode string) string {
 	return ConditionReady
 }
 
+// JobRefusal is the message every endpoint that would give a job something it cannot
+// have uses, so the wording cannot drift between them.
+func JobRefusal(what string) string {
+	return "this application is a job, and a job cannot have " + what + "; switch it back to a service first"
+}
+
 // Verdict is the outcome of one evaluation.
 type Verdict int
 

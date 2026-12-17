@@ -200,6 +200,9 @@ func (h *Handler) CreateProcessType(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if h.refuseJob(w, r, appUUID, "extra process types") {
+		return
+	}
 	var req createProcessTypeRequest
 	if err := decodeStrict(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body: "+err.Error())
@@ -243,6 +246,9 @@ func (h *Handler) UpdateProcessType(w http.ResponseWriter, r *http.Request) {
 	var req updateProcessTypeRequest
 	if err := decodeStrict(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body: "+err.Error())
+		return
+	}
+	if req.Replicas != nil && *req.Replicas != 1 && h.refuseJob(w, r, appUUID, "more or fewer than one replica") {
 		return
 	}
 	pt, insts, plan, err := h.appService.UpdateProcessType(r.Context(), appUUID, typeUUID, service.ProcessTypePatch{

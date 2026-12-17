@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/belune-hq/belune/internal/appports"
+	"github.com/belune-hq/belune/internal/depwait"
 	"github.com/belune-hq/belune/internal/portproxy"
 	"github.com/belune-hq/belune/internal/proxy/capability"
 	"github.com/belune-hq/belune/internal/server/middleware"
@@ -171,6 +172,15 @@ func (h *Handler) UpdateApplicationPorts(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+
+	// Clearing is always allowed (a service switched to a job has none to clear, but an
+	// old row must stay removable); adding is not.
+	if len(ports) > 0 {
+		if cur, err := h.queries.GetApplication(r.Context(), applicationUUID); err == nil && cur.RunMode == depwait.RunModeJob {
+			writeError(w, http.StatusBadRequest, depwait.JobRefusal("TCP/UDP ports"))
+			return
+		}
 	}
 
 	// Only a Caddy known to lack layer4 refuses, and only for a non-empty list: clearing

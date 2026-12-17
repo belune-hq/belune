@@ -436,6 +436,7 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 				// Dependencies only ORDER a deploy: no access, no exposure, no mounts. Member-level.
 				r.Get("/api/projects/{projectId}/applications/{applicationId}/dependencies", h.GetApplicationDependencies)
 				r.Put("/api/projects/{projectId}/applications/{applicationId}/dependencies", h.UpdateApplicationDependencies)
+				r.Put("/api/projects/{projectId}/applications/{applicationId}/run-mode", h.UpdateApplicationRunMode)
 				r.With(middleware.RequireSession()).Delete("/api/projects/{projectId}/applications/{applicationId}", h.DeleteApplication)
 				r.Put("/api/projects/{projectId}/applications/{applicationId}/webhook", h.UpdateApplicationWebhook)
 				// Reveal endpoints decrypt a real secret and return it in plaintext

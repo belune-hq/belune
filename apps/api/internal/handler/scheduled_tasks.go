@@ -302,6 +302,9 @@ func (h *Handler) CreateScheduledTask(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "access denied")
 		return
 	}
+	if h.refuseJob(w, r, appUUID, "scheduled tasks (they run inside a RUNNING container)") {
+		return
+	}
 	var req scheduledTaskRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")

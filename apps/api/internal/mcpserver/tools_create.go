@@ -316,6 +316,10 @@ func registerCreateDomainTool(srv *mcp.Server, d Deps) {
 			return nil, nil, err
 		}
 
+		if app.RunMode == "job" {
+			return nil, nil, errors.New("this application is a job, and a job cannot have domains; switch it back to a service in the dashboard first")
+		}
+
 		hostname := strings.ToLower(strings.TrimSpace(in.Hostname))
 		if hostname == "" {
 			return nil, nil, errors.New("hostname is required")

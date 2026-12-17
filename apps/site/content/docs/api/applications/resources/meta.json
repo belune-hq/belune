@@ -10,6 +10,7 @@
     "clear-build-cache",
     "update-application-runtime-settings",
     "get-application-dependencies",
-    "update-application-dependencies"
+    "update-application-dependencies",
+    "update-application-run-mode"
   ]
 }

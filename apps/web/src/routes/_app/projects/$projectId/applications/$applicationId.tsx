@@ -150,7 +150,8 @@ function ApplicationLayout() {
       d.status === "building" ||
       d.status === "deploying",
   );
-  const tabs: PageTabLink[] = [
+  const isJob = application.run_mode === "job";
+  const allTabs: PageTabLink[] = [
     { to: basePath, label: "Overview", exact: true, icon: LayoutDashboard },
     { to: `${basePath}/env`, label: "Env Vars", icon: SlidersHorizontal },
     { to: `${basePath}/domains`, label: "Domains", icon: Globe },
@@ -176,6 +177,19 @@ function ApplicationLayout() {
     { to: `${basePath}/tasks`, label: "Tasks", icon: CalendarClock },
     { to: `${basePath}/settings`, label: "Settings", icon: Settings },
   ];
+  // A job has no routes, replicas, process types or scheduled tasks, and no metrics
+  // stream to speak of: those tabs would be dead ends (the pages explain, if reached
+  // by URL).
+  const tabs = isJob
+    ? allTabs.filter(
+        (t) =>
+          ![
+            `${basePath}/domains`,
+            `${basePath}/processes`,
+            `${basePath}/tasks`,
+          ].includes(t.to),
+      )
+    : allTabs;
 
   return (
     <div className="space-y-6">
@@ -250,114 +264,135 @@ function ApplicationLayout() {
               {deploy.isPending ? "Deploying..." : "Deploy"}
             </Button>
           </ButtonGroup>
-          <ButtonGroup>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                toast.promise(restart.mutateAsync(), {
-                  loading: "Restarting...",
-                  success: "Application restarted",
-                  error: (err) => err.message,
-                });
-              }}
-              disabled={restart.isPending || application.status !== "running"}
-            >
-              <RotateCcwIcon aria-hidden="true" />
-              Restart
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                toast.promise(reload.mutateAsync(), {
-                  loading: "Reloading...",
-                  success: "Reload started — applying current config",
-                  error: (err) => err.message,
-                });
-              }}
-              disabled={reload.isPending || isDeploying}
-              title="Recreate the container from the current image to apply config changes (volumes, file mounts, env) — no rebuild"
-            >
-              <RefreshCwIcon aria-hidden="true" />
-              Reload
-            </Button>
-            {application.type === "git" && (
+          {isJob ? (
+            <ButtonGroup>
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  toast.promise(rebuild.mutateAsync(), {
-                    loading: "Rebuilding...",
-                    success: "Rebuild started — building the current commit",
+                  toast.promise(reload.mutateAsync(), {
+                    loading: "Starting the run...",
+                    success: "Run started",
                     error: (err) => err.message,
                   });
                 }}
-                disabled={rebuild.isPending || isDeploying}
-                title="Rebuild the currently-deployed commit (not the latest) — picks up base-image and dependency updates"
+                disabled={reload.isPending || isDeploying}
+                title="Run the job again from the image of the last successful run, with no rebuild. A job has no Start, Stop or Restart: it runs when it is deployed."
               >
-                <HammerIcon aria-hidden="true" />
-                Rebuild
+                <RefreshCwIcon aria-hidden="true" />
+                Run Again
               </Button>
-            )}
-            {application.status === "running" ? (
-              <AlertDialog>
-                <AlertDialogTrigger
-                  render={
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={stop.isPending}
-                    />
-                  }
+            </ButtonGroup>
+          ) : (
+            <ButtonGroup>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  toast.promise(restart.mutateAsync(), {
+                    loading: "Restarting...",
+                    success: "Application restarted",
+                    error: (err) => err.message,
+                  });
+                }}
+                disabled={restart.isPending || application.status !== "running"}
+              >
+                <RotateCcwIcon aria-hidden="true" />
+                Restart
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  toast.promise(reload.mutateAsync(), {
+                    loading: "Reloading...",
+                    success: "Reload started — applying current config",
+                    error: (err) => err.message,
+                  });
+                }}
+                disabled={reload.isPending || isDeploying}
+                title="Recreate the container from the current image to apply config changes (volumes, file mounts, env) — no rebuild"
+              >
+                <RefreshCwIcon aria-hidden="true" />
+                Reload
+              </Button>
+              {application.type === "git" && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    toast.promise(rebuild.mutateAsync(), {
+                      loading: "Rebuilding...",
+                      success: "Rebuild started — building the current commit",
+                      error: (err) => err.message,
+                    });
+                  }}
+                  disabled={rebuild.isPending || isDeploying}
+                  title="Rebuild the currently-deployed commit (not the latest) — picks up base-image and dependency updates"
                 >
-                  <SquareIcon aria-hidden="true" />
-                  {stop.isPending ? "Stopping..." : "Stop"}
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>
-                      Stop {application.name}?
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                      This will stop the running container. You can start it
-                      again later.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={() => {
-                        toast.promise(stop.mutateAsync(), {
-                          loading: "Stopping...",
-                          success: "Application stopped",
-                          error: (err) => err.message,
-                        });
-                      }}
-                    >
-                      Stop
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  toast.promise(start.mutateAsync(), {
-                    loading: "Starting...",
-                    success: "Application started",
-                    error: (err) => err.message,
-                  });
-                }}
-                disabled={start.isPending || isDeploying}
-              >
-                <PlayIcon aria-hidden="true" />
-                {start.isPending ? "Starting..." : "Start"}
-              </Button>
-            )}
-          </ButtonGroup>
+                  <HammerIcon aria-hidden="true" />
+                  Rebuild
+                </Button>
+              )}
+              {application.status === "running" ? (
+                <AlertDialog>
+                  <AlertDialogTrigger
+                    render={
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={stop.isPending}
+                      />
+                    }
+                  >
+                    <SquareIcon aria-hidden="true" />
+                    {stop.isPending ? "Stopping..." : "Stop"}
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>
+                        Stop {application.name}?
+                      </AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will stop the running container. You can start it
+                        again later.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={() => {
+                          toast.promise(stop.mutateAsync(), {
+                            loading: "Stopping...",
+                            success: "Application stopped",
+                            error: (err) => err.message,
+                          });
+                        }}
+                      >
+                        Stop
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    toast.promise(start.mutateAsync(), {
+                      loading: "Starting...",
+                      success: "Application started",
+                      error: (err) => err.message,
+                    });
+                  }}
+                  disabled={start.isPending || isDeploying}
+                >
+                  <PlayIcon aria-hidden="true" />
+                  {start.isPending ? "Starting..." : "Start"}
+                </Button>
+              )}
+            </ButtonGroup>
+          )}
         </ButtonGroup>
       </div>
 

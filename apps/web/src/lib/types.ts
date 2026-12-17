@@ -90,8 +90,30 @@ export interface Application {
   readonly_rootfs: boolean;
   container_caps: "minimal" | "standard";
   runtime_settings: RuntimeSettings;
+  /** "service" runs continuously; "job" runs one container to completion per deploy. */
+  run_mode: "service" | "job";
+  /** null = the default (900s). */
+  job_timeout_seconds: number | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface ApplicationDependency {
+  id: string;
+  kind: "application" | "database";
+  target_id: string;
+  name: string;
+  /** Derived by the server: "completed" for a job target, otherwise "ready". */
+  condition: "ready" | "completed";
+  target_run_mode: "service" | "job" | "";
+}
+
+export interface ApplicationDependencies {
+  dependencies: ApplicationDependency[];
+  /** The effective wait timeout; 300 is the default. */
+  timeout_seconds: number;
+  /** Applications that depend on this one. */
+  dependents: { id: string; name: string }[];
 }
 
 // Deploy hook state. `token` and `path` are only populated by generate and

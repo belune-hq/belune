@@ -174,6 +174,8 @@ export function reloadDatabase(projectId: string, databaseId: string) {
 export interface DatabaseDeletionImpact {
   backup_count: number;
   backup_destinations: string[];
+  /** Applications that wait on this database; deleting it removes those edges. */
+  dependents: { id: string; name: string }[];
 }
 
 export function getDatabaseDeletionImpact(

@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDeleteApplication } from "@/lib/hooks/use-applications";
+import { useDependencies } from "@/lib/hooks/use-dependencies";
 
 interface Props {
   projectId: string;
@@ -72,6 +73,9 @@ function DeleteApplicationDialogBody({
   } = useVolumes(projectId, applicationId);
   const managed = volumes?.filter((v) => !v.external_name) ?? [];
   const adopted = volumes?.filter((v) => v.external_name) ?? [];
+  // Deleting removes every edge that points at this application; name who waited on it.
+  const { data: dependencyInfo } = useDependencies(projectId, applicationId);
+  const dependents = dependencyInfo?.dependents ?? [];
   const inputId = useId();
   const [confirmText, setConfirmText] = useState("");
 
@@ -110,6 +114,14 @@ function DeleteApplicationDialogBody({
             </>
           )}
         </AlertDialogDescription>
+        {dependents.length > 0 && (
+          <AlertDialogDescription>
+            {dependents.map((d) => d.name).join(" and ")}{" "}
+            {dependents.length === 1 ? "depends" : "depend"} on this
+            application. Deleting it removes that dependency, so their deploys
+            will no longer wait for it.
+          </AlertDialogDescription>
+        )}
         <AlertDialogDescription className="text-destructive font-medium">
           Every backup of its volumes is destroyed as well, including copies
           already uploaded to a remote destination. Restore from them will no

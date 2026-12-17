@@ -450,6 +450,14 @@ function DatabaseActions({
                 restore a replacement database from them.
               </AlertDialogDescription>
             ) : null}
+            {deleteImpact && deleteImpact.dependents?.length > 0 ? (
+              <AlertDialogDescription>
+                {deleteImpact.dependents.map((d) => d.name).join(" and ")}{" "}
+                {deleteImpact.dependents.length === 1 ? "depends" : "depend"} on
+                this database. Deleting it removes that dependency, so their
+                deploys will no longer wait for it.
+              </AlertDialogDescription>
+            ) : null}
             {impactFailed ? (
               <AlertDialogDescription className="text-destructive font-medium">
                 Could not check what this database has. Its backups are kept

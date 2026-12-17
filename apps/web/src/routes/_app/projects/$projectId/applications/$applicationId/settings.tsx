@@ -14,6 +14,8 @@ import { RuntimeSection } from "@/components/applications/runtime-section";
 import { AdvancedRuntimeSection } from "@/components/applications/advanced-runtime-section";
 import { ResourcesSection } from "@/components/applications/resources-section";
 import { HealthCheckSection } from "@/components/applications/health-check-section";
+import { DependenciesSection } from "@/components/applications/dependencies-section";
+import { RunModeSection } from "@/components/applications/run-mode-section";
 import { DeleteApplicationDialog } from "@/components/applications/delete-application-dialog";
 
 export const Route = createFileRoute(
@@ -97,6 +99,21 @@ function ApplicationSettingsPage() {
         projectId={projectId}
         applicationId={applicationId}
         application={application}
+      />
+
+      <Separator />
+
+      <RunModeSection
+        // Remounted on a stored change so the local choice follows the server.
+        key={`${application.run_mode}:${application.job_timeout_seconds ?? ""}`}
+        projectId={projectId}
+        applicationId={applicationId}
+        application={application}
+      />
+
+      <DependenciesSection
+        projectId={projectId}
+        applicationId={applicationId}
       />
 
       {canDelete && (

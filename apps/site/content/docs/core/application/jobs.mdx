@@ -1,0 +1,50 @@
+---
+title: Jobs
+description: Run a container to completion on every deploy, for migrations and other one-off work.
+---
+
+A **job** is an application that runs once and exits, instead of running forever. Use it for a
+database migration, a one-off import or a cleanup. Choose **Job** under **Run Mode** on the
+application's **Settings** tab.
+
+## What a Job Does
+
+On every deploy a job runs **one container to completion**. The image is built or pulled exactly
+like a service's, and the container gets the application's environment variables, volumes, file
+mounts, host paths, runtime settings and limits. It runs the command of the application's web
+process type.
+
+- **Exit code 0** — the deployment is a success, and the application reads **stopped**.
+- **A non-zero exit** — the deployment fails with `exited with code N`, and the application reads **error**.
+- **Past the job timeout** — the container is stopped and the run fails with `timed out after …`. The default is
+  900 seconds; you can set 10 to 2400.
+
+The job's output appears in the deploy log as it runs.
+
+## Logs and Run Again
+
+The finished container is **kept**, so the **Logs** tab still shows the last run. The next run removes it first.
+
+The overview shows a **Last Run** card with the outcome, exit code, times, duration and a link to the log.
+**Run Again** runs the job once more from the image of the last successful run, with no rebuild.
+
+## Restart Behavior
+
+Belune creates a job's container with Docker's restart policy `no`. Docker therefore never restarts a job
+that finished, however long ago it exited. Services use `unless-stopped`.
+
+## What a Job Cannot Have
+
+A job has no domains, TCP/UDP ports, replicas, extra process types, scheduled tasks or previews, and no
+Start, Stop or Restart: it runs when it is deployed.
+
+Switching a service to a job is refused while it has any of these, and the refusal lists every reason at
+once. Switching takes effect on the next deploy; saving the change stops nothing.
+
+Previews are never created for a job, because a preview runs pull-request code and a job is typically a
+migration against your shared database.
+
+## Waiting for a Job
+
+An application can [depend on a job](/docs/core/application/dependencies). Its deploy then waits until the
+job's last run has completed successfully, and fails, leaving the running version in place, if the run failed.

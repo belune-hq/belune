@@ -162,6 +162,14 @@ other config sections, they **take effect on the next deploy**.
   does not wait: it removes the container after five seconds.
 </Callout>
 
+## Run Mode and Dependencies
+
+**Run Mode** switches an application between a service, which runs continuously, and a
+[job](/docs/core/application/jobs), which runs once per deploy.
+
+**Dependencies** makes the application's deploy wait for other applications and databases in the project.
+See [Dependencies](/docs/core/application/dependencies).
+
 ## Danger Zone
 
 **Delete Application** stops the running container and permanently deletes the app.

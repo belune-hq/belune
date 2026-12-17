@@ -81,6 +81,12 @@ type TaskHandler struct {
 	// the new generation, before it stops the old one. Zero means the default; tests
 	// set a nanosecond.
 	RollDrainDelay time.Duration
+	// DependencyPollInterval is how often a deploy re-reads its dependencies while it
+	// waits. Zero means 3s; tests set a millisecond.
+	DependencyPollInterval time.Duration
+	// ProbeTCP backs the database readiness probe. Nil dials for real; tests inject
+	// an answer, because a mock runtime has no network to dial.
+	ProbeTCP func(ctx context.Context, addr string) bool
 }
 
 // runtimeForDatabase and runtimeForApplication resolve the host a resource runs

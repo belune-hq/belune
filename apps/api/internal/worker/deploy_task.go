@@ -247,6 +247,18 @@ func (h *TaskHandler) HandleDeployTask(ctx context.Context, t *asynq.Task) error
 		return nil
 	})
 
+	// Stage 3.5: wait for the application's dependencies. Before ANY container is
+	// touched: a failed or timed-out wait leaves the current containers serving, so
+	// there is nothing to compensate. See waitDependencies.
+	if err := runStage(ctx, "deploy.wait_dependencies", func(ctx context.Context) error {
+		return h.waitDependencies(ctx, dc)
+	}); err != nil {
+		dc.log.Logf("%s", redact.Error(err.Error()))
+		h.failDeployment(ctx, dc, "deploy", err.Error())
+		recordSpanErr(rootSpan, err)
+		return err
+	}
+
 	// Stage 4: the NON-ROUTABLE process types, one at a time, in name order, BEFORE
 	// the routable one is touched. They all run the same image, so if a worker cannot
 	// start on it the web type almost certainly cannot either, and because web's
@@ -436,6 +448,11 @@ func (h *TaskHandler) loadApplication(ctx context.Context, dc *deployContext) er
 		ContainerCaps:                 appRow.ContainerCaps,
 		ContainerPort:                 appRow.ContainerPort,
 		RootDirectory:                 appRow.RootDirectory,
+		// Hand-mapped copy: a column missing here reads as its zero value in the deploy
+		// (an empty run_mode would not be 'job' and the job path would never run).
+		RunMode:                  appRow.RunMode,
+		JobTimeoutSeconds:        appRow.JobTimeoutSeconds,
+		DependencyTimeoutSeconds: appRow.DependencyTimeoutSeconds,
 	}
 	// READ the names from the instance rows; never mint one. Deploy is stop ->
 	// remove -> create, all on one name, so minting a different name here would leave

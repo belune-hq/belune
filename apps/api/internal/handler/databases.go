@@ -1319,9 +1319,21 @@ func (h *Handler) GetDatabaseDeletionImpact(w http.ResponseWriter, r *http.Reque
 		writeServerError(w, r, "failed to determine deletion impact", err)
 		return
 	}
+	// Deleting the database removes every dependency edge pointing at it (CASCADE), so
+	// the dialog names the applications that wait on it: the edge must not vanish unseen.
+	dependents, err := h.queries.ListDatabaseDependents(r.Context(), dbUUID)
+	if err != nil {
+		writeServerError(w, r, "failed to list dependent applications", err)
+		return
+	}
+	dependentList := make([]dependentResponse, 0, len(dependents))
+	for _, d := range dependents {
+		dependentList = append(dependentList, dependentResponse{ID: uuidToString(d.ID), Name: d.Name})
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"backup_count":        impact.BackupCount,
 		"backup_destinations": orEmpty(impact.Destinations),
+		"dependents":          dependentList,
 	})
 }
 

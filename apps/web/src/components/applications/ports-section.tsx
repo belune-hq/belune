@@ -105,6 +105,9 @@ export function PortsSection({ projectId, applicationId }: Props) {
   // null = closed, -1 = adding, otherwise the index being edited.
   const [editing, setEditing] = useState<number | null>(null);
   const [removeIndex, setRemoveIndex] = useState<number | null>(null);
+  // A refused save (another application holds the port, say) keeps the dialog open
+  // with what was typed, and says why inside it.
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const ports = data?.ports ?? [];
   const unavailable = data ? !data.available : false;
@@ -112,11 +115,11 @@ export function PortsSection({ projectId, applicationId }: Props) {
   const save = (
     next: Draft[],
     messages: { loading: string; success: string },
-  ) =>
-    toast.promise(update.mutateAsync(next), {
-      ...messages,
-      error: (err) => err.message,
-    });
+  ) => {
+    const pending = update.mutateAsync(next);
+    toast.promise(pending, { ...messages, error: (err) => err.message });
+    return pending;
+  };
 
   const form = useForm({
     defaultValues: {
@@ -126,7 +129,7 @@ export function PortsSection({ projectId, applicationId }: Props) {
       access: "local" as AppPortAccess,
       allowlist: "",
     },
-    onSubmit: ({ value }) => {
+    onSubmit: async ({ value }) => {
       const draft: Draft = {
         protocol: value.protocol,
         host_port: Number(value.hostPort),
@@ -140,16 +143,22 @@ export function PortsSection({ projectId, applicationId }: Props) {
         editing !== null && editing >= 0
           ? current.map((p, i) => (i === editing ? draft : p))
           : [...current, draft];
-      save(next, {
-        loading: "Saving ports...",
-        success: "Ports saved — the proxy is being updated",
-      });
-      setEditing(null);
+      setSaveError(null);
+      try {
+        await save(next, {
+          loading: "Saving ports...",
+          success: "Ports saved — the proxy is being updated",
+        });
+        setEditing(null);
+      } catch (err) {
+        setSaveError(err instanceof Error ? err.message : "Saving failed");
+      }
     },
   });
 
   const openAdd = () => {
     form.reset();
+    setSaveError(null);
     setEditing(-1);
   };
   const openEdit = (index: number) => {
@@ -168,16 +177,18 @@ export function PortsSection({ projectId, applicationId }: Props) {
       },
       { keepDefaultValues: true },
     );
+    setSaveError(null);
     setEditing(index);
   };
 
   const submitRemove = () => {
     if (removeIndex === null) return;
     const next = ports.map(toDraft).filter((_, i) => i !== removeIndex);
+    // The toast reports a failure; nothing else waits on it.
     save(next, {
       loading: "Removing port...",
       success: "Port removed",
-    });
+    }).catch(() => undefined);
     setRemoveIndex(null);
   };
 
@@ -531,6 +542,11 @@ export function PortsSection({ projectId, applicationId }: Props) {
                 }
               />
             </div>
+            {saveError && (
+              <p role="alert" className="text-destructive text-sm">
+                {saveError}
+              </p>
+            )}
             <DialogFooter>
               <Button
                 type="button"

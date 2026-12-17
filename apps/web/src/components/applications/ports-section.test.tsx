@@ -72,3 +72,28 @@ describe("PortsSection edit dialog", () => {
     expect(valueOf(screen.getByLabelText("Application port"))).toBe("");
   });
 });
+
+describe("PortsSection refused save", () => {
+  // v0.3.12-rc1: the dialog closed on Save before the request answered, so a
+  // 409 (another application holds the port) threw away what was typed.
+  it("keeps the dialog and the typed values, and says why", async () => {
+    mocks.update.mockRejectedValue(
+      new Error("tcp/9000 is already used by another application"),
+    );
+    render(<PortsSection projectId="p" applicationId="a" />);
+    fireEvent.click(screen.getByRole("button", { name: "Add Port" }));
+    fireEvent.change(screen.getByLabelText("Server port"), {
+      target: { value: "9001" },
+    });
+    fireEvent.change(screen.getByLabelText("Application port"), {
+      target: { value: "9001" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save Port" }));
+
+    expect(await screen.findByRole("alert")).toHaveProperty(
+      "textContent",
+      "tcp/9000 is already used by another application",
+    );
+    expect(valueOf(screen.getByLabelText("Server port"))).toBe("9001");
+  });
+});

@@ -106,6 +106,22 @@ type MockContainerRuntime struct {
 	// SpawnUpdateHelperErr, when set, is returned by SpawnUpdateHelper instead
 	// of a fake container id.
 	SpawnUpdateHelperErr error
+	// WaitFunc, when set, backs WaitContainer (outside the lock): a test returns an
+	// exit code, blocks until ctx ends to simulate a job that never finishes, or
+	// fails. Nil reports exit 0 at once. WaitCalls records the ids it was asked about.
+	WaitFunc  func(ctx context.Context, id string) (int, error)
+	WaitCalls []string
+}
+
+func (m *MockContainerRuntime) WaitContainer(ctx context.Context, id string) (int, error) {
+	m.mu.Lock()
+	m.WaitCalls = append(m.WaitCalls, id)
+	fn := m.WaitFunc
+	m.mu.Unlock()
+	if fn != nil {
+		return fn(ctx, id)
+	}
+	return 0, nil
 }
 
 func (m *MockContainerRuntime) CreateContainer(_ context.Context, cfg runtime.ContainerConfig) (string, error) {

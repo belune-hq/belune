@@ -1493,6 +1493,12 @@ func deployFailureErrorsApp(dc *deployContext) bool {
 
 func (h *TaskHandler) failDeployment(ctx context.Context, dc *deployContext, kind, errMsg string) {
 	deploymentID := dc.deploymentID
+	// ⛔ These writes decide whether the row ever becomes terminal, and the usual reason
+	// to be here late is that the task's own deadline just fired. On the cancelled ctx
+	// they would all fail and leave the row `deploying` for good (and every dependent
+	// waiting on it). Values (retry count) survive WithoutCancel.
+	ctx, cancelWrites := detachedWriteContext(ctx)
+	defer cancelWrites()
 	retried, _ := asynq.GetRetryCount(ctx)
 	maxRetry, _ := asynq.GetMaxRetry(ctx)
 

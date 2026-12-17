@@ -48,6 +48,10 @@ func (h *TaskHandler) runJob(ctx context.Context, dc *deployContext, rootSpan tr
 		timeout = time.Duration(dc.app.JobTimeoutSeconds.Int32) * time.Second
 	}
 
+	if budget, clamped := h.budgetWithinTask(ctx, timeout); clamped {
+		dc.log.Logf("%s", clampNotice("job", budget))
+		timeout = budget
+	}
 	dc.log.Logf("Running the job (timeout %s)", timeout)
 	// The previous run's container, and any stray one of the legacy names.
 	if err := runStage(ctx, "deploy.job_cleanup", func(ctx context.Context) error {
@@ -97,16 +101,21 @@ func (h *TaskHandler) runJob(ctx context.Context, dc *deployContext, rootSpan tr
 	timedOut := errors.Is(wctx.Err(), context.DeadlineExceeded) && ctx.Err() == nil
 	cancel()
 
-	if timedOut {
+	if timedOut || ctx.Err() != nil {
 		// Stop with the app's own grace, on a context the task's deadline cannot cancel
 		// mid-stop (a cancelled stop leaves the container up and the next call a no-op).
+		// Also when the TASK ended first: a job left running with no deployment to own
+		// it would never have its outcome recorded.
 		stopCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), runtime.MaxStopGrace+10*time.Second)
 		if serr := dc.runtime.StopContainer(stopCtx, t.containerID); serr != nil {
-			slog.Warn("could not stop the timed-out job", "container", t.containerName, "error", serr)
+			slog.Warn("could not stop the job", "container", t.containerName, "error", serr)
 		}
 		stop()
 		drainLogs()
-		return h.failJob(ctx, dc, rootSpan, fmt.Sprintf("timed out after %s", timeout))
+		if timedOut {
+			return h.failJob(ctx, dc, rootSpan, fmt.Sprintf("timed out after %s", timeout))
+		}
+		return h.failJob(ctx, dc, rootSpan, taskEnded(ctx)+" while the job was running")
 	}
 	drainLogs()
 	if err != nil {

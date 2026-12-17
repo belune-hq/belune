@@ -57,6 +57,11 @@ func (h *TaskHandler) waitDependencies(ctx context.Context, dc *deployContext) e
 	if poll <= 0 {
 		poll = defaultDependencyPoll
 	}
+	budget, clamped := h.budgetWithinTask(ctx, timeout)
+	if clamped {
+		dc.log.Logf("%s", clampNotice("wait", budget))
+		timeout = budget
+	}
 	deadline := time.NewTimer(timeout)
 	defer deadline.Stop()
 	ticker := time.NewTicker(poll)
@@ -106,7 +111,7 @@ func (h *TaskHandler) waitDependencies(ctx context.Context, dc *deployContext) e
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("dependency %q: %w", blocking, ctx.Err())
+			return fmt.Errorf("dependency %q: %s while waiting", blocking, taskEnded(ctx))
 		case <-deadline.C:
 			return fmt.Errorf("dependency %q: not ready after %s: %s", blocking, timeout, blockingReason)
 		case <-ticker.C:

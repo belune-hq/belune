@@ -53,9 +53,29 @@ A **WireGuard** endpoint: protocol UDP, server port `51820`, application port `5
 
 An **MQTT** broker used only by other things on the same server: protocol TCP, server port `1883`, application port `1883`, **This server only**.
 
+## Point a Domain at a Port
+
+A port has no domain setting in Belune, and needs none. Domains route HTTP by the name the browser sends with each request; a raw TCP or UDP connection carries no name, only an address and a port, so the **port number** is what reaches the application.
+
+To give it a friendly name, add a DNS record at your DNS provider:
+
+1. Create an **A record** (and an **AAAA** record for IPv6), such as `game.example.com`, pointing at the server's public address: the same one your other domains use.
+2. Clients connect to the name **and** the port, such as `game.example.com:25565`.
+3. Optionally, if the protocol supports it, add an **SRV record** so clients can leave the port out. Minecraft does, for example: `_minecraft._tcp.game.example.com` pointing at `game.example.com`, port `25565`.
+
+A few things to check:
+
+- **Cloudflare** — set the record to **DNS only** (grey cloud). Cloudflare's proxy carries only HTTP and HTTPS, so TCP or UDP traffic sent to a proxied record never arrives.
+- **Your hosting provider's firewall** — a cloud firewall or security group in front of the server must allow the port and protocol, such as `51820/udp`. The server's own `ufw` does not apply, as above.
+- **One application per port** — two applications cannot both use the same protocol and port on one server, even under different names, because nothing in the traffic tells them apart. Give each its own port.
+
 ## Port Conflicts
 
-If something else on the server already holds the port, such as another service or Belune itself on `8080`, Docker refuses to bind it. The port list then shows **Failed** with Docker's own message, and the application keeps running. Pick another port, or stop whatever holds it; Belune retries every few minutes.
+If something else on the server already holds the port, such as another service or Belune itself on `8080`, Docker refuses to bind it. The port list then shows **Failed** with Docker's own message, and the application keeps running. Pick another port, or stop whatever holds it; Belune retries within ten minutes.
+
+<Callout type="warn" title="One port that cannot bind stops all of the application's ports">
+An application's ports are served by a single proxy container, and Docker publishes a container's ports all or nothing. If one of them cannot bind, the proxy does not start, so **every** port of that application is down until the conflict is fixed. Removing or changing the conflicting port brings the rest back straight away. Other applications' ports are not affected.
+</Callout>
 
 Two applications can never share a protocol and server port, and Belune says so when you save.
 

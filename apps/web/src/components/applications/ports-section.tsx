@@ -154,13 +154,20 @@ export function PortsSection({ projectId, applicationId }: Props) {
   };
   const openEdit = (index: number) => {
     const p = ports[index];
-    form.reset({
-      protocol: p.protocol,
-      hostPort: String(p.host_port),
-      containerPort: String(p.container_port),
-      access: p.access,
-      allowlist: p.allow_cidrs.join("\n"),
-    });
+    // ⛔ keepDefaultValues: reset(values) otherwise makes these the form's default
+    // values, and the next render hands useForm the empty literal above again, which
+    // form-core reads as "defaults changed" on an untouched form and resets every
+    // field to empty: the dialog opened blank.
+    form.reset(
+      {
+        protocol: p.protocol,
+        hostPort: String(p.host_port),
+        containerPort: String(p.container_port),
+        access: p.access,
+        allowlist: p.allow_cidrs.join("\n"),
+      },
+      { keepDefaultValues: true },
+    );
     setEditing(index);
   };
 

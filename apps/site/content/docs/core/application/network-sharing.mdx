@@ -1,0 +1,106 @@
+---
+title: Network Sharing
+description: Run one application inside another's network, for example to send all its traffic through a VPN.
+---
+
+An application can run **inside the network** of another application in the same project.
+The usual reason is a VPN: a VPN client such as gluetun runs as one application, and a
+download client runs inside its network so that everything it sends to the internet goes
+through the tunnel.
+
+Belune sets up the shared network and keeps it working across deploys and restarts. It
+does not run, configure or check the VPN itself.
+
+In this page the application that owns the network is the **parent** and the one running
+inside it is the **child**.
+
+## What Changes for the Child
+
+- It gets **no address of its own**. Other applications reach it by the **parent's name**
+  and the child's port.
+- Its **domain** works as usual: add it on the child, with the child's port.
+- It has **no TCP or UDP ports** and no extra hosts of its own. Add ports on the parent.
+- Inside the pair, the two reach each other on `localhost`, so they cannot listen on the
+  same port.
+
+## Set It Up
+
+1. Deploy the parent.
+2. On the child, open **Settings**, choose the parent under **Network**, and save.
+3. Deploy the child. Nothing changes until you do.
+
+Any project member can do this. The child's deploy always waits for the parent to be
+ready. If the parent is stopped, the child's deploy fails at once.
+
+## Limits
+
+- One level only: a child cannot itself be a parent.
+- Both applications need exactly one web process with one replica, and no other process
+  types.
+- Jobs and applications with preview environments cannot take part.
+- A parent's domain cannot use a port that a child uses, and two children cannot use the
+  same port.
+- Neither side gets a zero-downtime rolling deploy, so expect a short interruption.
+- A parent cannot be deleted while another application runs inside it.
+
+Belune refuses a setup that breaks one of these and lists every reason.
+
+## When the Parent Is Redeployed or Restarted
+
+A container's network is replaced when its container is restarted or recreated, which
+would leave the child connected to nothing. Belune therefore **recreates every child**
+after the parent deploys, starts or restarts, including after a server reboot. The child
+is unavailable for a few seconds, and anything it wrote outside a
+[volume](/docs/core/application/mounts) is gone, as after any redeploy.
+
+- If a child does not come back after a parent deploy, the deploy is marked failed and
+  names the child. The parent keeps running.
+- A child you had stopped is started again when its parent starts or restarts.
+
+## Example: qBittorrent Through Gluetun
+
+<Callout type="info" title="Placeholder Values">
+  The VPN settings below are placeholders. Take the real ones from your VPN provider and
+  the [gluetun wiki](https://github.com/qdm12/gluetun-wiki).
+</Callout>
+
+Create the parent, **gluetun**, from the image `qmcgaw/gluetun`:
+
+1. Under **Settings**, set **Capabilities** to **Standard** and turn **Read-only root
+   filesystem** off.
+2. As an administrator, under **Privileges**, tick `NET_ADMIN`, switch on
+   `/dev/net/tun`, and save.
+3. Add your provider's environment variables, for example:
+
+   ```sh
+   VPN_SERVICE_PROVIDER=<provider>
+   VPN_TYPE=wireguard
+   WIREGUARD_PRIVATE_KEY=<private key>
+   WIREGUARD_ADDRESSES=<address>
+   FIREWALL_INPUT_PORTS=8080
+   ```
+
+4. Deploy it.
+
+Then create the child, **qbittorrent**, from `lscr.io/linuxserver/qbittorrent`:
+
+1. Set **Capabilities** to **Standard** and turn **Read-only root filesystem** off, and
+   add a [volume](/docs/core/application/mounts) at `/config`.
+2. Under **Network**, choose **gluetun** and save.
+3. Add a [domain](/docs/core/application/domains) on **qbittorrent** with container port
+   `8080`.
+4. Deploy it.
+
+## Check This if It Does Not Work
+
+- **The domain answers 502.** Gluetun has its own firewall, which can drop incoming
+  connections to the child's port. Check that the port is in `FIREWALL_INPUT_PORTS` on
+  gluetun.
+- **The child cannot find other applications by name.** Gluetun can replace the DNS
+  settings of the shared network, so names of other applications in the project may stop
+  resolving from the child. Check gluetun's DNS settings.
+
+<Callout type="warn" title="Not Everything Uses the Tunnel">
+  Traffic from the child to other applications in the project stays on the project's
+  private network and does **not** go through the VPN.
+</Callout>

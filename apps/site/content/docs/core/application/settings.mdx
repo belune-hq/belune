@@ -162,6 +162,39 @@ other config sections, they **take effect on the next deploy**.
   does not wait: it removes the container after five seconds.
 </Callout>
 
+## Privileges
+
+The **Privileges** card adds rights on top of the capabilities profile above. They widen
+what the container can do to your server, so only an **administrator** can change them;
+members can see them. Grant only what the application's own instructions ask for. Like
+the rest of the runtime settings, they apply on the next deploy or reload.
+
+| Capability | What it allows |
+| --- | --- |
+| `NET_ADMIN` | Configure network interfaces, routes and firewalls (VPN clients). |
+| `NET_RAW` | Send raw packets, such as ping or packet capture. |
+| `NET_BIND_SERVICE` | Listen on ports below 1024 without being root. |
+| `SYS_TIME` | Change the clock. The clock is shared, so this changes it for the whole server. |
+| `SYS_NICE` | Raise process and I/O priority. |
+| `IPC_LOCK` | Lock memory so it is never swapped out. |
+
+`SYS_ADMIN`, `SYS_MODULE`, `SYS_PTRACE`, `SYS_RAWIO`, `DAC_READ_SEARCH` and `ALL` are
+refused, because they can be used to escape the container.
+
+The one device you can add is **`/dev/net/tun`**, which lets the app create a network
+tunnel. The server needs to have it; a deploy fails if it does not.
+
+<Callout type="warn" title="They Stay With the Application">
+  Privileges belong to the application, not to its current source. A member who changes
+  the image or repository keeps them. Remove them first if the application is handed to
+  something you do not trust with them.
+</Callout>
+
+## Network
+
+**Run inside the network of** places this application's containers in another
+application's network. See [Network Sharing](/docs/core/application/network-sharing).
+
 ## Run Mode and Dependencies
 
 **Run Mode** switches an application between a service, which runs continuously, and a

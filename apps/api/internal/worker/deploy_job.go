@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -52,7 +53,7 @@ func (h *TaskHandler) runJob(ctx context.Context, dc *deployContext, rootSpan tr
 		dc.log.Logf("%s", clampNotice("job", budget))
 		timeout = budget
 	}
-	dc.log.Logf("Running the job (timeout %s)", timeout)
+	dc.log.Logf("Running the job (timeout %s)", timeout.Round(time.Second))
 	// The previous run's container, and any stray one of the legacy names.
 	if err := runStage(ctx, "deploy.job_cleanup", func(ctx context.Context) error {
 		h.cleanupLegacyNames(ctx, dc)
@@ -83,7 +84,12 @@ func (h *TaskHandler) runJob(ctx context.Context, dc *deployContext, rootSpan tr
 		logs = rc
 		go func() {
 			defer close(logsDone)
-			_, _ = stdcopy.StdCopy(dc.log.Stdout(), dc.log.Stderr(), rc)
+			// ContainerLogs asks Docker for timestamps (its other callers need them),
+			// and every deploy-log line already carries its own, so strip Docker's.
+			out, errw := newTimestampStripper(dc.log.Stdout()), newTimestampStripper(dc.log.Stderr())
+			_, _ = stdcopy.StdCopy(out, errw, rc)
+			out.Flush()
+			errw.Flush()
 		}()
 	}
 	drainLogs := func() {
@@ -113,7 +119,7 @@ func (h *TaskHandler) runJob(ctx context.Context, dc *deployContext, rootSpan tr
 		stop()
 		drainLogs()
 		if timedOut {
-			return h.failJob(ctx, dc, rootSpan, fmt.Sprintf("timed out after %s", timeout))
+			return h.failJob(ctx, dc, rootSpan, fmt.Sprintf("timed out after %s", timeout.Round(time.Second)))
 		}
 		return h.failJob(ctx, dc, rootSpan, taskEnded(ctx)+" while the job was running")
 	}
@@ -145,4 +151,44 @@ func (h *TaskHandler) failJob(ctx context.Context, dc *deployContext, rootSpan t
 	err := errors.New(msg)
 	recordSpanErr(rootSpan, err)
 	return fmt.Errorf("job: %w", err)
+}
+
+// timestampStripper forwards whole lines, minus the RFC3339Nano prefix Docker puts
+// on each when asked for timestamps. A partial line is held until its newline (or
+// Flush), so a prefix split across two writes is still recognised.
+type timestampStripper struct {
+	w   io.Writer
+	buf []byte
+}
+
+func newTimestampStripper(w io.Writer) *timestampStripper { return &timestampStripper{w: w} }
+
+func (s *timestampStripper) Write(p []byte) (int, error) {
+	s.buf = append(s.buf, p...)
+	for {
+		i := bytes.IndexByte(s.buf, '\n')
+		if i < 0 {
+			break
+		}
+		s.emit(s.buf[:i+1])
+		s.buf = s.buf[i+1:]
+	}
+	return len(p), nil
+}
+
+// Flush forwards a final line that never got its newline.
+func (s *timestampStripper) Flush() {
+	if len(s.buf) > 0 {
+		s.emit(append(s.buf, '\n'))
+		s.buf = nil
+	}
+}
+
+func (s *timestampStripper) emit(line []byte) {
+	if i := bytes.IndexByte(line, ' '); i > 0 && i <= 36 {
+		if _, err := time.Parse(time.RFC3339Nano, string(line[:i])); err == nil {
+			line = line[i+1:]
+		}
+	}
+	_, _ = s.w.Write(line)
 }

@@ -1,10 +1,12 @@
 package worker_test
 
 import (
+	"bytes"
 	"context"
 	"testing"
 	"time"
 
+	"github.com/docker/docker/pkg/stdcopy"
 	"github.com/hibiken/asynq"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
@@ -111,4 +113,35 @@ func TestJob_DependentWaitsForTheJobAndStartsOnSuccess(t *testing.T) {
 	logs := deployLogOf(t, dep.ID)
 	assert.Contains(t, logs, "Waiting for migrate (running)")
 	assert.Contains(t, logs, "migrate is ready")
+}
+
+// The job's output reaches the deploy log once-stamped. Docker prefixes every line
+// with its own RFC3339Nano time when asked for timestamps, and the deploy log stamps
+// each line itself, so without the stripper every line read
+// "2026-12-17T18:16:54.711Z migrating" under its own time (found in the v0.3.13-rc1
+// drill). And a job's log does not describe it as "web ×1".
+func TestJob_OutputReachesTheDeployLogWithoutDockersTimestamps(t *testing.T) {
+	t.Cleanup(func() { _ = testutil.TruncateAll(context.Background(), testPool) })
+	app, dep := seedApp(t)
+	makeJob(t, app.ID, 0)
+
+	var body bytes.Buffer
+	_, _ = stdcopy.NewStdWriter(&body, stdcopy.Stdout).Write([]byte(
+		"2026-12-17T18:16:54.711300601Z migrating\n2026-12-17T18:17:14.717011111Z done\n"))
+	_, _ = stdcopy.NewStdWriter(&body, stdcopy.Stderr).Write([]byte(
+		"2026-12-17T18:17:14.800000000Z warning: no rows"))
+	rt := &testutil.MockContainerRuntime{
+		WaitFunc:           func(context.Context, string) (int, error) { return 0, nil },
+		ContainerLogsBody_: map[string]string{"mock-container-id": body.String()},
+	}
+
+	require.NoError(t, runJobDeploy(t, rt, app.ID, dep.ID))
+
+	log := deployLogOf(t, dep.ID)
+	assert.Contains(t, log, `"msg":"migrating"`)
+	assert.Contains(t, log, `"msg":"done"`)
+	assert.Contains(t, log, `"msg":"warning: no rows"`, "a last line without a newline is still flushed")
+	assert.NotContains(t, log, "2026-12-17T18:16:54.711300601Z")
+	assert.Contains(t, log, `"msg":"Image ready"`)
+	assert.NotContains(t, log, "deploying web")
 }

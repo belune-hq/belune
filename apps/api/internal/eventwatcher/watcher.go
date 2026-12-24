@@ -8,12 +8,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hibiken/asynq"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/belune-hq/belune/internal/instances"
 	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/status"
 	"github.com/belune-hq/belune/internal/store/generated"
+	"github.com/belune-hq/belune/internal/worker"
 	"github.com/belune-hq/belune/internal/ws"
 )
 
@@ -32,7 +34,16 @@ type Watcher struct {
 	runtime     runtime.ContainerRuntime
 	queries     *generated.Queries
 	broadcaster *ws.ContainerStatusBroadcaster
+	// enqueuer queues the recreate of the applications inside a parent's network.
+	enqueuer worker.TaskEnqueuer
 }
+
+// SetEnqueuer injects the task queue used to reattach network children.
+func (w *Watcher) SetEnqueuer(e worker.TaskEnqueuer) { w.enqueuer = e }
+
+// reattachDelay lets a parent that has only just started settle before its
+// children join it.
+const reattachDelay = 2 * time.Second
 
 func New(rt runtime.ContainerRuntime, queries *generated.Queries, broadcaster *ws.ContainerStatusBroadcaster) *Watcher {
 	return &Watcher{
@@ -178,6 +189,10 @@ func (w *Watcher) reconcile(ctx context.Context) {
 		slog.Warn("eventwatcher: reconciliation failed to list applications", "error", err)
 		return
 	}
+
+	// BEFORE the status corrections below, which would turn "was up before the
+	// reboot" into "stopped" and hide which children need their parent back.
+	w.reattachStranded(ctx, apps)
 
 	for _, app := range apps {
 		appIDStr := pgUUIDToString(app.ID)
@@ -335,6 +350,14 @@ func (w *Watcher) handleApplicationEvent(ctx context.Context, event runtime.Cont
 	if !owns {
 		w.recordWorkerEvent(ctx, event, inst, found, newStatus)
 		return
+	}
+
+	// A start of the routable container is a NEW network namespace: every
+	// application inside it is now attached to the old one. ⛔ Only a start. A
+	// health verdict changes nothing about the namespace, and recreating on every
+	// flap of a VPN client would be churn.
+	if event.Status == "start" || event.Status == "restart" {
+		w.reattachChildren(ctx, appUUID)
 	}
 
 	// ⛔ The same rule, on the second axis. 0.3.1 added REPLICAS and did not extend the
@@ -753,7 +776,7 @@ func (w *Watcher) syncInstanceFromEvent(ctx context.Context, appUUID pgtype.UUID
 // failure), it falls back to the old label index so such an application keeps
 // reporting a status rather than silently freezing.
 func routableContainerState(ctx context.Context, q instances.Querier, appID pgtype.UUID, appIDStr string, idx *containerIndex) (name string, running, transient bool) {
-	names, err := instances.RoutableContainerNames(ctx, q, appID)
+	names, err := instances.OwnRoutableContainerNames(ctx, q, appID)
 	if err != nil {
 		name, running = idx.runningApps[appIDStr]
 		return name, running, idx.transientApps[appIDStr]
@@ -850,4 +873,64 @@ func pgUUIDToString(u pgtype.UUID) string {
 	b := u.Bytes
 	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x",
 		b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+func (w *Watcher) reattachChildren(ctx context.Context, parentID pgtype.UUID) {
+	results, err := worker.ReattachChildren(ctx, w.queries, w.enqueuer, parentID, asynq.ProcessIn(reattachDelay))
+	if err != nil {
+		slog.Warn("eventwatcher: could not reattach network children", "app_id", pgUUIDToString(parentID), "error", err)
+		return
+	}
+	for _, r := range results {
+		switch {
+		case r.Err != nil:
+			slog.Warn("eventwatcher: could not reattach a network child", "app_id", pgUUIDToString(r.Child.ID), "error", r.Err)
+		case r.Skipped != "":
+			slog.Info("eventwatcher: not reattaching a network child", "app_id", pgUUIDToString(r.Child.ID), "reason", r.Skipped)
+		default:
+			slog.Info("eventwatcher: reattaching a network child", "app_id", pgUUIDToString(r.Child.ID))
+		}
+	}
+}
+
+// reattachStranded covers the parent starts nobody was listening for: after a host
+// reboot, or while the event stream was down, no event arrives. It reattaches the
+// children of a running parent only where a child is visibly left behind -- older
+// than the parent's current run, or not running although it was not stopped -- so an
+// ordinary API restart recreates nothing.
+func (w *Watcher) reattachStranded(ctx context.Context, apps []generated.Application) {
+	if w.enqueuer == nil {
+		return
+	}
+	stranded := map[pgtype.UUID]bool{}
+	for _, child := range apps {
+		parentID := child.NetworkJoinedID
+		if !parentID.Valid || stranded[parentID] {
+			continue
+		}
+		parent, err := w.routableState(ctx, parentID)
+		if err != nil || parent == nil || parent.Status != containerStateRunning {
+			continue // its next start triggers this again
+		}
+		st, err := w.routableState(ctx, child.ID)
+		if err != nil {
+			continue
+		}
+		up := st != nil && st.Status == containerStateRunning
+		if (up && st.StartedAt.Before(parent.StartedAt)) || (!up && child.Status != status.ApplicationStopped) {
+			stranded[parentID] = true
+		}
+	}
+	for parentID := range stranded {
+		w.reattachChildren(ctx, parentID)
+	}
+}
+
+// routableState inspects the application's own first routable container.
+func (w *Watcher) routableState(ctx context.Context, appID pgtype.UUID) (*runtime.ContainerState, error) {
+	names, err := instances.OwnRoutableContainerNames(ctx, w.queries, appID)
+	if err != nil {
+		return nil, err
+	}
+	return w.runtime.InspectContainerState(ctx, names[0])
 }

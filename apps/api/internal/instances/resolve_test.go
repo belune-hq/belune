@@ -24,6 +24,10 @@ func (f fake) ListRoutableInstancesByApplication(context.Context, pgtype.UUID) (
 	return f.routable, nil
 }
 
+func (f fake) GetApplication(context.Context, pgtype.UUID) (generated.Application, error) {
+	return generated.Application{}, nil
+}
+
 func inst(idx int32, name, status string) generated.ApplicationInstance {
 	return generated.ApplicationInstance{Idx: idx, ContainerName: name, Status: status}
 }

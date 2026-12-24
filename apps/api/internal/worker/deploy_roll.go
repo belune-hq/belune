@@ -43,12 +43,27 @@ func (h *TaskHandler) shouldRoll(ctx context.Context, dc *deployContext) bool {
 			"application_id", dc.payload.ApplicationID, "error", err)
 		return false
 	}
-	return len(vols) == 0
+	if len(vols) != 0 {
+		return false
+	}
+	// ⛔ Neither end of a shared network rolls: a new parent beside the old is two
+	// namespaces with one port space. The setting and what is running both count.
+	if dc.app.NetworkParentID.Valid || dc.app.NetworkJoinedID.Valid {
+		return false
+	}
+	children, err := h.Queries.ListNetworkChildren(ctx, dc.applicationID)
+	if err != nil {
+		slog.Warn("deploy: could not list network children; recreating in place rather than rolling",
+			"application_id", dc.payload.ApplicationID, "error", err)
+		return false
+	}
+	return len(children) == 0
 }
 
 // routableAliases is the stable DNS name a routable container answers to.
 func routableAliases(dc *deployContext, t *deployTarget) []string {
-	if !t.routable || dc.appRow.Slug == "" {
+	// A child has no address of its own to alias.
+	if !t.routable || dc.appRow.Slug == "" || dc.app.NetworkParentID.Valid {
 		return nil
 	}
 	return []string{dc.appRow.Slug}

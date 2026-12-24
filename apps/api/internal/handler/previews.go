@@ -61,6 +61,10 @@ func (h *Handler) UpdatePreviewConfig(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, depwait.JobRefusal("preview environments"))
 		return
 	}
+	if req.PreviewBranchPattern != nil && strings.TrimSpace(*req.PreviewBranchPattern) != "" &&
+		h.refuseShared(w, r, applicationUUID, "preview environments") {
+		return
+	}
 
 	pattern := current.PreviewBranchPattern
 	if req.PreviewBranchPattern != nil {

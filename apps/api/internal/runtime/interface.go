@@ -66,6 +66,8 @@ type ContainerState struct {
 	// and 0 however long ago it exited.
 	RestartPolicy string
 	RestartCount  int
+	// StartedAt is when the current (or last) run started; zero if never started.
+	StartedAt time.Time
 }
 
 type ContainerConfig struct {
@@ -141,6 +143,12 @@ type ContainerConfig struct {
 	ExtraHosts  []string // HostConfig.ExtraHosts, "name:ip" or "name:host-gateway"
 
 	Devices []Device // host devices mapped into the container
+
+	// JoinNetworkOf is a container NAME: run inside that container's network
+	// namespace (NetworkMode "container:<name>"). The new container has no network,
+	// address, alias, port or hosts entry of its own, so CreateContainer REFUSES a
+	// config that asks for any of them.
+	JoinNetworkOf string
 }
 
 // Device is one host device mapped into a container.

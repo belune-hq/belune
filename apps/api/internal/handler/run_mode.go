@@ -166,5 +166,12 @@ func (h *Handler) jobBlockers(r *http.Request, app generated.Application) ([]str
 	if app.PreviewBranchPattern.Valid && app.PreviewBranchPattern.String != "" {
 		reasons = append(reasons, "previews are enabled; turn them off first")
 	}
+	parent, children, err := h.sharedNetwork(ctx, app)
+	if err != nil {
+		return nil, err
+	}
+	if parent != nil || len(children) > 0 {
+		reasons = append(reasons, "it shares its network with another application; clear the network parent first")
+	}
 	return reasons, nil
 }

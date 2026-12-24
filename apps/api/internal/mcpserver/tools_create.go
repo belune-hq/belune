@@ -9,6 +9,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/belune-hq/belune/internal/naming"
+	"github.com/belune-hq/belune/internal/netshare"
 	"github.com/belune-hq/belune/internal/quota"
 	"github.com/belune-hq/belune/internal/service"
 )
@@ -342,6 +343,11 @@ func registerCreateDomainTool(srv *mcp.Server, d Deps) {
 					"another path, and every path on one hostname shares a certificate, so this tool cannot "+
 					"add it. Add it in the dashboard with a matching TLS mode",
 					strings.TrimPrefix(err.Error(), "tls mode disagreement: "), hostname)
+			}
+			// The shared-network rules say what collides and are the caller's to fix.
+			var refusal *netshare.RefusalError
+			if errors.As(err, &refusal) {
+				return nil, nil, fmt.Errorf("%s — nothing was created", refusal.Error())
 			}
 			if strings.Contains(err.Error(), "invalid hostname") {
 				return nil, nil, errors.New("invalid hostname format — expected a domain name like app.example.com")

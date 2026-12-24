@@ -38,6 +38,12 @@ type Querier interface {
 	ListRoutableInstancesByApplication(ctx context.Context, applicationID pgtype.UUID) ([]generated.ApplicationInstance, error)
 }
 
+// RouteQuerier is what routing additionally reads.
+type RouteQuerier interface {
+	Querier
+	GetApplication(ctx context.Context, id pgtype.UUID) (generated.Application, error)
+}
+
 // ResolveOne returns the single container to talk to: the lowest idx among the
 // RUNNING instances of the routable type, so 0.3.1 needs no change here (with one
 // replica it is just "the only one").
@@ -82,7 +88,25 @@ func ResolveOne(ctx context.Context, q Querier, appID pgtype.UUID) (generated.Ap
 //
 // ResolveOne is deliberately left as it is: logs, exec and metrics want ONE container
 // and fall back to a stopped one. Routing wants the list.
-func RoutableContainerNames(ctx context.Context, q Querier, appID pgtype.UUID) ([]string, error) {
+//
+// ⛔ This is the ROUTING question, and for an application running inside another's
+// network the answer is the PARENT's containers (the port stays the child's). It
+// follows network_joined_id -- what the container was actually created in -- not
+// the saved setting, which does nothing until a deploy. "Is this application's own
+// container up" is OwnRoutableContainerNames.
+func RoutableContainerNames(ctx context.Context, q RouteQuerier, appID pgtype.UUID) ([]string, error) {
+	app, err := q.GetApplication(ctx, appID)
+	if err != nil {
+		return nil, fmt.Errorf("reading the application: %w", err)
+	}
+	if app.NetworkJoinedID.Valid {
+		appID = app.NetworkJoinedID
+	}
+	return OwnRoutableContainerNames(ctx, q, appID)
+}
+
+// OwnRoutableContainerNames is the same list for the application's OWN containers.
+func OwnRoutableContainerNames(ctx context.Context, q Querier, appID pgtype.UUID) ([]string, error) {
 	rows, err := q.ListRoutableInstancesByApplication(ctx, appID)
 	if err != nil {
 		return nil, fmt.Errorf("listing routable instances: %w", err)

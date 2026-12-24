@@ -142,6 +142,27 @@ type deployContext struct {
 	// compensators are cleanup functions appended as resources are created.
 	// On any post-creation failure they run in reverse order.
 	compensators []func()
+	// networkParent is the routable container of the application whose network this
+	// one runs inside, resolved when the container is created; "" otherwise.
+	networkParent string
+}
+
+// upstreamHost is the name t answers on: its parent's container when it runs inside
+// another's network, its own otherwise. The route and the health probe both use it,
+// so they cannot disagree.
+func (dc *deployContext) upstreamHost(t *deployTarget) string {
+	if dc.networkParent != "" {
+		return dc.networkParent
+	}
+	return t.containerName
+}
+
+// upstreamNames is what the proxy routes to.
+func (dc *deployContext) upstreamNames() []string {
+	if dc.networkParent != "" {
+		return []string{dc.networkParent}
+	}
+	return dc.routableNames()
 }
 
 // HandleDeployTask is the asynq task handler for application deployments.
@@ -386,6 +407,17 @@ func (h *TaskHandler) recreateRoutable(ctx context.Context, dc *deployContext, r
 		return fmt.Errorf("health check: %w", err)
 	}
 
+	// Stage 7.5: the applications inside this one's network are now attached to the
+	// namespace of the container just removed. A failure here fails the deploy but
+	// does not roll the parent back: it is up, its group is not.
+	groupErr := runStage(ctx, "deploy.reattach_children", func(ctx context.Context) error {
+		return h.reattachChildren(ctx, dc)
+	})
+	if groupErr != nil {
+		dc.log.Logf("%s", redact.Error(groupErr.Error()))
+		return h.finalizeGroupFailure(ctx, dc, rootSpan, groupErr)
+	}
+
 	// Stage 8: atomic finalize — mark deployment success + application running
 	if err := runStage(ctx, "deploy.finalize", func(ctx context.Context) error {
 		return h.finalize(ctx, dc)
@@ -461,6 +493,8 @@ func (h *TaskHandler) loadApplication(ctx context.Context, dc *deployContext) er
 		DependencyTimeoutSeconds: appRow.DependencyTimeoutSeconds,
 		AdditionalCapabilities:   appRow.AdditionalCapabilities,
 		Devices:                  appRow.Devices,
+		NetworkParentID:          appRow.NetworkParentID,
+		NetworkJoinedID:          appRow.NetworkJoinedID,
 	}
 	// READ the names from the instance rows; never mint one. Deploy is stop ->
 	// remove -> create, all on one name, so minting a different name here would leave
@@ -1052,6 +1086,11 @@ func (h *TaskHandler) createAndStart(ctx context.Context, dc *deployContext, t *
 	if err := applyRuntimeSettings(&cfg, dc.app.RuntimeSettings); err != nil {
 		return fmt.Errorf("apply runtime settings: %w", err)
 	}
+	if dc.app.NetworkParentID.Valid {
+		if err := h.joinNetworkParent(ctx, dc, &cfg); err != nil {
+			return err
+		}
+	}
 	containerID, err := dc.runtime.CreateContainer(ctx, cfg)
 	if err != nil {
 		return fmt.Errorf("create container: %w", err)
@@ -1089,6 +1128,19 @@ func (h *TaskHandler) createAndStart(ctx context.Context, dc *deployContext, t *
 	// it can already reach this container by hostname.
 
 	t.containerID = containerID
+
+	// Record what the container was actually created in: routing and reattaching
+	// follow this, not the setting. Fatal when it fails, or the child would never be
+	// reattached.
+	if t.routable && dc.app.NetworkJoinedID != dc.app.NetworkParentID {
+		if err := h.Queries.SetApplicationNetworkJoined(ctx, generated.SetApplicationNetworkJoinedParams{
+			ID: dc.applicationID, NetworkJoinedID: dc.app.NetworkParentID,
+		}); err != nil {
+			dc.addContainerCompensator(containerID)
+			return fmt.Errorf("record the network parent: %w", err)
+		}
+		dc.app.NetworkJoinedID = dc.app.NetworkParentID
+	}
 
 	// Compensator: stop and remove this container if a later stage fails
 	dc.addContainerCompensator(containerID)
@@ -1312,7 +1364,7 @@ func (h *TaskHandler) verifyRoutableHealth(ctx context.Context, dc *deployContex
 		expectStatus = int(dc.app.HealthCheckExpectStatus.Int32)
 	}
 
-	healthURL := fmt.Sprintf("http://%s:%d%s", t.containerName, resolveContainerPort(dc.app, domains), dc.app.HealthCheckPath.String)
+	healthURL := fmt.Sprintf("http://%s:%d%s", dc.upstreamHost(t), resolveContainerPort(dc.app, domains), dc.app.HealthCheckPath.String)
 	slog.Info("verifying container health", "url", healthURL, "timeout", timeout, "expect_status", expectStatus)
 
 	if err := pollHealthCheck(ctx, healthURL, timeout, expectStatus); err != nil {
@@ -1364,7 +1416,7 @@ func (h *TaskHandler) wireProxy(ctx context.Context, dc *deployContext) error {
 	}
 
 	for _, domain := range dc.domains {
-		cfg, err := proxy.BuildRouteConfigFromDB(ctx, h.Queries, h.Keyring, domain, dc.routableNames(), dc.app.HealthCheckPath.String)
+		cfg, err := proxy.BuildRouteConfigFromDB(ctx, h.Queries, h.Keyring, domain, dc.upstreamNames(), dc.app.HealthCheckPath.String)
 		if err != nil {
 			return fmt.Errorf("build route config for %s: %w", domain.Hostname, err)
 		}
@@ -1419,19 +1471,8 @@ func (h *TaskHandler) finalize(ctx context.Context, dc *deployContext) error {
 		// Alongside the application status, in the same transaction, not instead of
 		// it: each instance records which container is serving. The application
 		// status stays ONE write and is not derived from the instances.
-		for _, t := range dc.all() {
-			if !t.instanceID.Valid {
-				continue
-			}
-			if _, err := q.UpdateInstanceContainer(ctx, generated.UpdateInstanceContainerParams{
-				ID:            t.instanceID,
-				ContainerName: t.containerName,
-				DeploymentID:  dc.deploymentID,
-				ContainerID:   pgtype.Text{String: t.containerID, Valid: t.containerID != ""},
-				Status:        appStatus,
-			}); err != nil {
-				return fmt.Errorf("record the container of process type %q: %w", t.typeName, err)
-			}
+		if err := recordContainers(ctx, q, dc, appStatus); err != nil {
+			return err
 		}
 		// Stamp last_activity_at for preview GC. Doing this on every deploy
 		// (not just previews) keeps the column meaningful if we later extend
@@ -1441,6 +1482,54 @@ func (h *TaskHandler) finalize(ctx context.Context, dc *deployContext) error {
 		h.clearChangeMarkers(ctx, q, dc)
 		return nil
 	})
+}
+
+// finalizeGroupFailure records a parent that IS running, with a deployment that
+// failed because a network child did not come back. No compensators: removing the
+// new parent would take down the parent too and recover nothing.
+func (h *TaskHandler) finalizeGroupFailure(ctx context.Context, dc *deployContext, rootSpan trace.Span, groupErr error) error {
+	ctx, cancel := detachedWriteContext(ctx)
+	defer cancel()
+	msg := redact.Error(groupErr.Error())
+	dc.log.persist(ctx)
+	if err := store.WithTx(ctx, h.DB, func(q *generated.Queries) error {
+		if _, err := q.UpdateDeploymentStatus(ctx, generated.UpdateDeploymentStatusParams{
+			ID: dc.deploymentID, Status: status.DeploymentFailed, ErrorMessage: pgtype.Text{String: msg, Valid: true},
+		}); err != nil {
+			return fmt.Errorf("mark the deployment failed: %w", err)
+		}
+		if _, err := q.UpdateApplicationStatus(ctx, generated.UpdateApplicationStatusParams{
+			ID: dc.applicationID, Status: status.ApplicationRunning,
+		}); err != nil {
+			return fmt.Errorf("mark the application running: %w", err)
+		}
+		return recordContainers(ctx, q, dc, status.ApplicationRunning)
+	}); err != nil {
+		slog.Error("could not record the failed group deploy", "application_id", dc.payload.ApplicationID, "error", err)
+	}
+	h.maybeAlertDeploymentFailed(ctx, dc.deploymentID, "deploy", msg)
+	h.notifyDeployment(ctx, dc.deploymentID, status.DeploymentFailed, "deploy", msg)
+	recordSpanErr(rootSpan, groupErr)
+	return errors.Join(groupErr, asynq.SkipRetry)
+}
+
+// recordContainers records, on each instance row, the container now serving.
+func recordContainers(ctx context.Context, q *generated.Queries, dc *deployContext, appStatus string) error {
+	for _, t := range dc.all() {
+		if !t.instanceID.Valid {
+			continue
+		}
+		if _, err := q.UpdateInstanceContainer(ctx, generated.UpdateInstanceContainerParams{
+			ID:            t.instanceID,
+			ContainerName: t.containerName,
+			DeploymentID:  dc.deploymentID,
+			ContainerID:   pgtype.Text{String: t.containerID, Valid: t.containerID != ""},
+			Status:        appStatus,
+		}); err != nil {
+			return fmt.Errorf("record the container of process type %q: %w", t.typeName, err)
+		}
+	}
+	return nil
 }
 
 // clearChangeMarkers resolves the "your saved config is not what is running"
@@ -1744,34 +1833,10 @@ func resolveContainerPort(app generated.Application, domains []generated.Domain)
 // pollHealthCheck GETs url until it passes or timeout elapses. When expectStatus
 // is non-zero the probe passes only on that exact status; otherwise any 2xx passes.
 func pollHealthCheck(ctx context.Context, url string, timeout time.Duration, expectStatus int) error {
-	pass := func(code int) bool {
-		if expectStatus != 0 {
-			return code == expectStatus
-		}
-		return code >= 200 && code < 300
-	}
 	deadline := time.Now().Add(timeout)
-	client := &http.Client{Timeout: 5 * time.Second}
-	// By default the client follows redirects and we accept the final 2xx (so an
-	// app that 302s its root to a setup page still passes). But when the author
-	// pins an exact 3xx status, following it would mean the redirect code is never
-	// observed — so stop at the first response in that case.
-	if expectStatus >= 300 && expectStatus < 400 {
-		client.CheckRedirect = func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		}
-	}
 	for time.Now().Before(deadline) {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-		if err != nil {
-			return fmt.Errorf("build health check request: %w", err)
-		}
-		resp, err := client.Do(req)
-		if err == nil {
-			resp.Body.Close()
-			if pass(resp.StatusCode) {
-				return nil
-			}
+		if probeOnce(ctx, url, expectStatus) {
+			return nil
 		}
 		select {
 		case <-ctx.Done():
@@ -1784,4 +1849,31 @@ func pollHealthCheck(ctx context.Context, url string, timeout time.Duration, exp
 		want = strconv.Itoa(expectStatus)
 	}
 	return fmt.Errorf("health check at %s did not return %s within %s", url, want, timeout)
+}
+
+// probeOnce makes one GET and applies pollHealthCheck's pass rule.
+func probeOnce(ctx context.Context, url string, expectStatus int) bool {
+	client := &http.Client{Timeout: 5 * time.Second}
+	// By default the client follows redirects and we accept the final 2xx (so an
+	// app that 302s its root to a setup page still passes). But when the author
+	// pins an exact 3xx status, following it would mean the redirect code is never
+	// observed — so stop at the first response in that case.
+	if expectStatus >= 300 && expectStatus < 400 {
+		client.CheckRedirect = func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return false
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return false
+	}
+	_ = resp.Body.Close()
+	if expectStatus != 0 {
+		return resp.StatusCode == expectStatus
+	}
+	return resp.StatusCode >= 200 && resp.StatusCode < 300
 }

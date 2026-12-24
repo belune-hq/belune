@@ -321,3 +321,22 @@ WHERE id = $1;
 -- and a partial PUT would wipe these.
 UPDATE applications SET additional_capabilities = $2, devices = $3, updated_at = NOW()
 WHERE id = $1;
+
+-- name: SetApplicationNetworkParent :exec
+UPDATE applications SET network_parent_id = $2, updated_at = NOW()
+WHERE id = $1;
+
+-- name: SetApplicationNetworkJoined :exec
+-- Written by the worker when it creates the container. Not an edit: no updated_at.
+UPDATE applications SET network_joined_id = $2
+WHERE id = $1;
+
+-- name: ListNetworkChildren :many
+-- Everything tied to this parent: asked to join it, or still running inside it.
+SELECT * FROM applications
+WHERE network_parent_id = @parent_id OR network_joined_id = @parent_id
+ORDER BY name;
+
+-- name: ListProjectNetworkEdges :many
+SELECT id, network_parent_id FROM applications
+WHERE project_id = $1 AND network_parent_id IS NOT NULL;

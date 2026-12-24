@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/belune-hq/belune/internal/netshare"
 	"github.com/belune-hq/belune/internal/service"
 	"github.com/belune-hq/belune/internal/store"
 	"github.com/belune-hq/belune/internal/store/generated"
@@ -104,6 +105,19 @@ func (h *Handler) SetHealthCheck(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if req.ContainerPort != nil {
+		app, err := h.queries.GetApplication(r.Context(), applicationUUID)
+		if err != nil {
+			writeServerError(w, r, "failed to read application", err)
+			return
+		}
+		if writePortRefusal(w, r, netshare.CheckChange(r.Context(), h.queries, app, func(m *netshare.Member) {
+			m.App.ContainerPort = port
+		})) {
+			return
+		}
+	}
+
 	if err := store.WithTx(r.Context(), h.db, func(q *generated.Queries) error {
 		if _, err := q.SetApplicationHealthCheck(r.Context(), params); err != nil {
 			return err
@@ -137,5 +151,5 @@ func (h *Handler) SetHealthCheck(w http.ResponseWriter, r *http.Request) {
 		writeServerError(w, r, "failed to read the updated application", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, toApplicationResponse(app))
+	writeJSON(w, http.StatusOK, h.applicationView(r.Context(), app))
 }

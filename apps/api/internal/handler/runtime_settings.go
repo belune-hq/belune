@@ -77,6 +77,11 @@ func (h *Handler) UpdateApplicationRuntimeSettings(w http.ResponseWriter, r *htt
 		return
 	}
 
+	if len(req.ExtraHosts) > 0 && h.refuseChild(w, r, app, "extra hosts",
+		"Docker allows none on a shared network; remove them (names resolve as they do in %s)") {
+		return
+	}
+
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(req); err != nil {
 		writeServerError(w, r, "failed to encode runtime settings", err)

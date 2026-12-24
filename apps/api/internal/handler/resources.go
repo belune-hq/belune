@@ -82,5 +82,5 @@ func (h *Handler) SetResources(w http.ResponseWriter, r *http.Request) {
 		"cpu_limit": req.CPULimit, "memory_limit": req.MemoryLimit,
 	})
 
-	writeJSON(w, http.StatusOK, toApplicationResponse(app))
+	writeJSON(w, http.StatusOK, h.applicationView(r.Context(), app))
 }

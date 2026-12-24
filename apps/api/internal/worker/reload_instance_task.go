@@ -10,6 +10,7 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/belune-hq/belune/internal/instances"
 	"github.com/belune-hq/belune/internal/service"
 )
 
@@ -21,6 +22,9 @@ const TypeReloadInstance = "instance:reload"
 type ReloadInstancePayload struct {
 	ApplicationID string `json:"application_id"`
 	InstanceID    string `json:"instance_id"`
+	// Reattach marks a recreate triggered by a network parent starting. It never
+	// fails the task: a failed one would be archived and hold its id.
+	Reattach bool `json:"reattach,omitempty"`
 }
 
 // NewReloadInstanceTask builds the task. The task id is per instance, so a second click on
@@ -59,6 +63,82 @@ func (h *TaskHandler) HandleReloadInstanceTask(ctx context.Context, t *asynq.Tas
 	if err := json.Unmarshal(t.Payload(), &p); err != nil {
 		return errors.Join(fmt.Errorf("unmarshal reload payload: %w", err), asynq.SkipRetry)
 	}
+	if !p.Reattach {
+		return h.reloadInstance(ctx, p)
+	}
+	if err := h.reattachInstance(ctx, p); err != nil {
+		slog.Error("reattach: the application is not back in its network parent's network",
+			"application_id", p.ApplicationID, "error", err)
+	}
+	return nil
+}
+
+// reattachInstance recreates a child, again if the parent restarted meanwhile: a
+// start that arrives while this task runs is dropped as a duplicate.
+func (h *TaskHandler) reattachInstance(ctx context.Context, p ReloadInstancePayload) error {
+	appID, err := parseUUID(p.ApplicationID)
+	if err != nil {
+		return err
+	}
+	instID, err := parseUUID(p.InstanceID)
+	if err != nil {
+		return err
+	}
+	// A deploy queued since this task was creates the container itself.
+	inflight, err := h.Queries.ListApplicationDeploymentStates(ctx, appID)
+	if err != nil {
+		return fmt.Errorf("listing deployments: %w", err)
+	}
+	if len(inflight) > 0 {
+		return nil
+	}
+	for range reattachRounds {
+		if err := h.reloadInstance(ctx, p); err != nil {
+			return err
+		}
+		stale, err := h.joinedBeforeParentStarted(ctx, appID, instID)
+		if err != nil || !stale {
+			return err
+		}
+	}
+	return nil
+}
+
+// joinedBeforeParentStarted reports whether the child's container is older than the
+// parent's current run, i.e. attached to a namespace that no longer exists.
+func (h *TaskHandler) joinedBeforeParentStarted(ctx context.Context, appID, instID pgtype.UUID) (bool, error) {
+	app, err := h.Queries.GetApplicationWithProjectSlug(ctx, appID)
+	if err != nil {
+		return false, err
+	}
+	if !app.NetworkJoinedID.Valid {
+		return false, nil
+	}
+	inst, err := h.Queries.GetInstance(ctx, instID)
+	if err != nil {
+		return false, err
+	}
+	names, err := instances.OwnRoutableContainerNames(ctx, h.Queries, app.NetworkJoinedID)
+	if err != nil {
+		return false, err
+	}
+	rt, err := h.Runtimes.For(ctx, app.ServerID)
+	if err != nil {
+		return false, err
+	}
+	parent, err := rt.InspectContainerState(ctx, names[0])
+	if err != nil || parent == nil {
+		return false, err
+	}
+	child, err := rt.InspectContainerState(ctx, inst.ContainerName)
+	if err != nil || child == nil {
+		return false, err
+	}
+	return child.StartedAt.Before(parent.StartedAt), nil
+}
+
+// reloadInstance is the recreate itself.
+func (h *TaskHandler) reloadInstance(ctx context.Context, p ReloadInstancePayload) error {
 	appID, err := parseUUID(p.ApplicationID)
 	if err != nil {
 		return errors.Join(fmt.Errorf("invalid application_id: %w", err), asynq.SkipRetry)
@@ -92,6 +172,14 @@ func (h *TaskHandler) HandleReloadInstanceTask(ctx context.Context, t *asynq.Tas
 	}
 	if tg == nil {
 		return errors.Join(fmt.Errorf("instance is not part of the application's current containers"), asynq.SkipRetry)
+	}
+
+	// A child cannot be created unless its parent is running, so say so BEFORE
+	// removing the container it has.
+	if dc.app.NetworkParentID.Valid {
+		if _, err := h.runningNetworkParent(ctx, dc); err != nil {
+			return errors.Join(err, asynq.SkipRetry)
+		}
 	}
 
 	// Detached: a cancelled task context must not turn the removal into a silent no-op and

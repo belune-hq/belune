@@ -126,7 +126,7 @@ func (h *Handler) ChangeApplicationSource(w http.ResponseWriter, r *http.Request
 		"to":   app.Type,
 	})
 
-	writeJSON(w, http.StatusOK, toApplicationResponse(app))
+	writeJSON(w, http.StatusOK, h.applicationView(r.Context(), app))
 }
 
 // buildChangeSourceParams assembles the full row state for the target type.

@@ -139,6 +139,14 @@ type ContainerConfig struct {
 	StopTimeout *int     // Config.StopTimeout, seconds; what StopContainer honours
 	Ulimits     []Ulimit // HostConfig.Ulimits
 	ExtraHosts  []string // HostConfig.ExtraHosts, "name:ip" or "name:host-gateway"
+
+	Devices []Device // host devices mapped into the container
+}
+
+// Device is one host device mapped into a container.
+type Device struct {
+	HostPath, ContainerPath string
+	Permissions             string // cgroup permissions, e.g. "rwm"
 }
 
 // Ulimit is one resource limit; -1 means unlimited where the validator allows it.

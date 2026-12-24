@@ -27,6 +27,7 @@ import (
 	"github.com/belune-hq/belune/internal/pkg/metrics"
 	"github.com/belune-hq/belune/internal/pkg/redact"
 	"github.com/belune-hq/belune/internal/pkg/tracing"
+	"github.com/belune-hq/belune/internal/privileges"
 	"github.com/belune-hq/belune/internal/proxy"
 	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/service"
@@ -459,6 +460,7 @@ func (h *TaskHandler) loadApplication(ctx context.Context, dc *deployContext) er
 		JobTimeoutSeconds:        appRow.JobTimeoutSeconds,
 		DependencyTimeoutSeconds: appRow.DependencyTimeoutSeconds,
 		AdditionalCapabilities:   appRow.AdditionalCapabilities,
+		Devices:                  appRow.Devices,
 	}
 	// READ the names from the instance rows; never mint one. Deploy is stop ->
 	// remove -> create, all on one name, so minting a different name here would leave
@@ -1042,6 +1044,11 @@ func (h *TaskHandler) createAndStart(ctx context.Context, dc *deployContext, t *
 		// AutoRemove would delete the logs of the last run.
 		cfg.RestartPolicy = "no"
 	}
+	devices, unknownDevices := privileges.DeviceMappings(dc.app.Devices)
+	if len(unknownDevices) > 0 {
+		slog.Warn("createAndStart: skipping unknown stored devices", "application_id", dc.payload.ApplicationID, "devices", unknownDevices)
+	}
+	cfg.Devices = devices
 	if err := applyRuntimeSettings(&cfg, dc.app.RuntimeSettings); err != nil {
 		return fmt.Errorf("apply runtime settings: %w", err)
 	}

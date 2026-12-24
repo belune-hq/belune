@@ -120,6 +120,12 @@ func (c *Client) CreateContainer(ctx context.Context, cfg runtime.ContainerConfi
 	if cfg.RestartPolicy != "" {
 		restartPolicy.Name = container.RestartPolicyMode(cfg.RestartPolicy)
 	}
+	for _, d := range cfg.Devices {
+		resources.Devices = append(resources.Devices, container.DeviceMapping{
+			PathOnHost: d.HostPath, PathInContainer: d.ContainerPath, CgroupPermissions: d.Permissions,
+		})
+	}
+
 	var networkMode container.NetworkMode
 	if cfg.Network == "none" {
 		networkMode = "none"

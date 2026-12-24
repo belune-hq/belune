@@ -113,7 +113,7 @@ func (h *TaskHandler) waitDependencies(ctx context.Context, dc *deployContext) e
 		case <-ctx.Done():
 			return fmt.Errorf("dependency %q: %s while waiting", blocking, taskEnded(ctx))
 		case <-deadline.C:
-			return fmt.Errorf("dependency %q: not ready after %s: %s", blocking, timeout, blockingReason)
+			return fmt.Errorf("dependency %q: not ready after %s: %s", blocking, timeout.Round(time.Second), blockingReason)
 		case <-ticker.C:
 		}
 	}

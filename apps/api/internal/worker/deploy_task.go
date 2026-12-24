@@ -688,7 +688,12 @@ func (h *TaskHandler) prepareImage(ctx context.Context, dc *deployContext) error
 	}
 	// Said once here, for both a pull and a build, and for EVERY process type: this used
 	// to be a singular "starting container" from when an application was one container.
-	dc.log.Logf("Image ready; deploying %s", dc.processSummary())
+	if isJob(dc) {
+		// A job is one container run to completion: "web ×1" describes a service.
+		dc.log.Logf("Image ready")
+	} else {
+		dc.log.Logf("Image ready; deploying %s", dc.processSummary())
+	}
 	dc.log.persist(ctx)
 	return nil
 }

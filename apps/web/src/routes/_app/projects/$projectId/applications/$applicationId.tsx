@@ -60,6 +60,7 @@ import { StatusBadge } from "@/lib/components/status-badge";
 import { PendingChangeBadge } from "@/lib/components/pending-change-badge";
 import { ProvenanceNote } from "@/lib/components/provenance-note";
 import { AppMetricsContext } from "@/lib/contexts/app-metrics-context";
+import { NetworkParentBanner } from "@/components/applications/network-parent-banner";
 import { RouteError } from "@/lib/components/route-error";
 
 export const Route = createFileRoute(
@@ -395,6 +396,8 @@ function ApplicationLayout() {
           )}
         </ButtonGroup>
       </div>
+
+      <NetworkParentBanner projectId={projectId} application={application} />
 
       <PageTabLinks ariaLabel="Application navigation" items={tabs} />
 

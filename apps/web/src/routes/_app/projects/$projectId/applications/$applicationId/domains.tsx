@@ -74,6 +74,12 @@ function DomainsPage() {
               <CardDescription>
                 Configure hostnames, TLS, and routing for this application.
               </CardDescription>
+              {application?.network_parent && (
+                <p className="text-muted-foreground mt-1 text-sm">
+                  Traffic reaches this app through{" "}
+                  {application.network_parent.name}'s network.
+                </p>
+              )}
             </div>
             <Button size="sm" variant="outline" onClick={openAdd}>
               Add Domain

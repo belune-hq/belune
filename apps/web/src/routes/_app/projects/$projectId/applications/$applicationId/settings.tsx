@@ -16,6 +16,7 @@ import { ResourcesSection } from "@/components/applications/resources-section";
 import { HealthCheckSection } from "@/components/applications/health-check-section";
 import { DependenciesSection } from "@/components/applications/dependencies-section";
 import { RunModeSection } from "@/components/applications/run-mode-section";
+import { JobCommandSection } from "@/components/applications/job-command-section";
 import { DeleteApplicationDialog } from "@/components/applications/delete-application-dialog";
 
 export const Route = createFileRoute(
@@ -110,6 +111,14 @@ function ApplicationSettingsPage() {
         applicationId={applicationId}
         application={application}
       />
+
+      {/* The Processes tab is hidden for a job; this is where its command lives. */}
+      {application.run_mode === "job" && (
+        <JobCommandSection
+          projectId={projectId}
+          applicationId={applicationId}
+        />
+      )}
 
       <DependenciesSection
         projectId={projectId}

@@ -315,3 +315,9 @@ WHERE a.id = $1;
 -- two-field client wipe it.
 UPDATE applications SET runtime_settings = $2, updated_at = NOW()
 WHERE id = $1;
+
+-- name: SetApplicationPrivileges :exec
+-- Its own statement, never part of UpdateApplication: that one writes every column
+-- and a partial PUT would wipe these.
+UPDATE applications SET additional_capabilities = $2, devices = $3, updated_at = NOW()
+WHERE id = $1;

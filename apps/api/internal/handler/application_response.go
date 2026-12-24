@@ -53,6 +53,10 @@ type applicationResponse struct {
 	ReadonlyRootfs        bool               `json:"readonly_rootfs"`
 	RuntimeSettings       json.RawMessage    `json:"runtime_settings"`
 	ContainerCaps         string             `json:"container_caps"`
+	// AdditionalCapabilities and Devices are admin-set (PUT …/privileges) and readable
+	// by every member, so what an application runs with is never hidden from them.
+	AdditionalCapabilities []string `json:"additional_capabilities"`
+	Devices                []string `json:"devices"`
 	// RunMode is "service" (runs continuously) or "job" (runs once per deploy).
 	RunMode                   string      `json:"run_mode"`
 	JobTimeoutSeconds         pgtype.Int4 `json:"job_timeout_seconds"`
@@ -126,6 +130,8 @@ func toApplicationResponse(a generated.Application) applicationResponse {
 		ReadonlyRootfs:            a.ReadonlyRootfs,
 		RuntimeSettings:           runtimeSettingsJSON(a.RuntimeSettings),
 		ContainerCaps:             a.ContainerCaps,
+		AdditionalCapabilities:    nonNil(a.AdditionalCapabilities),
+		Devices:                   nonNil(a.Devices),
 		RunMode:                   a.RunMode,
 		JobTimeoutSeconds:         a.JobTimeoutSeconds,
 		ContainerPort:             a.ContainerPort,
@@ -168,4 +174,12 @@ func runtimeSettingsJSON(raw []byte) json.RawMessage {
 		return json.RawMessage(`{}`)
 	}
 	return json.RawMessage(raw)
+}
+
+// nonNil keeps an empty list serialising as [] rather than null.
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }

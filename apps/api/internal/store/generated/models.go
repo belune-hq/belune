@@ -98,6 +98,8 @@ type Application struct {
 	DependencyTimeoutSeconds      pgtype.Int4        `json:"dependency_timeout_seconds"`
 	RunMode                       string             `json:"run_mode"`
 	JobTimeoutSeconds             pgtype.Int4        `json:"job_timeout_seconds"`
+	AdditionalCapabilities        []string           `json:"additional_capabilities"`
+	Devices                       []string           `json:"devices"`
 }
 
 type ApplicationDependency struct {

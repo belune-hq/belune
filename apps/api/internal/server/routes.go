@@ -270,6 +270,10 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 				// mounts. No MCP tool, on purpose.
 				r.With(middleware.RequireSession()).Put("/api/projects/{projectId}/applications/{applicationId}/ports", h.UpdateApplicationPorts)
 
+				// Extra capabilities and devices widen what a container can do to the host:
+				// admin AND session, like host mounts. No MCP tool, on purpose.
+				r.With(middleware.RequireSession()).Put("/api/projects/{projectId}/applications/{applicationId}/privileges", h.UpdateApplicationPrivileges)
+
 				// User management is credential issuance — an admin-role PAT
 				// creating a fresh admin account (with a password it chose)
 				// and logging in as it would sail straight through every

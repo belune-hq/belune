@@ -458,6 +458,7 @@ func (h *TaskHandler) loadApplication(ctx context.Context, dc *deployContext) er
 		RunMode:                  appRow.RunMode,
 		JobTimeoutSeconds:        appRow.JobTimeoutSeconds,
 		DependencyTimeoutSeconds: appRow.DependencyTimeoutSeconds,
+		AdditionalCapabilities:   appRow.AdditionalCapabilities,
 	}
 	// READ the names from the instance rows; never mint one. Deploy is stop ->
 	// remove -> create, all on one name, so minting a different name here would leave
@@ -1028,7 +1029,10 @@ func (h *TaskHandler) createAndStart(ctx context.Context, dc *deployContext, t *
 		// Security hardening (v0.0.9-alpha Phase 2, made per-app in v0.0.32): the
 		// capability and rootfs posture come from the app's runtime profile
 		// computed above; no-new-privileges is always on.
-		CapDrop:        capDrop,
+		CapDrop: capDrop,
+		// The administrator's additions on top of the profile: under "minimal" this
+		// is "drop ALL, add these back".
+		CapAdd:         dc.app.AdditionalCapabilities,
 		SecurityOpt:    []string{"no-new-privileges"},
 		ReadonlyRootfs: dc.app.ReadonlyRootfs,
 		Tmpfs:          tmpfs,

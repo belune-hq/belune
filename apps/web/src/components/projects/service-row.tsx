@@ -50,6 +50,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { StatusPill } from "@/components/ui/status-pill";
+import { useLifecycleProgress } from "@/lib/hooks/use-lifecycle-progress";
 import { PendingChangeBadge } from "@/lib/components/pending-change-badge";
 import { DatabaseReloadBadge } from "@/lib/components/database-reload-badge";
 import { formatUptime, formatList } from "@/lib/utils/format";
@@ -156,16 +157,31 @@ function ApplicationActions({
   const onSuccess = { onSuccess: refreshList };
 
   const status = app.status.toLowerCase();
+  // A stop or start the server is still carrying out after its 202.
+  const inProgress = useLifecycleProgress(app.id, status);
   const busy =
     isTransient(status) ||
+    inProgress !== null ||
     stop.isPending ||
     start.isPending ||
     restart.isPending;
 
   let primary: React.ReactNode = null;
   if (busy) {
+    const label =
+      inProgress === "stop" || stop.isPending
+        ? "Stopping"
+        : inProgress === "start" || start.isPending
+          ? "Starting"
+          : "Working";
     primary = (
-      <Button variant="ghost" size="icon" disabled aria-label="Working">
+      <Button
+        variant="ghost"
+        size="icon"
+        disabled
+        aria-label={label}
+        title={`${label}…`}
+      >
         <Loader2Icon aria-hidden="true" className="size-4 animate-spin" />
       </Button>
     );

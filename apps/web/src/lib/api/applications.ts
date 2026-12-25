@@ -142,22 +142,38 @@ export function deployApplication(projectId: string, applicationId: string) {
   );
 }
 
-export function stopApplication(projectId: string, applicationId: string) {
-  return api.post<Application>(
-    `/projects/${projectId}/applications/${applicationId}/stop`,
+/**
+ * The result of Stop, Start or Restart. The server waits up to 10s; past that it
+ * answers 202 and the action carries on in the background. A container can take
+ * its whole stop grace (30s by default, up to 120s) to stop, so `inProgress` is
+ * common, and the returned status is still the OLD one.
+ */
+export interface LifecycleResult {
+  application: Application;
+  inProgress: boolean;
+}
+
+async function lifecycleAction(
+  projectId: string,
+  applicationId: string,
+  action: "stop" | "start" | "restart",
+): Promise<LifecycleResult> {
+  const res = await api.postWithStatus<Application>(
+    `/projects/${projectId}/applications/${applicationId}/${action}`,
   );
+  return { application: res.data, inProgress: res.status === 202 };
+}
+
+export function stopApplication(projectId: string, applicationId: string) {
+  return lifecycleAction(projectId, applicationId, "stop");
 }
 
 export function startApplication(projectId: string, applicationId: string) {
-  return api.post<Application>(
-    `/projects/${projectId}/applications/${applicationId}/start`,
-  );
+  return lifecycleAction(projectId, applicationId, "start");
 }
 
 export function restartApplication(projectId: string, applicationId: string) {
-  return api.post<Application>(
-    `/projects/${projectId}/applications/${applicationId}/restart`,
-  );
+  return lifecycleAction(projectId, applicationId, "restart");
 }
 
 // Recreate the container from the current image (skip build) to apply config

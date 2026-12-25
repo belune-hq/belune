@@ -9,6 +9,7 @@ import {
   useReloadApplication,
   useRebuildApplication,
 } from "@/lib/hooks/use-applications";
+import { useLifecycleProgress } from "@/lib/hooks/use-lifecycle-progress";
 import { useProject } from "@/lib/hooks/use-projects";
 import { useDeployments } from "@/lib/hooks/use-deployments";
 import { useDomains } from "@/lib/hooks/use-domains";
@@ -112,6 +113,13 @@ function ApplicationLayout() {
   const stop = useStopApplication(projectId, applicationId);
   const start = useStartApplication(projectId, applicationId);
   const restart = useRestartApplication(projectId, applicationId);
+  // A stop or start still underway after the server's 202 (see the hook).
+  const inProgress = useLifecycleProgress(
+    applicationId,
+    application?.status ?? "",
+  );
+  const stopping = stop.isPending || inProgress === "stop";
+  const starting = start.isPending || inProgress === "start";
   const reload = useReloadApplication(projectId, applicationId);
   const rebuild = useRebuildApplication(projectId, applicationId);
 
@@ -292,7 +300,10 @@ function ApplicationLayout() {
                 onClick={() => {
                   toast.promise(restart.mutateAsync(), {
                     loading: "Restarting...",
-                    success: "Application restarted",
+                    success: (r) =>
+                      r.inProgress
+                        ? "Restart is still underway; it finishes within the stop grace"
+                        : "Application restarted",
                     error: (err) => err.message,
                   });
                 }}
@@ -339,15 +350,11 @@ function ApplicationLayout() {
                 <AlertDialog>
                   <AlertDialogTrigger
                     render={
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={stop.isPending}
-                      />
+                      <Button size="sm" variant="outline" disabled={stopping} />
                     }
                   >
                     <SquareIcon aria-hidden="true" />
-                    {stop.isPending ? "Stopping..." : "Stop"}
+                    {stopping ? "Stopping..." : "Stop"}
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
@@ -365,7 +372,10 @@ function ApplicationLayout() {
                         onClick={() => {
                           toast.promise(stop.mutateAsync(), {
                             loading: "Stopping...",
-                            success: "Application stopped",
+                            success: (r) =>
+                              r.inProgress
+                                ? "Still stopping; the app gets up to its stop grace to exit"
+                                : "Application stopped",
                             error: (err) => err.message,
                           });
                         }}
@@ -382,14 +392,15 @@ function ApplicationLayout() {
                   onClick={() => {
                     toast.promise(start.mutateAsync(), {
                       loading: "Starting...",
-                      success: "Application started",
+                      success: (r) =>
+                        r.inProgress ? "Still starting" : "Application started",
                       error: (err) => err.message,
                     });
                   }}
-                  disabled={start.isPending || isDeploying}
+                  disabled={starting || isDeploying}
                 >
                   <PlayIcon aria-hidden="true" />
-                  {start.isPending ? "Starting..." : "Start"}
+                  {starting ? "Starting..." : "Start"}
                 </Button>
               )}
             </ButtonGroup>

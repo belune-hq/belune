@@ -19,6 +19,7 @@ vi.mock("@/lib/hooks/use-dependencies", () => ({
   }),
 }));
 vi.mock("@/lib/hooks/use-applications", () => ({
+  useApplication: () => ({ data: undefined }),
   useApplications: () => ({
     data: [
       {

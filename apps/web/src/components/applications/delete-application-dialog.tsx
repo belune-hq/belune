@@ -15,7 +15,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useDeleteApplication } from "@/lib/hooks/use-applications";
+import {
+  useApplication,
+  useDeleteApplication,
+} from "@/lib/hooks/use-applications";
 import { useDependencies } from "@/lib/hooks/use-dependencies";
 
 interface Props {
@@ -76,6 +79,10 @@ function DeleteApplicationDialogBody({
   // Deleting removes every edge that points at this application; name who waited on it.
   const { data: dependencyInfo } = useDependencies(projectId, applicationId);
   const dependents = dependencyInfo?.dependents ?? [];
+  // The server refuses to delete an application others run inside; say so before
+  // the name is typed.
+  const { data: application } = useApplication(projectId, applicationId);
+  const networkChildren = application?.network_children ?? [];
   const inputId = useId();
   const [confirmText, setConfirmText] = useState("");
 
@@ -122,6 +129,14 @@ function DeleteApplicationDialogBody({
             will no longer wait for it.
           </AlertDialogDescription>
         )}
+        {networkChildren.length > 0 && (
+          <AlertDialogDescription className="text-destructive font-medium">
+            {networkChildren.map((c) => c.name).join(" and ")}{" "}
+            {networkChildren.length === 1 ? "runs" : "run"} inside this
+            application's network, so it cannot be deleted. Change their Network
+            setting and deploy them first.
+          </AlertDialogDescription>
+        )}
         <AlertDialogDescription className="text-destructive font-medium">
           Every backup of its volumes is destroyed as well, including copies
           already uploaded to a remote destination. Restore from them will no
@@ -149,7 +164,12 @@ function DeleteApplicationDialogBody({
         <AlertDialogCancel>Cancel</AlertDialogCancel>
         <AlertDialogAction
           variant="destructive-solid"
-          disabled={!confirmed || volumesPending || volumesFailed}
+          disabled={
+            !confirmed ||
+            volumesPending ||
+            volumesFailed ||
+            networkChildren.length > 0
+          }
           onClick={() => {
             toast.promise(
               deleteApplication.mutateAsync(applicationId).then(() => {

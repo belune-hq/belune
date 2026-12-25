@@ -11,6 +11,7 @@
     "update-application-runtime-settings",
     "get-application-dependencies",
     "update-application-dependencies",
-    "update-application-run-mode"
+    "update-application-run-mode",
+    "update-application-network-parent"
   ]
 }

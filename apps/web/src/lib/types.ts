@@ -91,6 +91,19 @@ export interface Application {
   container_caps: "minimal" | "standard";
   runtime_settings: RuntimeSettings;
   /** "service" runs continuously; "job" runs one container to completion per deploy. */
+  /** Linux capabilities added on top of the security profile (admin). */
+  additional_capabilities: string[];
+  devices: string[];
+  /** The setting: the application this one is set to run inside. */
+  network_parent_id: string | null;
+  /** Also filled while a cleared child still runs inside, until it is deployed. */
+  network_parent: {
+    id: string;
+    name: string;
+    status: Application["status"];
+  } | null;
+  /** Applications running inside this one's network. */
+  network_children: { id: string; name: string }[];
   run_mode: "service" | "job";
   /** null = the default (900s). */
   job_timeout_seconds: number | null;

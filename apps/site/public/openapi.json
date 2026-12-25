@@ -8990,6 +8990,77 @@
         ]
       }
     },
+    "/api/projects/{projectId}/applications/{applicationId}/network-parent": {
+      "put": {
+        "operationId": "UpdateApplicationNetworkParent",
+        "summary": "Update Network Parent",
+        "description": "Scoped to a project-pinned token's pin set — a project outside it is rejected, regardless of scope.",
+        "tags": [
+          "Application Resources"
+        ],
+        "x-belune-order": 11,
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/updateNetworkParentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/networkParentResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "write": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/projects/{projectId}/applications/{applicationId}/ports": {
       "get": {
         "operationId": "GetApplicationPorts",
@@ -9397,6 +9468,77 @@
           {
             "read": []
           },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{projectId}/applications/{applicationId}/privileges": {
+      "put": {
+        "operationId": "UpdateApplicationPrivileges",
+        "summary": "Update Privileges",
+        "description": "Requires the Admin role.",
+        "tags": [
+          "Application Resources"
+        ],
+        "x-belune-order": 10,
+        "x-belune-roles": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/applicationPrivileges"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/applicationPrivileges"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
           {
             "session": []
           }
@@ -19778,8 +19920,31 @@
         },
         "type": "object"
       },
+      "applicationPrivileges": {
+        "properties": {
+          "additional_capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "devices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "applicationResponse": {
         "properties": {
+          "additional_capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "auto_deploy_branch": {
             "type": [
               "string",
@@ -19839,6 +20004,12 @@
           },
           "deploy_hook_enabled": {
             "type": "boolean"
+          },
+          "devices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "dockerfile_path": {
             "type": [
@@ -19939,6 +20110,29 @@
           },
           "name": {
             "type": "string"
+          },
+          "network_children": {
+            "items": {
+              "$ref": "#/components/schemas/networkChildRef"
+            },
+            "type": "array"
+          },
+          "network_parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/networkParentRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "network_parent_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "parent_application_id": {
             "format": "uuid",
@@ -22381,6 +22575,54 @@
         },
         "type": "object"
       },
+      "networkChildRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "networkParentRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "networkParentResponse": {
+        "properties": {
+          "note": {
+            "type": "string"
+          },
+          "parent_application_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "notAppliedFeature": {
         "properties": {
           "feature_type": {
@@ -24032,6 +24274,14 @@
           },
           "is_secret": {
             "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "updateNetworkParentRequest": {
+        "properties": {
+          "parent_application_id": {
+            "description": "arbitrary JSON — see the handler for the exact shape"
           }
         },
         "type": "object"

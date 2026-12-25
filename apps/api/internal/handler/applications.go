@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/hibiken/asynq"
@@ -187,7 +188,7 @@ func (h *Handler) CreateApplication(w http.ResponseWriter, r *http.Request) {
 
 	h.MaybeEnqueueQuotaAlert(r.Context(), projectUUID, project.UserID)
 
-	writeJSON(w, http.StatusCreated, toApplicationResponse(app))
+	writeJSON(w, http.StatusCreated, h.applicationView(r.Context(), app))
 }
 
 //apidoc:tag applications
@@ -212,7 +213,7 @@ func (h *Handler) GetApplication(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := toApplicationResponse(app)
+	response := h.applicationView(r.Context(), app)
 	response.RegistryCredentialSource, err = service.NewRegistryCredentialService(h.queries, h.cfg.Keyring).Source(r.Context(), app)
 	if err != nil {
 		writeServerError(w, r, "failed to read registry credential source", err)
@@ -397,13 +398,13 @@ func (h *Handler) runApplicationAction(
 			}
 			return
 		}
-		writeJSON(w, http.StatusOK, toApplicationResponse(app))
+		writeJSON(w, http.StatusOK, h.applicationView(r.Context(), app))
 	case actionSlow:
 		cur, err := h.queries.GetApplication(r.Context(), applicationUUID)
 		if err != nil {
 			cur = snapshot
 		}
-		writeJSON(w, http.StatusAccepted, toApplicationResponse(cur))
+		writeJSON(w, http.StatusAccepted, h.applicationView(r.Context(), cur))
 	case actionAbandoned:
 		// Nothing to write to: the client or the timeout handler has gone. The action
 		// carries on in its own context.
@@ -753,7 +754,7 @@ func (h *Handler) UpdateApplication(w http.ResponseWriter, r *http.Request) {
 
 	h.audit(r, "update_application", "application", applicationID, nil)
 
-	writeJSON(w, http.StatusOK, toApplicationResponse(app))
+	writeJSON(w, http.StatusOK, h.applicationView(r.Context(), app))
 }
 
 //apidoc:tag applications
@@ -775,6 +776,24 @@ func (h *Handler) DeleteApplication(w http.ResponseWriter, r *http.Request) {
 	row, err := h.queries.GetApplicationWithProjectSlug(r.Context(), applicationUUID)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "application not found")
+		return
+	}
+
+	// Deleting a parent would strand every application inside its network. The column
+	// is SET NULL only so that deleting a whole PROJECT cannot fail on it.
+	children, err := h.queries.ListNetworkChildren(r.Context(), applicationUUID)
+	if err != nil {
+		writeServerError(w, r, "failed to check the shared network", err)
+		return
+	}
+	if len(children) > 0 {
+		names := make([]string, len(children))
+		for i, c := range children {
+			names[i] = c.Name
+		}
+		writeError(w, http.StatusConflict, fmt.Sprintf(
+			"%s run(s) inside this application's network; clear their network parent and deploy them, or delete them, first",
+			strings.Join(names, ", ")))
 		return
 	}
 

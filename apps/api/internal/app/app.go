@@ -290,7 +290,7 @@ func New(cfg *config.Config) (*App, error) {
 		logCollector:   logcollector.New(dockerClient, queries, rdb),
 		wafRecorder:    wafRecorder,
 		redisAdapter:   ws.NewRedisAdapter(rdb, hub),
-		eventWatcher:   eventwatcher.New(dockerClient, queries, broadcaster),
+		eventWatcher:   newEventWatcher(dockerClient, queries, broadcaster, asynqClient),
 	}
 
 	// Caddy's own logs carry the reason a certificate failed to issue. Hook the
@@ -463,4 +463,12 @@ func (a *App) Shutdown(ctx context.Context) error {
 
 	slog.Info("server stopped")
 	return nil
+}
+
+// newEventWatcher builds the watcher with the queue it needs to reattach network
+// children.
+func newEventWatcher(rt runtime.ContainerRuntime, queries *generated.Queries, b *ws.ContainerStatusBroadcaster, q worker.TaskEnqueuer) *eventwatcher.Watcher {
+	w := eventwatcher.New(rt, queries, b)
+	w.SetEnqueuer(q)
+	return w
 }

@@ -8,6 +8,7 @@
     "environment-variables",
     "domains",
     "ports",
+    "network-sharing",
     "mounts",
     "process-types",
     "dependencies",

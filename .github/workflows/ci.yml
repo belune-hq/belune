@@ -102,6 +102,12 @@ jobs:
       - name: Test dependency readiness and job containers against the real daemon
         run: go test -count=1 -timeout=300s -tags integration_docker -run '^Test(Dependencies|Job)' ./internal/runtime/docker/
 
+      # Network sharing: added capabilities and /dev/net/tun under CapDrop ALL, one
+      # container inside another's network, and the hazard that drives the lifecycle
+      # (a recreated parent silently strands a running child). Only a real daemon can.
+      - name: Test network sharing, capabilities and the tun device against the real daemon
+        run: go test -count=1 -timeout=600s -tags integration_docker -run '^TestNetworkShare' ./internal/runtime/docker/
+
       # Regenerates the OpenAPI spec and its site pages, then fails if that
       # changes anything already committed — the freshness check this generator
       # was deferred pending a spike on whether testcontainers actually works in

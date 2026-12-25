@@ -176,7 +176,7 @@ func (h *Handler) UpdateApplicationWebhook(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	writeJSON(w, http.StatusOK, toApplicationResponse(app))
+	writeJSON(w, http.StatusOK, h.applicationView(r.Context(), app))
 }
 
 // webhookSource returns "github", "gitlab", or "unknown" based on request headers.

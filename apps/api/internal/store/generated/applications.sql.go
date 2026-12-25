@@ -48,7 +48,7 @@ UPDATE applications SET
     source_changed_at = NOW(),
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds
+RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id
 `
 
 type ChangeApplicationSourceParams struct {
@@ -153,6 +153,10 @@ func (q *Queries) ChangeApplicationSource(ctx context.Context, arg ChangeApplica
 		&i.DependencyTimeoutSeconds,
 		&i.RunMode,
 		&i.JobTimeoutSeconds,
+		&i.AdditionalCapabilities,
+		&i.Devices,
+		&i.NetworkParentID,
+		&i.NetworkJoinedID,
 	)
 	return i, err
 }
@@ -183,7 +187,7 @@ UPDATE applications SET
     deploy_hook_token_hash = NULL,
     deploy_hook_token_encrypted = NULL,
     updated_at = NOW()
-WHERE id = $1 RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds
+WHERE id = $1 RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id
 `
 
 func (q *Queries) ClearApplicationDeployHook(ctx context.Context, id pgtype.UUID) (Application, error) {
@@ -243,6 +247,10 @@ func (q *Queries) ClearApplicationDeployHook(ctx context.Context, id pgtype.UUID
 		&i.DependencyTimeoutSeconds,
 		&i.RunMode,
 		&i.JobTimeoutSeconds,
+		&i.AdditionalCapabilities,
+		&i.Devices,
+		&i.NetworkParentID,
+		&i.NetworkJoinedID,
 	)
 	return i, err
 }
@@ -281,7 +289,7 @@ func (q *Queries) CountApplications(ctx context.Context) (int64, error) {
 const createApplication = `-- name: CreateApplication :one
 INSERT INTO applications (project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, cpu_limit, memory_limit, webhook_secret_encrypted, git_credentials_encrypted, health_check_path, git_integration_id, branch, auto_deploy_branch, root_directory, registry_username, registry_password_encrypted)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
-RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds
+RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id
 `
 
 type CreateApplicationParams struct {
@@ -387,6 +395,10 @@ func (q *Queries) CreateApplication(ctx context.Context, arg CreateApplicationPa
 		&i.DependencyTimeoutSeconds,
 		&i.RunMode,
 		&i.JobTimeoutSeconds,
+		&i.AdditionalCapabilities,
+		&i.Devices,
+		&i.NetworkParentID,
+		&i.NetworkJoinedID,
 	)
 	return i, err
 }
@@ -399,7 +411,7 @@ INSERT INTO applications (
     git_integration_id, parent_application_id, branch, root_directory, registry_username, registry_password_encrypted
 )
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
-RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds
+RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id
 `
 
 type CreatePreviewApplicationParams struct {
@@ -499,6 +511,10 @@ func (q *Queries) CreatePreviewApplication(ctx context.Context, arg CreatePrevie
 		&i.DependencyTimeoutSeconds,
 		&i.RunMode,
 		&i.JobTimeoutSeconds,
+		&i.AdditionalCapabilities,
+		&i.Devices,
+		&i.NetworkParentID,
+		&i.NetworkJoinedID,
 	)
 	return i, err
 }
@@ -513,7 +529,7 @@ func (q *Queries) DeleteApplication(ctx context.Context, id pgtype.UUID) error {
 }
 
 const getApplication = `-- name: GetApplication :one
-SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds FROM applications WHERE id = $1
+SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id FROM applications WHERE id = $1
 `
 
 func (q *Queries) GetApplication(ctx context.Context, id pgtype.UUID) (Application, error) {
@@ -573,12 +589,16 @@ func (q *Queries) GetApplication(ctx context.Context, id pgtype.UUID) (Applicati
 		&i.DependencyTimeoutSeconds,
 		&i.RunMode,
 		&i.JobTimeoutSeconds,
+		&i.AdditionalCapabilities,
+		&i.Devices,
+		&i.NetworkParentID,
+		&i.NetworkJoinedID,
 	)
 	return i, err
 }
 
 const getApplicationByDeployHookToken = `-- name: GetApplicationByDeployHookToken :one
-SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds FROM applications WHERE deploy_hook_token_hash = $1
+SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id FROM applications WHERE deploy_hook_token_hash = $1
 `
 
 func (q *Queries) GetApplicationByDeployHookToken(ctx context.Context, deployHookTokenHash []byte) (Application, error) {
@@ -638,6 +658,10 @@ func (q *Queries) GetApplicationByDeployHookToken(ctx context.Context, deployHoo
 		&i.DependencyTimeoutSeconds,
 		&i.RunMode,
 		&i.JobTimeoutSeconds,
+		&i.AdditionalCapabilities,
+		&i.Devices,
+		&i.NetworkParentID,
+		&i.NetworkJoinedID,
 	)
 	return i, err
 }
@@ -711,7 +735,7 @@ func (q *Queries) GetApplicationOwnerUserID(ctx context.Context, id pgtype.UUID)
 }
 
 const getApplicationWithProjectSlug = `-- name: GetApplicationWithProjectSlug :one
-SELECT a.id, a.project_id, a.name, a.slug, a.type, a.source_repo, a.source_image, a.dockerfile_path, a.build_type, a.build_type_override, a.builder_image, a.custom_buildpacks, a.cpu_limit, a.memory_limit, a.webhook_secret, a.auto_deploy_branch, a.status, a.git_credentials_encrypted, a.health_check_path, a.created_at, a.updated_at, a.parent_application_id, a.branch, a.preview_branch_pattern, a.preview_domain_template, a.last_activity_at, a.git_integration_id, a.source_kind, a.source_ref, a.readonly_rootfs, a.container_caps, a.container_port, a.health_check_timeout_seconds, a.health_check_expect_status, a.deploy_hook_token_hash, a.deploy_hook_token_encrypted, a.webhook_secret_encrypted, a.config_changed_at, a.source_changed_at, a.last_deployed_at, a.health_check_type, a.health_check_command, a.health_check_interval_seconds, a.health_check_retries, a.health_check_start_period_seconds, a.root_directory, a.waf_blocking, a.registry_username, a.registry_password_encrypted, a.runtime_settings, a.dependency_timeout_seconds, a.run_mode, a.job_timeout_seconds, p.slug as project_slug, p.server_id as server_id
+SELECT a.id, a.project_id, a.name, a.slug, a.type, a.source_repo, a.source_image, a.dockerfile_path, a.build_type, a.build_type_override, a.builder_image, a.custom_buildpacks, a.cpu_limit, a.memory_limit, a.webhook_secret, a.auto_deploy_branch, a.status, a.git_credentials_encrypted, a.health_check_path, a.created_at, a.updated_at, a.parent_application_id, a.branch, a.preview_branch_pattern, a.preview_domain_template, a.last_activity_at, a.git_integration_id, a.source_kind, a.source_ref, a.readonly_rootfs, a.container_caps, a.container_port, a.health_check_timeout_seconds, a.health_check_expect_status, a.deploy_hook_token_hash, a.deploy_hook_token_encrypted, a.webhook_secret_encrypted, a.config_changed_at, a.source_changed_at, a.last_deployed_at, a.health_check_type, a.health_check_command, a.health_check_interval_seconds, a.health_check_retries, a.health_check_start_period_seconds, a.root_directory, a.waf_blocking, a.registry_username, a.registry_password_encrypted, a.runtime_settings, a.dependency_timeout_seconds, a.run_mode, a.job_timeout_seconds, a.additional_capabilities, a.devices, a.network_parent_id, a.network_joined_id, p.slug as project_slug, p.server_id as server_id
 FROM applications a
 JOIN projects p ON p.id = a.project_id
 WHERE a.id = $1
@@ -771,6 +795,10 @@ type GetApplicationWithProjectSlugRow struct {
 	DependencyTimeoutSeconds      pgtype.Int4        `json:"dependency_timeout_seconds"`
 	RunMode                       string             `json:"run_mode"`
 	JobTimeoutSeconds             pgtype.Int4        `json:"job_timeout_seconds"`
+	AdditionalCapabilities        []string           `json:"additional_capabilities"`
+	Devices                       []string           `json:"devices"`
+	NetworkParentID               pgtype.UUID        `json:"network_parent_id"`
+	NetworkJoinedID               pgtype.UUID        `json:"network_joined_id"`
 	ProjectSlug                   string             `json:"project_slug"`
 	ServerID                      pgtype.UUID        `json:"server_id"`
 }
@@ -834,6 +862,10 @@ func (q *Queries) GetApplicationWithProjectSlug(ctx context.Context, id pgtype.U
 		&i.DependencyTimeoutSeconds,
 		&i.RunMode,
 		&i.JobTimeoutSeconds,
+		&i.AdditionalCapabilities,
+		&i.Devices,
+		&i.NetworkParentID,
+		&i.NetworkJoinedID,
 		&i.ProjectSlug,
 		&i.ServerID,
 	)
@@ -874,7 +906,7 @@ func (q *Queries) GetDeploymentOwnerInfo(ctx context.Context, id pgtype.UUID) (G
 }
 
 const getPreviewByParentBranch = `-- name: GetPreviewByParentBranch :one
-SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds FROM applications
+SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id FROM applications
 WHERE parent_application_id = $1 AND branch = $2
 `
 
@@ -940,6 +972,10 @@ func (q *Queries) GetPreviewByParentBranch(ctx context.Context, arg GetPreviewBy
 		&i.DependencyTimeoutSeconds,
 		&i.RunMode,
 		&i.JobTimeoutSeconds,
+		&i.AdditionalCapabilities,
+		&i.Devices,
+		&i.NetworkParentID,
+		&i.NetworkJoinedID,
 	)
 	return i, err
 }
@@ -988,7 +1024,7 @@ func (q *Queries) GetServerIDForApplication(ctx context.Context, id pgtype.UUID)
 }
 
 const listAllApplications = `-- name: ListAllApplications :many
-SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds FROM applications
+SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id FROM applications
 `
 
 func (q *Queries) ListAllApplications(ctx context.Context) ([]Application, error) {
@@ -1054,6 +1090,10 @@ func (q *Queries) ListAllApplications(ctx context.Context) ([]Application, error
 			&i.DependencyTimeoutSeconds,
 			&i.RunMode,
 			&i.JobTimeoutSeconds,
+			&i.AdditionalCapabilities,
+			&i.Devices,
+			&i.NetworkParentID,
+			&i.NetworkJoinedID,
 		); err != nil {
 			return nil, err
 		}
@@ -1066,7 +1106,7 @@ func (q *Queries) ListAllApplications(ctx context.Context) ([]Application, error
 }
 
 const listAllApplicationsWithProjectSlug = `-- name: ListAllApplicationsWithProjectSlug :many
-SELECT a.id, a.project_id, a.name, a.slug, a.type, a.source_repo, a.source_image, a.dockerfile_path, a.build_type, a.build_type_override, a.builder_image, a.custom_buildpacks, a.cpu_limit, a.memory_limit, a.webhook_secret, a.auto_deploy_branch, a.status, a.git_credentials_encrypted, a.health_check_path, a.created_at, a.updated_at, a.parent_application_id, a.branch, a.preview_branch_pattern, a.preview_domain_template, a.last_activity_at, a.git_integration_id, a.source_kind, a.source_ref, a.readonly_rootfs, a.container_caps, a.container_port, a.health_check_timeout_seconds, a.health_check_expect_status, a.deploy_hook_token_hash, a.deploy_hook_token_encrypted, a.webhook_secret_encrypted, a.config_changed_at, a.source_changed_at, a.last_deployed_at, a.health_check_type, a.health_check_command, a.health_check_interval_seconds, a.health_check_retries, a.health_check_start_period_seconds, a.root_directory, a.waf_blocking, a.registry_username, a.registry_password_encrypted, a.runtime_settings, a.dependency_timeout_seconds, a.run_mode, a.job_timeout_seconds, p.slug as project_slug, p.server_id as server_id
+SELECT a.id, a.project_id, a.name, a.slug, a.type, a.source_repo, a.source_image, a.dockerfile_path, a.build_type, a.build_type_override, a.builder_image, a.custom_buildpacks, a.cpu_limit, a.memory_limit, a.webhook_secret, a.auto_deploy_branch, a.status, a.git_credentials_encrypted, a.health_check_path, a.created_at, a.updated_at, a.parent_application_id, a.branch, a.preview_branch_pattern, a.preview_domain_template, a.last_activity_at, a.git_integration_id, a.source_kind, a.source_ref, a.readonly_rootfs, a.container_caps, a.container_port, a.health_check_timeout_seconds, a.health_check_expect_status, a.deploy_hook_token_hash, a.deploy_hook_token_encrypted, a.webhook_secret_encrypted, a.config_changed_at, a.source_changed_at, a.last_deployed_at, a.health_check_type, a.health_check_command, a.health_check_interval_seconds, a.health_check_retries, a.health_check_start_period_seconds, a.root_directory, a.waf_blocking, a.registry_username, a.registry_password_encrypted, a.runtime_settings, a.dependency_timeout_seconds, a.run_mode, a.job_timeout_seconds, a.additional_capabilities, a.devices, a.network_parent_id, a.network_joined_id, p.slug as project_slug, p.server_id as server_id
 FROM applications a
 JOIN projects p ON p.id = a.project_id
 `
@@ -1125,6 +1165,10 @@ type ListAllApplicationsWithProjectSlugRow struct {
 	DependencyTimeoutSeconds      pgtype.Int4        `json:"dependency_timeout_seconds"`
 	RunMode                       string             `json:"run_mode"`
 	JobTimeoutSeconds             pgtype.Int4        `json:"job_timeout_seconds"`
+	AdditionalCapabilities        []string           `json:"additional_capabilities"`
+	Devices                       []string           `json:"devices"`
+	NetworkParentID               pgtype.UUID        `json:"network_parent_id"`
+	NetworkJoinedID               pgtype.UUID        `json:"network_joined_id"`
 	ProjectSlug                   string             `json:"project_slug"`
 	ServerID                      pgtype.UUID        `json:"server_id"`
 }
@@ -1192,6 +1236,10 @@ func (q *Queries) ListAllApplicationsWithProjectSlug(ctx context.Context) ([]Lis
 			&i.DependencyTimeoutSeconds,
 			&i.RunMode,
 			&i.JobTimeoutSeconds,
+			&i.AdditionalCapabilities,
+			&i.Devices,
+			&i.NetworkParentID,
+			&i.NetworkJoinedID,
 			&i.ProjectSlug,
 			&i.ServerID,
 		); err != nil {
@@ -1206,7 +1254,7 @@ func (q *Queries) ListAllApplicationsWithProjectSlug(ctx context.Context) ([]Lis
 }
 
 const listApplicationsByProject = `-- name: ListApplicationsByProject :many
-SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds FROM applications
+SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id FROM applications
 WHERE project_id = $1 AND parent_application_id IS NULL
 ORDER BY created_at DESC
 `
@@ -1274,6 +1322,10 @@ func (q *Queries) ListApplicationsByProject(ctx context.Context, projectID pgtyp
 			&i.DependencyTimeoutSeconds,
 			&i.RunMode,
 			&i.JobTimeoutSeconds,
+			&i.AdditionalCapabilities,
+			&i.Devices,
+			&i.NetworkParentID,
+			&i.NetworkJoinedID,
 		); err != nil {
 			return nil, err
 		}
@@ -1286,7 +1338,7 @@ func (q *Queries) ListApplicationsByProject(ctx context.Context, projectID pgtyp
 }
 
 const listApplicationsBySourceRepo = `-- name: ListApplicationsBySourceRepo :many
-SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds FROM applications
+SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id FROM applications
 WHERE source_repo = $1
   AND (webhook_secret_encrypted IS NOT NULL OR webhook_secret IS NOT NULL)
 `
@@ -1355,6 +1407,10 @@ func (q *Queries) ListApplicationsBySourceRepo(ctx context.Context, sourceRepo p
 			&i.DependencyTimeoutSeconds,
 			&i.RunMode,
 			&i.JobTimeoutSeconds,
+			&i.AdditionalCapabilities,
+			&i.Devices,
+			&i.NetworkParentID,
+			&i.NetworkJoinedID,
 		); err != nil {
 			return nil, err
 		}
@@ -1367,7 +1423,7 @@ func (q *Queries) ListApplicationsBySourceRepo(ctx context.Context, sourceRepo p
 }
 
 const listApplicationsWithPlaintextWebhookSecret = `-- name: ListApplicationsWithPlaintextWebhookSecret :many
-SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds FROM applications
+SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id FROM applications
 WHERE webhook_secret IS NOT NULL AND webhook_secret <> ''
 `
 
@@ -1434,6 +1490,95 @@ func (q *Queries) ListApplicationsWithPlaintextWebhookSecret(ctx context.Context
 			&i.DependencyTimeoutSeconds,
 			&i.RunMode,
 			&i.JobTimeoutSeconds,
+			&i.AdditionalCapabilities,
+			&i.Devices,
+			&i.NetworkParentID,
+			&i.NetworkJoinedID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNetworkChildren = `-- name: ListNetworkChildren :many
+SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id FROM applications
+WHERE network_parent_id = $1 OR network_joined_id = $1
+ORDER BY name
+`
+
+// Everything tied to this parent: asked to join it, or still running inside it.
+func (q *Queries) ListNetworkChildren(ctx context.Context, parentID pgtype.UUID) ([]Application, error) {
+	rows, err := q.db.Query(ctx, listNetworkChildren, parentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Application{}
+	for rows.Next() {
+		var i Application
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.Name,
+			&i.Slug,
+			&i.Type,
+			&i.SourceRepo,
+			&i.SourceImage,
+			&i.DockerfilePath,
+			&i.BuildType,
+			&i.BuildTypeOverride,
+			&i.BuilderImage,
+			&i.CustomBuildpacks,
+			&i.CpuLimit,
+			&i.MemoryLimit,
+			&i.WebhookSecret,
+			&i.AutoDeployBranch,
+			&i.Status,
+			&i.GitCredentialsEncrypted,
+			&i.HealthCheckPath,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ParentApplicationID,
+			&i.Branch,
+			&i.PreviewBranchPattern,
+			&i.PreviewDomainTemplate,
+			&i.LastActivityAt,
+			&i.GitIntegrationID,
+			&i.SourceKind,
+			&i.SourceRef,
+			&i.ReadonlyRootfs,
+			&i.ContainerCaps,
+			&i.ContainerPort,
+			&i.HealthCheckTimeoutSeconds,
+			&i.HealthCheckExpectStatus,
+			&i.DeployHookTokenHash,
+			&i.DeployHookTokenEncrypted,
+			&i.WebhookSecretEncrypted,
+			&i.ConfigChangedAt,
+			&i.SourceChangedAt,
+			&i.LastDeployedAt,
+			&i.HealthCheckType,
+			&i.HealthCheckCommand,
+			&i.HealthCheckIntervalSeconds,
+			&i.HealthCheckRetries,
+			&i.HealthCheckStartPeriodSeconds,
+			&i.RootDirectory,
+			&i.WafBlocking,
+			&i.RegistryUsername,
+			&i.RegistryPasswordEncrypted,
+			&i.RuntimeSettings,
+			&i.DependencyTimeoutSeconds,
+			&i.RunMode,
+			&i.JobTimeoutSeconds,
+			&i.AdditionalCapabilities,
+			&i.Devices,
+			&i.NetworkParentID,
+			&i.NetworkJoinedID,
 		); err != nil {
 			return nil, err
 		}
@@ -1446,7 +1591,7 @@ func (q *Queries) ListApplicationsWithPlaintextWebhookSecret(ctx context.Context
 }
 
 const listPreviewsByParent = `-- name: ListPreviewsByParent :many
-SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds FROM applications
+SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id FROM applications
 WHERE parent_application_id = $1
 ORDER BY last_activity_at DESC
 `
@@ -1514,6 +1659,10 @@ func (q *Queries) ListPreviewsByParent(ctx context.Context, parentApplicationID 
 			&i.DependencyTimeoutSeconds,
 			&i.RunMode,
 			&i.JobTimeoutSeconds,
+			&i.AdditionalCapabilities,
+			&i.Devices,
+			&i.NetworkParentID,
+			&i.NetworkJoinedID,
 		); err != nil {
 			return nil, err
 		}
@@ -1525,8 +1674,38 @@ func (q *Queries) ListPreviewsByParent(ctx context.Context, parentApplicationID 
 	return items, nil
 }
 
+const listProjectNetworkEdges = `-- name: ListProjectNetworkEdges :many
+SELECT id, network_parent_id FROM applications
+WHERE project_id = $1 AND network_parent_id IS NOT NULL
+`
+
+type ListProjectNetworkEdgesRow struct {
+	ID              pgtype.UUID `json:"id"`
+	NetworkParentID pgtype.UUID `json:"network_parent_id"`
+}
+
+func (q *Queries) ListProjectNetworkEdges(ctx context.Context, projectID pgtype.UUID) ([]ListProjectNetworkEdgesRow, error) {
+	rows, err := q.db.Query(ctx, listProjectNetworkEdges, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListProjectNetworkEdgesRow{}
+	for rows.Next() {
+		var i ListProjectNetworkEdgesRow
+		if err := rows.Scan(&i.ID, &i.NetworkParentID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStalePreviews = `-- name: ListStalePreviews :many
-SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds FROM applications
+SELECT id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id FROM applications
 WHERE parent_application_id IS NOT NULL
   AND last_activity_at < $1
 `
@@ -1594,6 +1773,10 @@ func (q *Queries) ListStalePreviews(ctx context.Context, lastActivityAt pgtype.T
 			&i.DependencyTimeoutSeconds,
 			&i.RunMode,
 			&i.JobTimeoutSeconds,
+			&i.AdditionalCapabilities,
+			&i.Devices,
+			&i.NetworkParentID,
+			&i.NetworkJoinedID,
 		); err != nil {
 			return nil, err
 		}
@@ -1606,7 +1789,7 @@ func (q *Queries) ListStalePreviews(ctx context.Context, lastActivityAt pgtype.T
 }
 
 const listStalePreviewsWithProjectSlug = `-- name: ListStalePreviewsWithProjectSlug :many
-SELECT a.id, a.project_id, a.name, a.slug, a.type, a.source_repo, a.source_image, a.dockerfile_path, a.build_type, a.build_type_override, a.builder_image, a.custom_buildpacks, a.cpu_limit, a.memory_limit, a.webhook_secret, a.auto_deploy_branch, a.status, a.git_credentials_encrypted, a.health_check_path, a.created_at, a.updated_at, a.parent_application_id, a.branch, a.preview_branch_pattern, a.preview_domain_template, a.last_activity_at, a.git_integration_id, a.source_kind, a.source_ref, a.readonly_rootfs, a.container_caps, a.container_port, a.health_check_timeout_seconds, a.health_check_expect_status, a.deploy_hook_token_hash, a.deploy_hook_token_encrypted, a.webhook_secret_encrypted, a.config_changed_at, a.source_changed_at, a.last_deployed_at, a.health_check_type, a.health_check_command, a.health_check_interval_seconds, a.health_check_retries, a.health_check_start_period_seconds, a.root_directory, a.waf_blocking, a.registry_username, a.registry_password_encrypted, a.runtime_settings, a.dependency_timeout_seconds, a.run_mode, a.job_timeout_seconds, p.slug as project_slug
+SELECT a.id, a.project_id, a.name, a.slug, a.type, a.source_repo, a.source_image, a.dockerfile_path, a.build_type, a.build_type_override, a.builder_image, a.custom_buildpacks, a.cpu_limit, a.memory_limit, a.webhook_secret, a.auto_deploy_branch, a.status, a.git_credentials_encrypted, a.health_check_path, a.created_at, a.updated_at, a.parent_application_id, a.branch, a.preview_branch_pattern, a.preview_domain_template, a.last_activity_at, a.git_integration_id, a.source_kind, a.source_ref, a.readonly_rootfs, a.container_caps, a.container_port, a.health_check_timeout_seconds, a.health_check_expect_status, a.deploy_hook_token_hash, a.deploy_hook_token_encrypted, a.webhook_secret_encrypted, a.config_changed_at, a.source_changed_at, a.last_deployed_at, a.health_check_type, a.health_check_command, a.health_check_interval_seconds, a.health_check_retries, a.health_check_start_period_seconds, a.root_directory, a.waf_blocking, a.registry_username, a.registry_password_encrypted, a.runtime_settings, a.dependency_timeout_seconds, a.run_mode, a.job_timeout_seconds, a.additional_capabilities, a.devices, a.network_parent_id, a.network_joined_id, p.slug as project_slug
 FROM applications a
 JOIN projects p ON p.id = a.project_id
 WHERE a.parent_application_id IS NOT NULL
@@ -1667,6 +1850,10 @@ type ListStalePreviewsWithProjectSlugRow struct {
 	DependencyTimeoutSeconds      pgtype.Int4        `json:"dependency_timeout_seconds"`
 	RunMode                       string             `json:"run_mode"`
 	JobTimeoutSeconds             pgtype.Int4        `json:"job_timeout_seconds"`
+	AdditionalCapabilities        []string           `json:"additional_capabilities"`
+	Devices                       []string           `json:"devices"`
+	NetworkParentID               pgtype.UUID        `json:"network_parent_id"`
+	NetworkJoinedID               pgtype.UUID        `json:"network_joined_id"`
 	ProjectSlug                   string             `json:"project_slug"`
 }
 
@@ -1733,6 +1920,10 @@ func (q *Queries) ListStalePreviewsWithProjectSlug(ctx context.Context, lastActi
 			&i.DependencyTimeoutSeconds,
 			&i.RunMode,
 			&i.JobTimeoutSeconds,
+			&i.AdditionalCapabilities,
+			&i.Devices,
+			&i.NetworkParentID,
+			&i.NetworkJoinedID,
 			&i.ProjectSlug,
 		); err != nil {
 			return nil, err
@@ -1765,7 +1956,7 @@ UPDATE applications SET
     deploy_hook_token_hash = $2,
     deploy_hook_token_encrypted = $3,
     updated_at = NOW()
-WHERE id = $1 RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds
+WHERE id = $1 RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id
 `
 
 type SetApplicationDeployHookParams struct {
@@ -1831,6 +2022,10 @@ func (q *Queries) SetApplicationDeployHook(ctx context.Context, arg SetApplicati
 		&i.DependencyTimeoutSeconds,
 		&i.RunMode,
 		&i.JobTimeoutSeconds,
+		&i.AdditionalCapabilities,
+		&i.Devices,
+		&i.NetworkParentID,
+		&i.NetworkJoinedID,
 	)
 	return i, err
 }
@@ -1847,7 +2042,7 @@ UPDATE applications SET
     health_check_timeout_seconds      = $9,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds
+RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id
 `
 
 type SetApplicationHealthCheckParams struct {
@@ -1933,6 +2128,10 @@ func (q *Queries) SetApplicationHealthCheck(ctx context.Context, arg SetApplicat
 		&i.DependencyTimeoutSeconds,
 		&i.RunMode,
 		&i.JobTimeoutSeconds,
+		&i.AdditionalCapabilities,
+		&i.Devices,
+		&i.NetworkParentID,
+		&i.NetworkJoinedID,
 	)
 	return i, err
 }
@@ -1954,11 +2153,60 @@ func (q *Queries) SetApplicationHealthTuning(ctx context.Context, arg SetApplica
 	return err
 }
 
+const setApplicationNetworkJoined = `-- name: SetApplicationNetworkJoined :exec
+UPDATE applications SET network_joined_id = $2
+WHERE id = $1
+`
+
+type SetApplicationNetworkJoinedParams struct {
+	ID              pgtype.UUID `json:"id"`
+	NetworkJoinedID pgtype.UUID `json:"network_joined_id"`
+}
+
+// Written by the worker when it creates the container. Not an edit: no updated_at.
+func (q *Queries) SetApplicationNetworkJoined(ctx context.Context, arg SetApplicationNetworkJoinedParams) error {
+	_, err := q.db.Exec(ctx, setApplicationNetworkJoined, arg.ID, arg.NetworkJoinedID)
+	return err
+}
+
+const setApplicationNetworkParent = `-- name: SetApplicationNetworkParent :exec
+UPDATE applications SET network_parent_id = $2, updated_at = NOW()
+WHERE id = $1
+`
+
+type SetApplicationNetworkParentParams struct {
+	ID              pgtype.UUID `json:"id"`
+	NetworkParentID pgtype.UUID `json:"network_parent_id"`
+}
+
+func (q *Queries) SetApplicationNetworkParent(ctx context.Context, arg SetApplicationNetworkParentParams) error {
+	_, err := q.db.Exec(ctx, setApplicationNetworkParent, arg.ID, arg.NetworkParentID)
+	return err
+}
+
+const setApplicationPrivileges = `-- name: SetApplicationPrivileges :exec
+UPDATE applications SET additional_capabilities = $2, devices = $3, updated_at = NOW()
+WHERE id = $1
+`
+
+type SetApplicationPrivilegesParams struct {
+	ID                     pgtype.UUID `json:"id"`
+	AdditionalCapabilities []string    `json:"additional_capabilities"`
+	Devices                []string    `json:"devices"`
+}
+
+// Its own statement, never part of UpdateApplication: that one writes every column
+// and a partial PUT would wipe these.
+func (q *Queries) SetApplicationPrivileges(ctx context.Context, arg SetApplicationPrivilegesParams) error {
+	_, err := q.db.Exec(ctx, setApplicationPrivileges, arg.ID, arg.AdditionalCapabilities, arg.Devices)
+	return err
+}
+
 const setApplicationResources = `-- name: SetApplicationResources :one
 UPDATE applications
 SET cpu_limit = $2, memory_limit = $3, updated_at = NOW()
 WHERE id = $1
-RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds
+RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id
 `
 
 type SetApplicationResourcesParams struct {
@@ -2024,6 +2272,10 @@ func (q *Queries) SetApplicationResources(ctx context.Context, arg SetApplicatio
 		&i.DependencyTimeoutSeconds,
 		&i.RunMode,
 		&i.JobTimeoutSeconds,
+		&i.AdditionalCapabilities,
+		&i.Devices,
+		&i.NetworkParentID,
+		&i.NetworkJoinedID,
 	)
 	return i, err
 }
@@ -2101,7 +2353,7 @@ UPDATE applications SET
     health_check_path = $13, git_integration_id = $14,
     branch = $15, auto_deploy_branch = $16, root_directory = $17, registry_username = $18, registry_password_encrypted = $19, updated_at = NOW()
 WHERE id = $1
-RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds
+RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id
 `
 
 type UpdateApplicationParams struct {
@@ -2203,6 +2455,10 @@ func (q *Queries) UpdateApplication(ctx context.Context, arg UpdateApplicationPa
 		&i.DependencyTimeoutSeconds,
 		&i.RunMode,
 		&i.JobTimeoutSeconds,
+		&i.AdditionalCapabilities,
+		&i.Devices,
+		&i.NetworkParentID,
+		&i.NetworkJoinedID,
 	)
 	return i, err
 }
@@ -2213,7 +2469,7 @@ UPDATE applications SET
     preview_domain_template = $3,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds
+RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id
 `
 
 type UpdateApplicationPreviewConfigParams struct {
@@ -2279,6 +2535,10 @@ func (q *Queries) UpdateApplicationPreviewConfig(ctx context.Context, arg Update
 		&i.DependencyTimeoutSeconds,
 		&i.RunMode,
 		&i.JobTimeoutSeconds,
+		&i.AdditionalCapabilities,
+		&i.Devices,
+		&i.NetworkParentID,
+		&i.NetworkJoinedID,
 	)
 	return i, err
 }
@@ -2332,7 +2592,7 @@ func (q *Queries) UpdateApplicationSource(ctx context.Context, arg UpdateApplica
 const updateApplicationStatus = `-- name: UpdateApplicationStatus :one
 UPDATE applications SET status = $2, updated_at = NOW()
 WHERE id = $1
-RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds
+RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id
 `
 
 type UpdateApplicationStatusParams struct {
@@ -2397,6 +2657,10 @@ func (q *Queries) UpdateApplicationStatus(ctx context.Context, arg UpdateApplica
 		&i.DependencyTimeoutSeconds,
 		&i.RunMode,
 		&i.JobTimeoutSeconds,
+		&i.AdditionalCapabilities,
+		&i.Devices,
+		&i.NetworkParentID,
+		&i.NetworkJoinedID,
 	)
 	return i, err
 }
@@ -2407,7 +2671,7 @@ UPDATE applications SET
     webhook_secret = NULL,
     auto_deploy_branch = $3,
     updated_at = NOW()
-WHERE id = $1 RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds
+WHERE id = $1 RETURNING id, project_id, name, slug, type, source_repo, source_image, dockerfile_path, build_type, build_type_override, builder_image, custom_buildpacks, cpu_limit, memory_limit, webhook_secret, auto_deploy_branch, status, git_credentials_encrypted, health_check_path, created_at, updated_at, parent_application_id, branch, preview_branch_pattern, preview_domain_template, last_activity_at, git_integration_id, source_kind, source_ref, readonly_rootfs, container_caps, container_port, health_check_timeout_seconds, health_check_expect_status, deploy_hook_token_hash, deploy_hook_token_encrypted, webhook_secret_encrypted, config_changed_at, source_changed_at, last_deployed_at, health_check_type, health_check_command, health_check_interval_seconds, health_check_retries, health_check_start_period_seconds, root_directory, waf_blocking, registry_username, registry_password_encrypted, runtime_settings, dependency_timeout_seconds, run_mode, job_timeout_seconds, additional_capabilities, devices, network_parent_id, network_joined_id
 `
 
 type UpdateApplicationWebhookParams struct {
@@ -2475,6 +2739,10 @@ func (q *Queries) UpdateApplicationWebhook(ctx context.Context, arg UpdateApplic
 		&i.DependencyTimeoutSeconds,
 		&i.RunMode,
 		&i.JobTimeoutSeconds,
+		&i.AdditionalCapabilities,
+		&i.Devices,
+		&i.NetworkParentID,
+		&i.NetworkJoinedID,
 	)
 	return i, err
 }

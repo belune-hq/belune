@@ -270,6 +270,10 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 				// mounts. No MCP tool, on purpose.
 				r.With(middleware.RequireSession()).Put("/api/projects/{projectId}/applications/{applicationId}/ports", h.UpdateApplicationPorts)
 
+				// Extra capabilities and devices widen what a container can do to the host:
+				// admin AND session, like host mounts. No MCP tool, on purpose.
+				r.With(middleware.RequireSession()).Put("/api/projects/{projectId}/applications/{applicationId}/privileges", h.UpdateApplicationPrivileges)
+
 				// User management is credential issuance — an admin-role PAT
 				// creating a fresh admin account (with a password it chose)
 				// and logging in as it would sail straight through every
@@ -437,6 +441,7 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 				r.Get("/api/projects/{projectId}/applications/{applicationId}/dependencies", h.GetApplicationDependencies)
 				r.Put("/api/projects/{projectId}/applications/{applicationId}/dependencies", h.UpdateApplicationDependencies)
 				r.Put("/api/projects/{projectId}/applications/{applicationId}/run-mode", h.UpdateApplicationRunMode)
+				r.Put("/api/projects/{projectId}/applications/{applicationId}/network-parent", h.UpdateApplicationNetworkParent)
 				r.With(middleware.RequireSession()).Delete("/api/projects/{projectId}/applications/{applicationId}", h.DeleteApplication)
 				r.Put("/api/projects/{projectId}/applications/{applicationId}/webhook", h.UpdateApplicationWebhook)
 				// Reveal endpoints decrypt a real secret and return it in plaintext

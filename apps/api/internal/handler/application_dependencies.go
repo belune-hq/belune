@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -239,7 +240,7 @@ func (h *Handler) UpdateApplicationDependencies(w http.ResponseWriter, r *http.R
 		}
 	}
 
-	if path, err := h.dependencyCycle(r, app, resolved); err != nil {
+	if path, err := h.dependencyCycle(ctx, app, resolved); err != nil {
 		writeServerError(w, r, "failed to check dependencies for a cycle", err)
 		return
 	} else if path != "" {
@@ -300,8 +301,8 @@ func (h *Handler) UpdateApplicationDependencies(w http.ResponseWriter, r *http.R
 // project's EXISTING edges, so a cycle that closes through rows this request does not
 // touch is found; this application's own existing edges are dropped first, because the
 // request replaces them. Databases are sinks and cannot be part of a cycle.
-func (h *Handler) dependencyCycle(r *http.Request, app generated.Application, proposed []resolvedDependency) (string, error) {
-	edgeRows, err := h.queries.ListProjectApplicationEdges(r.Context(), app.ProjectID)
+func (h *Handler) dependencyCycle(ctx context.Context, app generated.Application, proposed []resolvedDependency) (string, error) {
+	edgeRows, err := h.queries.ListProjectApplicationEdges(ctx, app.ProjectID)
 	if err != nil {
 		return "", err
 	}
@@ -324,6 +325,25 @@ func (h *Handler) dependencyCycle(r *http.Request, app generated.Application, pr
 		edges[appKey] = append(edges[appKey], to)
 		nodes[appKey], nodes[to] = true, true
 	}
+	// A network child waits for its parent without a stored row. app carries this
+	// application's own (possibly proposed) parent; the others are read.
+	network, err := h.queries.ListProjectNetworkEdges(ctx, app.ProjectID)
+	if err != nil {
+		return "", err
+	}
+	addEdge := func(from string, parent pgtype.UUID) {
+		to := uuidToString(parent)
+		edges[from] = append(edges[from], to)
+		nodes[from], nodes[to] = true, true
+	}
+	for _, e := range network {
+		if from := uuidToString(e.ID); from != appKey {
+			addEdge(from, e.NetworkParentID)
+		}
+	}
+	if app.NetworkParentID.Valid {
+		addEdge(appKey, app.NetworkParentID)
+	}
 	if len(edges[appKey]) == 0 {
 		return "", nil
 	}
@@ -341,7 +361,7 @@ func (h *Handler) dependencyCycle(r *http.Request, app generated.Application, pr
 	for _, id := range path {
 		var u pgtype.UUID
 		_ = u.Scan(id)
-		a, err := h.queries.GetApplication(r.Context(), u)
+		a, err := h.queries.GetApplication(ctx, u)
 		if err != nil {
 			names = append(names, id)
 			continue

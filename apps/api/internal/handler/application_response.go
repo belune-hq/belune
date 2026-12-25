@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"github.com/jackc/pgx/v5/pgtype"
+	"log/slog"
 
 	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/service"
@@ -53,6 +55,17 @@ type applicationResponse struct {
 	ReadonlyRootfs        bool               `json:"readonly_rootfs"`
 	RuntimeSettings       json.RawMessage    `json:"runtime_settings"`
 	ContainerCaps         string             `json:"container_caps"`
+	// AdditionalCapabilities and Devices are admin-set (PUT …/privileges) and readable
+	// by every member, so what an application runs with is never hidden from them.
+	AdditionalCapabilities []string `json:"additional_capabilities"`
+	Devices                []string `json:"devices"`
+	// NetworkParentID is the application whose network this one is set to run inside.
+	NetworkParentID pgtype.UUID `json:"network_parent_id"`
+	// NetworkParent is that application, with its status: a child is only reachable
+	// while its parent is up.
+	NetworkParent *networkParentRef `json:"network_parent"`
+	// NetworkChildren are the applications running inside this one's network.
+	NetworkChildren []networkChildRef `json:"network_children"`
 	// RunMode is "service" (runs continuously) or "job" (runs once per deploy).
 	RunMode                   string      `json:"run_mode"`
 	JobTimeoutSeconds         pgtype.Int4 `json:"job_timeout_seconds"`
@@ -126,6 +139,10 @@ func toApplicationResponse(a generated.Application) applicationResponse {
 		ReadonlyRootfs:            a.ReadonlyRootfs,
 		RuntimeSettings:           runtimeSettingsJSON(a.RuntimeSettings),
 		ContainerCaps:             a.ContainerCaps,
+		AdditionalCapabilities:    nonNil(a.AdditionalCapabilities),
+		Devices:                   nonNil(a.Devices),
+		NetworkParentID:           a.NetworkParentID,
+		NetworkChildren:           []networkChildRef{},
 		RunMode:                   a.RunMode,
 		JobTimeoutSeconds:         a.JobTimeoutSeconds,
 		ContainerPort:             a.ContainerPort,
@@ -152,11 +169,64 @@ func toApplicationResponse(a generated.Application) applicationResponse {
 	}
 }
 
-// toApplicationResponses maps a list of rows for the wire.
+type networkParentRef struct {
+	ID     pgtype.UUID `json:"id"`
+	Name   string      `json:"name"`
+	Status string      `json:"status"`
+}
+
+type networkChildRef struct {
+	ID   pgtype.UUID `json:"id"`
+	Name string      `json:"name"`
+}
+
+// networkParentOf is the parent an application is tied to: the one it is set to
+// join, or the one it still runs inside until its next deploy.
+func networkParentOf(a generated.Application) pgtype.UUID {
+	if a.NetworkParentID.Valid {
+		return a.NetworkParentID
+	}
+	return a.NetworkJoinedID
+}
+
+// applicationView is toApplicationResponse with the shared network filled in. A
+// failed lookup leaves it empty rather than failing a request that already
+// succeeded.
+func (h *Handler) applicationView(ctx context.Context, a generated.Application) applicationResponse {
+	out := toApplicationResponse(a)
+	parent, children, err := h.sharedNetwork(ctx, a)
+	if err != nil {
+		slog.Warn("could not read the application's shared network", "application_id", uuidToString(a.ID), "error", err)
+		return out
+	}
+	if parent != nil {
+		out.NetworkParent = &networkParentRef{ID: parent.ID, Name: parent.Name, Status: parent.Status}
+	}
+	for _, c := range children {
+		out.NetworkChildren = append(out.NetworkChildren, networkChildRef{ID: c.ID, Name: c.Name})
+	}
+	return out
+}
+
+// toApplicationResponses maps one project's applications for the wire. A network
+// parent is always in the same project, so the list answers it without a query.
 func toApplicationResponses(apps []generated.Application) []applicationResponse {
+	byID := make(map[pgtype.UUID]generated.Application, len(apps))
+	for _, a := range apps {
+		byID[a.ID] = a
+	}
 	out := make([]applicationResponse, 0, len(apps))
 	for _, a := range apps {
-		out = append(out, toApplicationResponse(a))
+		r := toApplicationResponse(a)
+		if p, ok := byID[networkParentOf(a)]; ok {
+			r.NetworkParent = &networkParentRef{ID: p.ID, Name: p.Name, Status: p.Status}
+		}
+		for _, c := range apps {
+			if networkParentOf(c) == a.ID {
+				r.NetworkChildren = append(r.NetworkChildren, networkChildRef{ID: c.ID, Name: c.Name})
+			}
+		}
+		out = append(out, r)
 	}
 	return out
 }
@@ -168,4 +238,12 @@ func runtimeSettingsJSON(raw []byte) json.RawMessage {
 		return json.RawMessage(`{}`)
 	}
 	return json.RawMessage(raw)
+}
+
+// nonNil keeps an empty list serialising as [] rather than null.
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }

@@ -80,6 +80,49 @@ export function useUpdateApplicationRuntime(
 
 // No read hook: the application's own detail response carries runtime_settings, so
 // this invalidates that rather than keeping a second copy that could disagree.
+export function useUpdateApplicationPrivileges(
+  projectId: string,
+  applicationId: string,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (
+      data: Parameters<typeof applicationsApi.updateApplicationPrivileges>[2],
+    ) =>
+      applicationsApi.updateApplicationPrivileges(
+        projectId,
+        applicationId,
+        data,
+      ),
+    onSuccess: () =>
+      qc.invalidateQueries({
+        queryKey: queryKeys.applications.detail(projectId, applicationId),
+      }),
+    // No toast: a refusal is shown inside the form.
+  });
+}
+
+export function useUpdateApplicationNetworkParent(
+  projectId: string,
+  applicationId: string,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (parentApplicationId: string | null) =>
+      applicationsApi.updateApplicationNetworkParent(
+        projectId,
+        applicationId,
+        parentApplicationId,
+      ),
+    // The whole list: the parent's own "apps using this network" changes too.
+    onSuccess: () =>
+      qc.invalidateQueries({
+        queryKey: queryKeys.applications.all(projectId),
+      }),
+    // No toast: the server's reasons are shown inside the form.
+  });
+}
+
 export function useUpdateApplicationRunMode(
   projectId: string,
   applicationId: string,

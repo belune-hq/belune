@@ -15,6 +15,8 @@ import { AdvancedRuntimeSection } from "@/components/applications/advanced-runti
 import { ResourcesSection } from "@/components/applications/resources-section";
 import { HealthCheckSection } from "@/components/applications/health-check-section";
 import { DependenciesSection } from "@/components/applications/dependencies-section";
+import { PrivilegesSection } from "@/components/applications/privileges-section";
+import { NetworkSection } from "@/components/applications/network-section";
 import { RunModeSection } from "@/components/applications/run-mode-section";
 import { JobCommandSection } from "@/components/applications/job-command-section";
 import { DeleteApplicationDialog } from "@/components/applications/delete-application-dialog";
@@ -101,6 +103,23 @@ function ApplicationSettingsPage() {
         applicationId={applicationId}
         application={application}
       />
+
+      <PrivilegesSection
+        // Remounted on a stored change so the form follows the server.
+        key={`${application.additional_capabilities}:${application.devices}`}
+        projectId={projectId}
+        applicationId={applicationId}
+        application={application}
+      />
+
+      {application.run_mode !== "job" && (
+        <NetworkSection
+          key={application.network_parent_id ?? "none"}
+          projectId={projectId}
+          applicationId={applicationId}
+          application={application}
+        />
+      )}
 
       <Separator />
 

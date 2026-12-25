@@ -18,6 +18,7 @@ import (
 
 	"github.com/belune-hq/belune/internal/depwait"
 	"github.com/belune-hq/belune/internal/instances"
+	"github.com/belune-hq/belune/internal/netshare"
 	"github.com/belune-hq/belune/internal/proxy"
 	"github.com/belune-hq/belune/internal/server/middleware"
 	"github.com/belune-hq/belune/internal/service"
@@ -549,6 +550,11 @@ func (h *Handler) AddDomain(w http.ResponseWriter, r *http.Request) {
 
 	domain, err := h.createDomainRecord(r.Context(), applicationID, applicationUUID, params)
 	if err != nil {
+		var refusal *netshare.RefusalError
+		if errors.As(err, &refusal) {
+			writeError(w, http.StatusBadRequest, refusal.Error())
+			return
+		}
 		if errors.Is(err, errDomainConflict) {
 			writeError(w, http.StatusConflict, err.Error())
 			return
@@ -768,6 +774,22 @@ func (h *Handler) UpdateDomain(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		params.ContainerPort = domainPort
+	}
+
+	owner, err := h.queries.GetApplication(r.Context(), oldDomain.ApplicationID)
+	if err != nil {
+		writeServerError(w, r, "failed to read application", err)
+		return
+	}
+	if writePortRefusal(w, r, netshare.CheckChange(r.Context(), h.queries, owner, func(m *netshare.Member) {
+		for i := range m.Domains {
+			if m.Domains[i].ID == domainUUID {
+				m.Domains[i].ContainerPort = params.ContainerPort
+				m.Domains[i].Hostname = params.Hostname
+			}
+		}
+	})) {
+		return
 	}
 
 	domain, err := h.queries.UpdateDomain(r.Context(), params)
@@ -1206,6 +1228,17 @@ var (
 // duplicated because 19 domain tests across five files cover this path, so a
 // mistake here surfaces immediately.
 func (h *Handler) createDomainRecord(ctx context.Context, applicationID string, applicationUUID pgtype.UUID, params generated.CreateDomainParams) (generated.Domain, error) {
+	// Here, not in AddDomain: the MCP tool reaches the insert through this function.
+	app, err := h.queries.GetApplication(ctx, applicationUUID)
+	if err != nil {
+		return generated.Domain{}, fmt.Errorf("%w: %v", errDomainResolveFailed, err)
+	}
+	if err := netshare.CheckChange(ctx, h.queries, app, func(m *netshare.Member) {
+		m.Domains = append(m.Domains, generated.Domain{Hostname: params.Hostname, ContainerPort: params.ContainerPort})
+	}); err != nil {
+		return generated.Domain{}, err
+	}
+
 	domain, err := h.queries.CreateDomain(ctx, params)
 	if err != nil {
 		// (hostname, path) is unique. Adding shop.com/api twice is a mistake

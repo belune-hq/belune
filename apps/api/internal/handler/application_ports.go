@@ -183,6 +183,18 @@ func (h *Handler) UpdateApplicationPorts(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
+	// A child has no address to publish on: the parent's port reaches its listener.
+	if len(ports) > 0 {
+		cur, err := h.queries.GetApplication(r.Context(), applicationUUID)
+		if err != nil {
+			writeServerError(w, r, "failed to read application", err)
+			return
+		}
+		if h.refuseChild(w, r, cur, "TCP/UDP ports", "add the port on %s instead") {
+			return
+		}
+	}
+
 	// Only a Caddy known to lack layer4 refuses, and only for a non-empty list: clearing
 	// ports must always work, or an install that swapped its Caddy image could never
 	// remove them. "Unknown" stores the list and lets the worker decide.

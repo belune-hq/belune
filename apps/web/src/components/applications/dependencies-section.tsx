@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { useForm } from "@tanstack/react-form";
-import { DatabaseIcon, Link2Icon, PackageIcon, Trash2Icon } from "lucide-react";
-import { useApplications } from "@/lib/hooks/use-applications";
+import {
+  DatabaseIcon,
+  Link2Icon,
+  NetworkIcon,
+  PackageIcon,
+  Trash2Icon,
+} from "lucide-react";
+import { useApplication, useApplications } from "@/lib/hooks/use-applications";
 import { useDatabases } from "@/lib/hooks/use-databases";
 import {
   useDependencies,
@@ -47,6 +53,12 @@ export function DependenciesSection({ projectId, applicationId }: Props) {
   const { data, isLoading } = useDependencies(projectId, applicationId);
   const update = useUpdateDependencies(projectId, applicationId);
   const { data: apps } = useApplications(projectId);
+  const { data: application } = useApplication(projectId, applicationId);
+  // The deploy also waits for the network parent; it is set on the Network card,
+  // so it is listed here without a remove control.
+  const networkParent = application?.network_parent_id
+    ? application.network_parent
+    : null;
   const { data: databases } = useDatabases(projectId);
   const [picked, setPicked] = useState("");
 
@@ -58,6 +70,7 @@ export function DependenciesSection({ projectId, applicationId }: Props) {
         (a) =>
           a.id !== applicationId &&
           !a.parent_application_id &&
+          a.id !== networkParent?.id &&
           !listed.has(`application:${a.id}`),
       )
       .map((a) => ({
@@ -105,9 +118,26 @@ export function DependenciesSection({ projectId, applicationId }: Props) {
           <Skeleton className="h-16 w-full" />
         ) : (
           <>
+            {networkParent && (
+              <p className="flex items-center gap-2 rounded-lg border border-dashed p-3 text-sm">
+                <NetworkIcon
+                  aria-hidden="true"
+                  className="text-text-muted size-4 shrink-0"
+                />
+                <span className="truncate font-medium">
+                  {networkParent.name}
+                </span>
+                <span className="text-text-faint text-xs">
+                  waits until ready (network parent)
+                </span>
+              </p>
+            )}
+
             {current.length === 0 ? (
               <p className="text-muted-foreground text-sm">
-                No dependencies. Deploys start straight away.
+                {networkParent
+                  ? "No other dependencies."
+                  : "No dependencies. Deploys start straight away."}
               </p>
             ) : (
               <ul className="space-y-2" aria-label="Dependencies">

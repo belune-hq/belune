@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,6 +30,9 @@ const labelSystem = "belune-system"
 
 func (c *Client) CreateContainer(ctx context.Context, cfg runtime.ContainerConfig) (id string, err error) {
 	defer func() { metrics.RecordDockerOp("create_container", err) }()
+	if err := checkJoinedNetwork(cfg); err != nil {
+		return "", err
+	}
 	// Convert env map to Docker format
 	var env []string
 	for k, v := range cfg.Env {
@@ -120,9 +124,18 @@ func (c *Client) CreateContainer(ctx context.Context, cfg runtime.ContainerConfi
 	if cfg.RestartPolicy != "" {
 		restartPolicy.Name = container.RestartPolicyMode(cfg.RestartPolicy)
 	}
+	for _, d := range cfg.Devices {
+		resources.Devices = append(resources.Devices, container.DeviceMapping{
+			PathOnHost: d.HostPath, PathInContainer: d.ContainerPath, CgroupPermissions: d.Permissions,
+		})
+	}
+
 	var networkMode container.NetworkMode
 	if cfg.Network == "none" {
 		networkMode = "none"
+	}
+	if cfg.JoinNetworkOf != "" {
+		networkMode = container.NetworkMode("container:" + cfg.JoinNetworkOf)
 	}
 	var ulimits []*container.Ulimit
 	for _, u := range cfg.Ulimits {
@@ -551,6 +564,9 @@ func (c *Client) InspectContainerState(ctx context.Context, nameOrID string) (st
 	}
 	if info.State != nil {
 		out.Status = info.State.Status
+		if t, err := time.Parse(time.RFC3339Nano, info.State.StartedAt); err == nil && t.Year() > 1 {
+			out.StartedAt = t
+		}
 		out.Error = info.State.Error
 		out.ExitCode = info.State.ExitCode
 		if info.State.Health != nil {
@@ -584,4 +600,29 @@ func (c *Client) WaitContainer(ctx context.Context, id string) (code int, err er
 	case <-ctx.Done():
 		return -1, ctx.Err()
 	}
+}
+
+// checkJoinedNetwork refuses a config that asks for its own networking while joining
+// another container's. Docker rejects some of these and silently ignores others, so
+// a caller mistake fails here, loudly and by name.
+func checkJoinedNetwork(cfg runtime.ContainerConfig) error {
+	if cfg.JoinNetworkOf == "" {
+		return nil
+	}
+	var bad []string
+	for name, set := range map[string]bool{
+		"Network": cfg.Network != "", "NetworkAliases": len(cfg.NetworkAliases) > 0,
+		"Ports": len(cfg.Ports) > 0, "PortBindings": len(cfg.PortBindings) > 0,
+		"HostBindIP": cfg.HostBindIP != "", "ExtraHosts": len(cfg.ExtraHosts) > 0,
+	} {
+		if set {
+			bad = append(bad, name)
+		}
+	}
+	if len(bad) > 0 {
+		slices.Sort(bad)
+		return fmt.Errorf("create container: joining the network of %q cannot be combined with %s",
+			cfg.JoinNetworkOf, strings.Join(bad, ", "))
+	}
+	return nil
 }

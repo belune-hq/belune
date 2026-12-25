@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/belune-hq/belune/internal/depwait"
+	"github.com/belune-hq/belune/internal/status"
 	"github.com/belune-hq/belune/internal/store/generated"
 )
 
@@ -44,6 +45,9 @@ func (h *TaskHandler) waitDependencies(ctx context.Context, dc *deployContext) e
 	edges, err := h.Queries.ListApplicationDependencies(ctx, dc.applicationID)
 	if err != nil {
 		return fmt.Errorf("reading dependencies: %w", err)
+	}
+	if edges, err = h.withNetworkParent(ctx, dc, edges); err != nil {
+		return err
 	}
 	if len(edges) == 0 {
 		return nil
@@ -161,6 +165,13 @@ func (h *TaskHandler) evaluateDependency(ctx context.Context, dc *deployContext,
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return depwait.Result{}, fmt.Errorf("reading the latest deployment: %w", err)
 	}
+	// The network parent is joined, not asked: what matters is that its container is
+	// up now. Without this a parent whose deploy failed only because a child did not
+	// come back would refuse that child's next deploy, and neither could recover.
+	if e.DependsOnApplicationID == dc.app.NetworkParentID && in.LatestFinished == depwait.DeployFailed &&
+		(target.Status == status.ApplicationRunning || target.Status == status.ApplicationUnhealthy) {
+		in.LatestFinished = depwait.DeploySuccess
+	}
 	if in.Condition == depwait.ConditionCompleted || in.InFlight || in.LatestFinished != depwait.DeploySuccess {
 		// Container facts only matter once the decision reaches them.
 		return depwait.Decide(in), nil
@@ -206,4 +217,27 @@ func (h *TaskHandler) probeTCP(ctx context.Context, addr string) bool {
 		return h.ProbeTCP(ctx, addr)
 	}
 	return depwait.DialTCP(ctx, addr)
+}
+
+// withNetworkParent adds the application's network parent as an implicit "ready"
+// dependency: Docker refuses to create a container in a stopped one's network. Not a
+// stored row.
+func (h *TaskHandler) withNetworkParent(ctx context.Context, dc *deployContext, edges []generated.ListApplicationDependenciesRow) ([]generated.ListApplicationDependenciesRow, error) {
+	parentID := dc.app.NetworkParentID
+	if !parentID.Valid {
+		return edges, nil
+	}
+	for _, e := range edges {
+		if e.DependsOnApplicationID == parentID {
+			return edges, nil
+		}
+	}
+	parent, err := h.Queries.GetApplication(ctx, parentID)
+	if err != nil {
+		return nil, fmt.Errorf("reading the network parent: %w", err)
+	}
+	return append(edges, generated.ListApplicationDependenciesRow{
+		ID: parentID, ApplicationID: dc.applicationID, DependsOnApplicationID: parentID,
+		Condition: depwait.ConditionReady, TargetName: parent.Name,
+	}), nil
 }

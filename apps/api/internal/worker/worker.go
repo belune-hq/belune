@@ -47,6 +47,9 @@ type TaskEnqueuer interface {
 
 // TaskHandler holds dependencies needed by async task handlers.
 type TaskHandler struct {
+	// ReattachTimeout shortens a parent deploy's wait for its network children
+	// (tests); zero keeps the default.
+	ReattachTimeout       time.Duration
 	Runtimes              runtime.Runtimes
 	Proxy                 proxy.ProxyManager
 	DB                    *pgxpool.Pool

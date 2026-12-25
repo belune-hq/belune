@@ -94,6 +94,30 @@ export function updateApplicationRunMode(
   );
 }
 
+/** Admin only. Replaces both lists. */
+export function updateApplicationPrivileges(
+  projectId: string,
+  applicationId: string,
+  data: { additional_capabilities: string[]; devices: string[] },
+) {
+  return api.put<{ additional_capabilities: string[]; devices: string[] }>(
+    `/projects/${projectId}/applications/${applicationId}/privileges`,
+    data,
+  );
+}
+
+/** Takes effect when the application is next deployed. */
+export function updateApplicationNetworkParent(
+  projectId: string,
+  applicationId: string,
+  parentApplicationId: string | null,
+) {
+  return api.put<{ parent_application_id: string | null; note: string }>(
+    `/projects/${projectId}/applications/${applicationId}/network-parent`,
+    { parent_application_id: parentApplicationId },
+  );
+}
+
 /** Replaces the whole document: absent fields go back to their defaults. */
 export function updateApplicationRuntimeSettings(
   projectId: string,

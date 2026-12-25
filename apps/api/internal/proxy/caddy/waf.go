@@ -157,6 +157,8 @@ func buildWAFRoute(hosts, exempt []string, exclusions []proxy.WAFExclusion, bloc
 // is a config reload.
 func (c *Client) SyncWAF(ctx context.Context, cfg proxy.WAFConfig) (err error) {
 	defer func() { metrics.RecordCaddyCall("sync_waf", err) }()
+	c.srvMu.Lock()
+	defer c.srvMu.Unlock()
 
 	hosts := wafHosts(cfg.Hosts)
 	current, found, err := c.fetchRouteByID(ctx, wafRouteID)

@@ -15,6 +15,8 @@ import (
 // path (/var/log/caddy/access.log); the host-side path used by the log tailer
 // is a separate concern handled by the caller.
 func (c *Client) ConfigureAccessLogs(ctx context.Context) error {
+	c.srvMu.Lock()
+	defer c.srvMu.Unlock()
 	const loggerName = "http.access.srv0"
 	// Path inside the Caddy container — the bind mount makes this visible on
 	// the host at a different path (e.g. infra/caddy/logs/access.log).

@@ -33,6 +33,8 @@ const dashboardRouteID = "route-dashboard"
 // (and triggering a reload) every 30 seconds.
 func (c *Client) SetDashboardRoute(ctx context.Context, hostname, sslMode string) (err error) {
 	defer func() { metrics.RecordCaddyCall("set_dashboard_route", err) }()
+	c.srvMu.Lock()
+	defer c.srvMu.Unlock()
 
 	// Off means plain HTTP, so the redirect must go too. Left in, it would bounce
 	// the operator to a port that has no certificate for this name — locking them

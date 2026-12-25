@@ -79,6 +79,8 @@ func buildCrowdSecRoute(hosts, exempt []string) caddyRoute {
 // refused too).
 func (c *Client) SyncCrowdSec(ctx context.Context, cfg proxy.CrowdSecConfig) (err error) {
 	defer func() { metrics.RecordCaddyCall("sync_crowdsec", err) }()
+	c.srvMu.Lock()
+	defer c.srvMu.Unlock()
 	// The key is in every config body this sends, and Caddy's refusals quote parts
 	// of what it refused.
 	defer func() {

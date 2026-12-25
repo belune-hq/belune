@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -690,10 +690,40 @@ function usageText(item: ServiceRowItem, metrics: ServiceMetrics | undefined) {
  * Standard column definitions for the project services table. `metricsFor`
  * resolves live metrics per row (applications only); databases have none.
  */
+// The live metrics reach the cells through context, NOT through the column
+// definitions. flexRender renders each `cell` function as a React component, so
+// columns rebuilt on every metrics poll (5s) gave every cell a new component type:
+// React unmounted and remounted the whole row's cells each time. That dropped the
+// action buttons' state mid-request (a pending Stop's spinner vanished and Stop
+// came back) and would close an open Delete confirmation.
+const ServiceMetricsContext = createContext<ProjectMetrics | undefined>(
+  undefined,
+);
+
+function useItemMetrics(item: ServiceRowItem): ServiceMetrics | undefined {
+  const metrics = useContext(ServiceMetricsContext);
+  return item.kind === "application" ? metrics?.[item.data.id] : undefined;
+}
+
+function StatusColumn({ item }: { item: ServiceRowItem }) {
+  return <StatusCell item={item} metrics={useItemMetrics(item)} />;
+}
+
+function EndpointColumn({ item }: { item: ServiceRowItem }) {
+  return <EndpointCell item={item} metrics={useItemMetrics(item)} />;
+}
+
+function CpuColumn({ item }: { item: ServiceRowItem }) {
+  return formatCpuCell(usageText(item, useItemMetrics(item)));
+}
+
+function MemoryColumn({ item }: { item: ServiceRowItem }) {
+  return formatMemoryCell(usageText(item, useItemMetrics(item)));
+}
+
 function buildColumns(
   projectId: string,
   canDelete: boolean,
-  metricsFor: (item: ServiceRowItem) => ServiceMetrics | undefined,
 ): ColumnDef<ServiceRowItem>[] {
   return [
     {
@@ -708,9 +738,7 @@ function buildColumns(
       // table, so Status takes only the room its pills need instead of an equal
       // share; the freed space goes to the name/endpoint columns.
       meta: { className: "w-px", headerClassName: "w-px" },
-      cell: ({ row }) => (
-        <StatusCell item={row.original} metrics={metricsFor(row.original)} />
-      ),
+      cell: ({ row }) => <StatusColumn item={row.original} />,
     },
     {
       id: "endpoint",
@@ -719,9 +747,7 @@ function buildColumns(
         className: "hidden md:table-cell",
         headerClassName: "hidden md:table-cell",
       },
-      cell: ({ row }) => (
-        <EndpointCell item={row.original} metrics={metricsFor(row.original)} />
-      ),
+      cell: ({ row }) => <EndpointColumn item={row.original} />,
     },
     {
       id: "cpu",
@@ -730,9 +756,7 @@ function buildColumns(
         className: "text-text-muted hidden font-mono text-xs md:table-cell",
         headerClassName: "hidden md:table-cell",
       },
-      cell: ({ row }) => {
-        return formatCpuCell(usageText(row.original, metricsFor(row.original)));
-      },
+      cell: ({ row }) => <CpuColumn item={row.original} />,
     },
     {
       id: "memory",
@@ -741,11 +765,7 @@ function buildColumns(
         className: "text-text-muted hidden font-mono text-xs md:table-cell",
         headerClassName: "hidden md:table-cell",
       },
-      cell: ({ row }) => {
-        return formatMemoryCell(
-          usageText(row.original, metricsFor(row.original)),
-        );
-      },
+      cell: ({ row }) => <MemoryColumn item={row.original} />,
     },
     {
       id: "actions",
@@ -776,40 +796,40 @@ export function ServicesTable({
   isLoading?: boolean;
   canDelete: boolean;
 }) {
+  // ⛔ Never add `metrics` here; see ServiceMetricsContext.
   const columns = useMemo(
-    () =>
-      buildColumns(projectId, canDelete, (item) =>
-        item.kind === "application" ? metrics?.[item.data.id] : undefined,
-      ),
-    [projectId, canDelete, metrics],
+    () => buildColumns(projectId, canDelete),
+    [projectId, canDelete],
   );
 
   return (
-    <DataTable
-      columns={columns}
-      data={items}
-      getRowId={(it) => it.data.id}
-      // Only an application with more than one container, or a worker, has anything to
-      // open onto; a database never does.
-      getRowCanExpand={(row) =>
-        row.original.kind === "application" &&
-        hasContainerPanel(metrics?.[row.original.data.id])
-      }
-      renderDetailPanel={({ row }) => {
-        const item = row.original;
-        const m =
-          item.kind === "application" ? metrics?.[item.data.id] : undefined;
-        if (!m) return null;
-        return (
-          <ContainerPanel
-            projectId={projectId}
-            applicationId={item.data.id}
-            metrics={m}
-          />
-        );
-      }}
-      isLoading={isLoading}
-      emptyMessage="No services match the current filters."
-    />
+    <ServiceMetricsContext.Provider value={metrics}>
+      <DataTable
+        columns={columns}
+        data={items}
+        getRowId={(it) => it.data.id}
+        // Only an application with more than one container, or a worker, has anything to
+        // open onto; a database never does.
+        getRowCanExpand={(row) =>
+          row.original.kind === "application" &&
+          hasContainerPanel(metrics?.[row.original.data.id])
+        }
+        renderDetailPanel={({ row }) => {
+          const item = row.original;
+          const m =
+            item.kind === "application" ? metrics?.[item.data.id] : undefined;
+          if (!m) return null;
+          return (
+            <ContainerPanel
+              projectId={projectId}
+              applicationId={item.data.id}
+              metrics={m}
+            />
+          );
+        }}
+        isLoading={isLoading}
+        emptyMessage="No services match the current filters."
+      />
+    </ServiceMetricsContext.Provider>
   );
 }

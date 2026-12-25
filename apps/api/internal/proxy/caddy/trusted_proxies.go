@@ -37,6 +37,8 @@ const serverPath = "/config/apps/http/servers/srv0"
 // the proxy down — it can only fail to apply, which is returned.
 func (c *Client) SyncTrustedProxies(ctx context.Context, cfg proxy.TrustedProxiesConfig) (err error) {
 	defer func() { metrics.RecordCaddyCall("sync_trusted_proxies", err) }()
+	c.srvMu.Lock()
+	defer c.srvMu.Unlock()
 
 	server, err := c.fetchServer(ctx)
 	if err != nil {

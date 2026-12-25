@@ -15,7 +15,6 @@ import (
 
 	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/server"
-	"github.com/belune-hq/belune/internal/service"
 	"github.com/belune-hq/belune/internal/terminal"
 	"github.com/belune-hq/belune/internal/testutil"
 )
@@ -25,10 +24,7 @@ import (
 // this is the only way to see the rows a handler writes.
 func auditedServerURL(t *testing.T) string {
 	t.Helper()
-	auditSvc := service.NewAuditService(env.Queries)
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	go auditSvc.Run(ctx)
+	auditSvc := runAuditService(t)
 
 	srv := server.New(env.Config, env.Pool, env.Queries, env.Asynq, env.Inspector,
 		runtime.NewLocalRuntimes(env.Runtime), env.Proxy, env.Reconciler, env.Redis,

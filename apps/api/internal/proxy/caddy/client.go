@@ -34,6 +34,17 @@ type Client struct {
 	// re-asserts both from DB truth on every pass, which is also how they survive
 	// a Caddy restart.
 	skipMu sync.Mutex
+
+	// srvMu serialises every write under srv0. Most of them read before they
+	// write: AddRoute removes, appends and then rewrites the whole route array
+	// from a fresh read, and ensureServer PATCHes back the entire server object it
+	// just fetched, routes included. Two of these interleaved append one @id twice
+	// (Caddy refuses: "duplicate ID") or write back a stale array, silently
+	// dropping a route the other just added. Adding a domain races the reconciler
+	// for exactly that host, so it happened in practice. Take it in public methods
+	// only; the lower-case helpers assume it is held. Never call one public
+	// method from another while holding it — sync.Mutex is not re-entrant.
+	srvMu sync.Mutex
 	// autoHTTPSSkip: ssl_mode=off — Caddy does no automatic HTTPS at all here.
 	autoHTTPSSkip map[string]struct{}
 	// autoHTTPSSkipCerts: ssl_mode=custom — the operator supplies the certificate,

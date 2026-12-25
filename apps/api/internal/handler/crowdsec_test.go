@@ -21,7 +21,6 @@ import (
 	"github.com/belune-hq/belune/internal/proxy/capability"
 	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/server"
-	"github.com/belune-hq/belune/internal/service"
 	"github.com/belune-hq/belune/internal/terminal"
 	"github.com/belune-hq/belune/internal/testutil"
 )
@@ -110,10 +109,7 @@ func crowdsecFixture(t *testing.T) *csFixture {
 		env.Reconciler.CrowdSec_ = proxy.CrowdSecState{}
 	})
 
-	auditSvc := service.NewAuditService(env.Queries)
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	go auditSvc.Run(ctx)
+	auditSvc := runAuditService(t)
 
 	f := &csFixture{t: t, cli: newCscli()}
 	f.svc = crowdsec.NewService(env.Queries, crowdsec.NewController(f.cli), env.Config.Keyring, auditSvc)

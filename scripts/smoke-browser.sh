@@ -88,10 +88,16 @@ cleanup() {
   # ways nobody predicted, and v0.2.8's one red run was an unexplained 500 from
   # POST /domains that this would have answered. Tailed, because a BuildKit log
   # is long and the answer is near the end.
+  #
+  # Belune's own log is kept WHOLE as well. It logs every request, so over a
+  # full run the tail is all late GETs: v0.3.14's 500 from POST /domains was
+  # already gone from stack-logs.txt when anyone looked.
   if [[ $code -ne 0 && "${KEEP:-0}" != "1" ]]; then
     mkdir -p apps/web/test-results
     "${COMPOSE[@]}" logs --no-color --timestamps --tail=2000 \
       > apps/web/test-results/stack-logs.txt 2>&1 || true
+    "${COMPOSE[@]}" logs --no-color --timestamps belune \
+      > apps/web/test-results/belune-log.txt 2>&1 || true
   fi
   if [[ "${KEEP:-0}" == "1" ]]; then
     info "KEEP=1 — leaving the stack up. Tear down with:"

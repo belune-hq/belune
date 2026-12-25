@@ -21,7 +21,7 @@
     "@codemirror/lang-json": "^6.0.2",
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.3",
+    "@codemirror/view": "^6.44.4",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@icons-pack/react-simple-icons": "^13.16.0",
@@ -51,7 +51,7 @@
     "uplot-react": "^1.2.4",
     "xterm": "^5.3.0",
     "zod": "^3.25.76",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

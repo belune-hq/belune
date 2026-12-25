@@ -25,7 +25,6 @@ const CAPABILITIES = [
   ],
   ["NET_RAW", "Send raw packets, such as ping or packet capture"],
   ["NET_BIND_SERVICE", "Listen on ports below 1024 without being root"],
-  ["SYS_TIME", "Change the server's clock, for every application on it"],
   ["SYS_NICE", "Raise process and I/O priority"],
   ["IPC_LOCK", "Lock memory so it is never swapped out"],
 ] as const;

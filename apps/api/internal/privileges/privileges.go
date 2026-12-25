@@ -14,11 +14,22 @@ import (
 const TunDevice = "/dev/net/tun"
 
 // Capabilities is the allowlist, sorted.
-var Capabilities = []string{"IPC_LOCK", "NET_ADMIN", "NET_BIND_SERVICE", "NET_RAW", "SYS_NICE", "SYS_TIME"}
+var Capabilities = []string{"IPC_LOCK", "NET_ADMIN", "NET_BIND_SERVICE", "NET_RAW", "SYS_NICE"}
 
-// escapes are refused by name, with the reason, so nobody reads the refusal as an
-// oversight in the allowlist.
-var escapes = []string{"ALL", "DAC_READ_SEARCH", "SYS_ADMIN", "SYS_MODULE", "SYS_PTRACE", "SYS_RAWIO"}
+const escapeReason = "it can be used to escape the container"
+
+// refused names get their own reason, so nobody reads the refusal as an oversight
+// in the allowlist.
+var refused = map[string]string{
+	"ALL":             escapeReason,
+	"DAC_READ_SEARCH": escapeReason,
+	"SYS_ADMIN":       escapeReason,
+	"SYS_MODULE":      escapeReason,
+	"SYS_PTRACE":      escapeReason,
+	"SYS_RAWIO":       escapeReason,
+	// Not an escape: the clock is not namespaced, so one container sets it for all.
+	"SYS_TIME": "it changes the clock for the whole server, not just this application",
+}
 
 // NormaliseCapabilities upper-cases, strips a leading CAP_, de-duplicates and sorts,
 // and refuses anything outside the allowlist, naming every bad entry at once.
@@ -30,8 +41,8 @@ func NormaliseCapabilities(in []string) ([]string, error) {
 		switch {
 		case slices.Contains(Capabilities, c):
 			out = append(out, c)
-		case slices.Contains(escapes, c):
-			errs = append(errs, fmt.Errorf("%s is refused: it can be used to escape the container", c))
+		case refused[c] != "":
+			errs = append(errs, fmt.Errorf("%s is refused: %s", c, refused[c]))
 		default:
 			errs = append(errs, fmt.Errorf("%q is not an allowed capability (allowed: %s)", raw, strings.Join(Capabilities, ", ")))
 		}

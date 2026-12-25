@@ -22,6 +22,18 @@ func TestNormaliseCapabilities(t *testing.T) {
 	assert.NotNil(t, got)
 }
 
+func TestNormaliseCapabilities_SysTimeIsRefused(t *testing.T) {
+	for _, in := range []string{"SYS_TIME", "cap_sys_time"} {
+		_, err := NormaliseCapabilities([]string{in})
+		require.Error(t, err, in)
+		assert.Equal(t, "SYS_TIME is refused: it changes the clock for the whole server, not just this application", err.Error())
+	}
+
+	_, err := NormaliseCapabilities([]string{"CHOWN"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "(allowed: IPC_LOCK, NET_ADMIN, NET_BIND_SERVICE, NET_RAW, SYS_NICE)")
+}
+
 func TestDevices(t *testing.T) {
 	got, err := NormaliseDevices([]string{TunDevice, TunDevice})
 	require.NoError(t, err)

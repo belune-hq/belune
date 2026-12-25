@@ -2,6 +2,10 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { queryKeys } from "./query-keys";
 import * as applicationsApi from "@/lib/api/applications";
+import {
+  clearLifecycleProgress,
+  markLifecycleInProgress,
+} from "./use-lifecycle-progress";
 
 export function useApplications(projectId: string) {
   return useQuery({
@@ -211,15 +215,20 @@ export function useStopApplication(projectId: string, applicationId: string) {
     // list query, isPending flips false while the list still shows the old
     // status, briefly rendering the wrong action buttons (e.g. Stop/Restart
     // flashing between the spinner and Start when stopping).
-    onSuccess: () =>
-      Promise.all([
+    onMutate: () => clearLifecycleProgress(applicationId),
+    onSuccess: (result) => {
+      // 202: the server is still at it. Keep the row busy until the status
+      // reaches the target (see use-lifecycle-progress).
+      if (result.inProgress) markLifecycleInProgress(applicationId, "stop");
+      return Promise.all([
         qc.invalidateQueries({
           queryKey: queryKeys.applications.detail(projectId, applicationId),
         }),
         qc.invalidateQueries({
           queryKey: queryKeys.applications.all(projectId),
         }),
-      ]),
+      ]);
+    },
     onError: (error) => toast.error(error.message),
   });
 }
@@ -234,15 +243,20 @@ export function useStartApplication(projectId: string, applicationId: string) {
     // list query, isPending flips false while the list still shows the old
     // status, briefly rendering the wrong action buttons (e.g. Stop/Restart
     // flashing between the spinner and Start when stopping).
-    onSuccess: () =>
-      Promise.all([
+    onMutate: () => clearLifecycleProgress(applicationId),
+    onSuccess: (result) => {
+      // 202: the server is still at it. Keep the row busy until the status
+      // reaches the target (see use-lifecycle-progress).
+      if (result.inProgress) markLifecycleInProgress(applicationId, "start");
+      return Promise.all([
         qc.invalidateQueries({
           queryKey: queryKeys.applications.detail(projectId, applicationId),
         }),
         qc.invalidateQueries({
           queryKey: queryKeys.applications.all(projectId),
         }),
-      ]),
+      ]);
+    },
     onError: (error) => toast.error(error.message),
   });
 }

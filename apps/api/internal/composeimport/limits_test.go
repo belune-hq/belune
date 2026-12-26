@@ -90,11 +90,13 @@ func TestExpansionLimits(t *testing.T) {
 			}
 			return files
 		}()},
-		"port range":             {Compose: service + "    ports: [\"1-65535:1-65535\"]\n"},
-		"port range variable":    {Compose: service + "    ports: [\"${R}\"]\n", Env: "R=1-65535"},
-		"many ranges":            {Compose: service + "    ports:\n" + strings.Repeat("      - 3000-3999\n", 50)},
-		"ranges through extends": {Compose: "services:\n  base: {image: a/b:1, ports: [\"1000-1600\"]}\n  x: {extends: base}\n"},
-		"volumes":                {Compose: service + "    volumes:\n" + strings.Repeat("      - /d\n", 5000)},
+		"name normalised to ports": {Compose: "name: '1-!65535'\n" + service + "    ports: ['${COMPOSE_PROJECT_NAME}']\n"},
+		"jobs":                     {Compose: service + "jobs:\n  j: {image: a/b:1, ports: ['1-65535']}\n"},
+		"port range":               {Compose: service + "    ports: [\"1-65535:1-65535\"]\n"},
+		"port range variable":      {Compose: service + "    ports: [\"${R}\"]\n", Env: "R=1-65535"},
+		"many ranges":              {Compose: service + "    ports:\n" + strings.Repeat("      - 3000-3999\n", 50)},
+		"ranges through extends":   {Compose: "services:\n  base: {image: a/b:1, ports: [\"1000-1600\"]}\n  x: {extends: base}\n"},
+		"volumes":                  {Compose: service + "    volumes:\n" + strings.Repeat("      - /d\n", 5000)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var before, after runtime.MemStats

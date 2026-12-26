@@ -106,19 +106,20 @@ func Load(ctx context.Context, in Input) (project *types.Project, err error) {
 		name, explicit = n, true
 	}
 
-	// The loader adds this variable itself, so the checks must see the same value:
-	// a project name such as `1-65535` is also a port range.
-	effective := env.Clone()
-	effective[projectNameE] = name
 	if !explicit {
 		for _, doc := range docs {
-			if s, ok := doc["name"].(string); ok {
-				if expanded, err := b.substitute(s, template.Mapping(env.Resolve)); err == nil && expanded != "" {
-					effective[projectNameE] = expanded
+			if raw, ok := doc["name"].(string); ok {
+				expanded, err := b.substitute(raw, template.Mapping(env.Resolve))
+				if n := loader.NormalizeProjectName(expanded); err == nil && n != "" {
+					name = n
 				}
 			}
 		}
 	}
+	// The name is settled here and handed to the loader, so the limits are checked
+	// against the exact value it interpolates: `1-65535` is also a port range.
+	effective := env.Clone()
+	effective[projectNameE] = name
 	if err := checkExpansion(docs, effective); err != nil {
 		return nil, err
 	}
@@ -143,7 +144,7 @@ func Load(ctx context.Context, in Input) (project *types.Project, err error) {
 		o.ResolvePaths = false          // and so "~" is never the server's home
 		o.Profiles = in.Profiles
 		o.ResourceLoaders = []loader.ResourceLoader{refuseLoader{}}
-		o.SetProjectName(name, explicit)
+		o.SetProjectName(name, true)
 		o.Interpolate.Substitute = b.substitute
 	})
 	if b.exceeded {
@@ -217,6 +218,10 @@ func refuseOtherFiles(compose string) ([]map[string]any, error) {
 		}
 		if _, ok := doc["include"]; ok {
 			return nil, inputErrorf("`include` is not supported: paste one file that holds every service")
+		}
+		// compose-go loads jobs like services, ports and all.
+		if _, ok := doc["jobs"]; ok {
+			return nil, inputErrorf("the top-level `jobs` section is not supported")
 		}
 		services, _ := doc["services"].(map[string]any)
 		for _, name := range slices.Sorted(maps.Keys(services)) {

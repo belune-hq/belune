@@ -216,12 +216,6 @@ func (pl *planner) projectItems() {
 			name, strings.Join(s.Profiles, ", "))
 	}
 	for _, doc := range pl.raw {
-		if _, ok := doc["jobs"]; ok {
-			pl.refuse("", "jobs", "the top-level `jobs` section is not supported")
-			break
-		}
-	}
-	for _, doc := range pl.raw {
 		if _, ok := doc["models"]; ok {
 			pl.warn("", "models", "`models` is not supported and is ignored")
 			break

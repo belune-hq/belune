@@ -172,12 +172,13 @@ func registerApplicationActionTools(srv *mcp.Server, d Deps) {
 		// type and build_type are not updatable, so they come from the stored
 		// row; the messages are written to say what to do next.
 		if err := service.ValidateSource(service.SourceFields{
-			Type:              current.Type,
-			BuildType:         current.BuildType,
-			BuildTypeOverride: p.BuildTypeOverride,
-			DockerfilePath:    p.DockerfilePath,
-			SourceRepo:        p.SourceRepo,
-			SourceImage:       p.SourceImage,
+			PreviousSourceRepo: current.SourceRepo.String,
+			Type:               current.Type,
+			BuildType:          current.BuildType,
+			BuildTypeOverride:  p.BuildTypeOverride,
+			DockerfilePath:     p.DockerfilePath,
+			SourceRepo:         p.SourceRepo,
+			SourceImage:        p.SourceImage,
 		}); err != nil {
 			return nil, nil, err
 		}

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -46,40 +48,51 @@ func (p *AliasPolicy) Supported(ctx context.Context, rt runtime.ContainerRuntime
 	return netalias.Supported(version), nil
 }
 
-// Reserved are the bare hosts Belune dials, from its configuration and from the
-// database, less those answered on its own network: gateway priority makes sure
-// the API and Caddy resolve those there first. The exempt set is read from
-// Docker, so an external database at a bare name is still reserved.
-func (p *AliasPolicy) Reserved(ctx context.Context, rt runtime.ContainerRuntime) ([]string, error) {
+// Reserved are the bare hosts of every address Belune or Caddy dials, from the
+// configuration and the database. Nothing is taken off for being on Belune's own
+// network: with that container down, the lookup falls through to a project's.
+func (p *AliasPolicy) Reserved(ctx context.Context) ([]string, error) {
 	addresses, err := p.dialed(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var exempt []string
-	if p.cfg.APIContainerName != "" {
-		slugs, err := p.queries.ListAllProjectSlugs(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("listing projects: %w", err)
-		}
-		projectNetworks := map[string]bool{}
-		for _, slug := range slugs {
-			projectNetworks[naming.ProjectNetworkName(slug)] = true
-		}
-		exempt, err = rt.NetworkPeerNames(ctx, p.cfg.APIContainerName, func(network string) bool {
-			return projectNetworks[network]
-		})
-		if err != nil {
-			return nil, fmt.Errorf("listing Belune's own network: %w", err)
-		}
-	}
 	var reserved []string
 	for _, address := range addresses {
-		if host := netalias.BareHost(address); host != "" && !slices.Contains(exempt, host) {
+		if host := netalias.BareHost(address); host != "" {
 			reserved = append(reserved, host)
 		}
 	}
 	slices.Sort(reserved)
 	return slices.Compact(reserved), nil
+}
+
+// CheckAddress refuses to store an address that would have Belune dial a name
+// an application or database already answers to. old are the addresses being
+// replaced: a host already stored is left alone, so that old rows stay editable.
+func (p *AliasPolicy) CheckAddress(ctx context.Context, old, updated []string) error {
+	var known []string
+	for _, address := range old {
+		known = append(known, netalias.BareHost(address))
+	}
+	for _, address := range updated {
+		host := netalias.BareHost(address)
+		if host == "" || slices.Contains(known, host) {
+			continue
+		}
+		isApplication, err := p.queries.FindNetworkAliasOwnerKind(ctx, host)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return failed("failed to check the network aliases", err)
+		}
+		owner := "a database's"
+		if isApplication {
+			owner = "an application's"
+		}
+		return badRequest(fmt.Sprintf("`%s` is %s network alias; Belune reaches applications by their domain or slug", host, owner))
+	}
+	return nil
 }
 
 // dialed lists every address Belune is configured to connect to.
@@ -111,17 +124,25 @@ func (p *AliasPolicy) dialed(ctx context.Context) ([]string, error) {
 		if err != nil {
 			continue // it cannot be sent to either
 		}
-		var fields map[string]any
-		if json.Unmarshal(raw, &fields) != nil {
-			continue
-		}
-		for key, value := range fields {
-			if s, ok := value.(string); ok && (strings.Contains(key, "url") || strings.Contains(key, "host")) {
-				out = append(out, s)
-			}
-		}
+		out = append(out, ChannelAddresses(raw)...)
 	}
 	return out, nil
+}
+
+// ChannelAddresses are the fields of a notification channel's config that
+// Belune connects to.
+func ChannelAddresses(config []byte) []string {
+	var fields map[string]any
+	if json.Unmarshal(config, &fields) != nil {
+		return nil
+	}
+	var out []string
+	for key, value := range fields {
+		if s, ok := value.(string); ok && (strings.Contains(key, "url") || strings.Contains(key, "host")) {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // SecurePlatform makes sure Belune's own containers are on network below their
@@ -157,7 +178,7 @@ func (p *AliasPolicy) settable(ctx context.Context, rt runtime.ContainerRuntime,
 	if !supported {
 		return badRequest(AliasesUnsupported)
 	}
-	reserved, err := p.Reserved(ctx, rt)
+	reserved, err := p.Reserved(ctx)
 	if err != nil {
 		return failed("failed to check the names Belune connects to", err)
 	}
@@ -195,6 +216,9 @@ func (p *AliasPolicy) claim(ctx context.Context, q *generated.Queries, rt runtim
 	} else if holder != "" {
 		return conflict(fmt.Sprintf("%q is already the network alias of %s in this project", alias, holder))
 	}
+	if err := stillAnswered(ctx, q, rt, projectID, owner, alias); err != nil {
+		return err
+	}
 	var err error
 	if owner.application.Valid {
 		err = q.SetApplicationNetworkAlias(ctx, generated.SetApplicationNetworkAliasParams{ProjectID: projectID, Alias: alias, ApplicationID: owner.application})
@@ -207,6 +231,45 @@ func (p *AliasPolicy) claim(ctx context.Context, q *generated.Queries, rt runtim
 	}
 	if err != nil {
 		return failed("failed to save the network alias", err)
+	}
+	return nil
+}
+
+// stillAnswered refuses a name that a container other than the owner's still
+// carries: one whose alias was changed or cleared and could not be re-attached.
+// It would share the name's traffic. Docker, not the table, is the truth here.
+func stillAnswered(ctx context.Context, q *generated.Queries, rt runtime.ContainerRuntime, projectID pgtype.UUID, owner aliasOwner, alias string) error {
+	project, err := q.GetProject(ctx, projectID)
+	if err != nil {
+		return failed("failed to read the project", err)
+	}
+	holders, err := rt.NetworkAliasHolders(ctx, naming.ProjectNetworkName(project.Slug), alias)
+	if err != nil {
+		return failed("failed to check which containers answer to the alias", err)
+	}
+	if len(holders) == 0 {
+		return nil
+	}
+	var own []string
+	if owner.database.Valid {
+		db, err := q.GetDatabase(ctx, owner.database)
+		if err != nil {
+			return failed("failed to read the database", err)
+		}
+		own = []string{db.Slug}
+	} else {
+		instances, err := q.ListInstancesByApplication(ctx, owner.application)
+		if err != nil {
+			return failed("failed to list the application's containers", err)
+		}
+		for _, instance := range instances {
+			own = append(own, instance.ContainerName)
+		}
+	}
+	for _, holder := range holders {
+		if !slices.Contains(own, holder) {
+			return conflict(fmt.Sprintf("%q is still answered by the container %s; redeploy it, then try again", alias, holder))
+		}
 	}
 	return nil
 }
@@ -236,8 +299,8 @@ func aliasHolder(ctx context.Context, q *generated.Queries, projectID pgtype.UUI
 func (s *ApplicationService) SetAliasPolicy(p *AliasPolicy) { s.aliases = p }
 
 // SetNetworkAlias sets the extra name an application answers to on its project
-// network, or clears it when alias is "". It takes effect at the next deploy.
-// Member-level; see change_errors.go.
+// network, or clears it when alias is "". ApplyNetworkAlias then puts it on the
+// running containers. Member-level; see change_errors.go.
 func (s *ApplicationService) SetNetworkAlias(ctx context.Context, q *generated.Queries, appID pgtype.UUID, alias string) error {
 	app, err := s.TargetApplication(ctx, q, appID, ChangeNetworkAlias)
 	if err != nil {
@@ -253,6 +316,81 @@ func (s *ApplicationService) SetNetworkAlias(ctx context.Context, q *generated.Q
 		}
 	}
 	return s.aliases.claim(ctx, q, rt, app.ProjectID, aliasOwner{application: appID}, alias)
+}
+
+// One apply at a time, each reading the stored alias: the last save wins.
+var aliasApply sync.Mutex
+
+// Re-attaching a container outlives any request.
+const aliasStepTimeout = 10 * time.Second
+
+// ApplyNetworkAlias re-attaches an application's containers with its stored
+// alias, which drops their open connections on the project network once. Only
+// routable containers answer to it. previous is the alias being replaced.
+func (s *ApplicationService) ApplyNetworkAlias(ctx context.Context, appID pgtype.UUID, previous string) error {
+	aliasApply.Lock()
+	defer aliasApply.Unlock()
+
+	app, err := s.queries.GetApplication(ctx, appID)
+	if err != nil {
+		return err
+	}
+	project, err := s.queries.GetProject(ctx, app.ProjectID)
+	if err != nil {
+		return err
+	}
+	rt, err := RuntimeForProject(ctx, s.queries, s.runtimes, app.ProjectID)
+	if err != nil {
+		return err
+	}
+	// Below Docker 28 no alias is ever live, so there is nothing to add or remove.
+	if supported, err := s.aliases.Supported(ctx, rt); err != nil || !supported {
+		return err
+	}
+	network := naming.ProjectNetworkName(project.Slug)
+	var names []string
+	alias, err := s.queries.GetApplicationNetworkAlias(ctx, appID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+	case err != nil:
+		return err
+	default:
+		if err := s.aliases.Usable(ctx, rt, network, alias); err != nil {
+			return err
+		}
+		names = []string{alias}
+	}
+	instances, err := s.queries.ListInstancesWithProcessTypeByApplication(ctx, appID)
+	if err != nil {
+		return err
+	}
+	var containers []string
+	for _, instance := range instances {
+		if instance.ProcessTypeRoutable {
+			containers = append(containers, instance.ContainerName)
+		}
+	}
+	// Also any container still on the old name that no instance row lists, such
+	// as one a rolling deploy has not removed yet.
+	if previous != "" && previous != alias {
+		stale, err := rt.NetworkAliasHolders(ctx, network, previous)
+		if err != nil {
+			return err
+		}
+		for _, name := range stale {
+			if !slices.Contains(containers, name) {
+				containers = append(containers, name)
+			}
+		}
+	}
+	// Every container is tried: one failure must not leave the rest on the old name.
+	var failures []error
+	for _, container := range containers {
+		step, cancel := context.WithTimeout(ctx, aliasStepTimeout)
+		failures = append(failures, rt.SetNetworkAliases(step, container, network, names))
+		cancel()
+	}
+	return errors.Join(failures...)
 }
 
 // SetAliasPolicy lets the service set network aliases.
@@ -278,6 +416,9 @@ func (s *DatabaseService) SetNetworkAlias(ctx context.Context, q *generated.Quer
 // which drops its open connections once. A database with no container gets the
 // alias when one is created.
 func (s *DatabaseService) ApplyNetworkAlias(ctx context.Context, databaseID pgtype.UUID) error {
+	aliasApply.Lock()
+	defer aliasApply.Unlock()
+
 	db, err := s.queries.GetDatabase(ctx, databaseID)
 	if err != nil {
 		return err
@@ -307,5 +448,7 @@ func (s *DatabaseService) ApplyNetworkAlias(ctx context.Context, databaseID pgty
 		}
 		names = []string{alias}
 	}
-	return rt.SetNetworkAliases(ctx, db.Slug, network, names)
+	step, cancel := context.WithTimeout(ctx, aliasStepTimeout)
+	defer cancel()
+	return rt.SetNetworkAliases(step, db.Slug, network, names)
 }

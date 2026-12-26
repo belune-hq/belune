@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -158,6 +159,10 @@ func (h *Handler) CreateNotificationChannel(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	if !h.addressAllowed(w, r, nil, service.ChannelAddresses(req.toSaveParams().Config)...) {
+		return
+	}
+
 	ch, err := h.notifyChannelSvc.Create(r.Context(), middleware.UserIDFromContext(r.Context()), req.toSaveParams())
 	if err != nil {
 		writeChannelError(w, r, err)
@@ -188,6 +193,13 @@ func (h *Handler) UpdateNotificationChannel(w http.ResponseWriter, r *http.Reque
 	if strings.TrimSpace(req.Name) == "" {
 		writeError(w, http.StatusBadRequest, "name is required")
 		return
+	}
+
+	// A field left blank keeps its stored value, so only what was sent can be new.
+	if updated := service.ChannelAddresses(req.toSaveParams().Config); len(updated) > 0 {
+		if !h.addressAllowed(w, r, h.storedChannelAddresses(r.Context(), id), updated...) {
+			return
+		}
 	}
 
 	ch, err := h.notifyChannelSvc.Update(r.Context(), id, req.toSaveParams())
@@ -344,4 +356,18 @@ func writeChannelError(w http.ResponseWriter, r *http.Request, err error) {
 	default:
 		writeServerError(w, r, "failed to save notification channel", err)
 	}
+}
+
+// storedChannelAddresses are the addresses a channel already dials; none if it
+// cannot be read, which the update then reports.
+func (h *Handler) storedChannelAddresses(ctx context.Context, id pgtype.UUID) []string {
+	channel, err := h.queries.GetNotificationChannel(ctx, id)
+	if err != nil {
+		return nil
+	}
+	config, err := h.cfg.Keyring.Decrypt(channel.ConfigEncrypted)
+	if err != nil {
+		return nil
+	}
+	return service.ChannelAddresses(config)
 }

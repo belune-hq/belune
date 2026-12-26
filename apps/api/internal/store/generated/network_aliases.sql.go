@@ -29,6 +29,20 @@ func (q *Queries) DeleteDatabaseNetworkAlias(ctx context.Context, databaseID pgt
 	return err
 }
 
+const findNetworkAliasOwnerKind = `-- name: FindNetworkAliasOwnerKind :one
+SELECT (application_id IS NOT NULL)::bool AS is_application
+FROM project_network_aliases WHERE alias = $1 LIMIT 1
+`
+
+// Every alias in a project with the name of what holds it.
+// Whether any project's alias of this name is an application's.
+func (q *Queries) FindNetworkAliasOwnerKind(ctx context.Context, alias string) (bool, error) {
+	row := q.db.QueryRow(ctx, findNetworkAliasOwnerKind, alias)
+	var is_application bool
+	err := row.Scan(&is_application)
+	return is_application, err
+}
+
 const getApplicationNetworkAlias = `-- name: GetApplicationNetworkAlias :one
 SELECT alias FROM project_network_aliases WHERE application_id = $1
 `
@@ -51,30 +65,6 @@ func (q *Queries) GetDatabaseNetworkAlias(ctx context.Context, databaseID pgtype
 	return alias, err
 }
 
-const listAllProjectSlugs = `-- name: ListAllProjectSlugs :many
-SELECT slug FROM projects
-`
-
-func (q *Queries) ListAllProjectSlugs(ctx context.Context) ([]string, error) {
-	rows, err := q.db.Query(ctx, listAllProjectSlugs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var slug string
-		if err := rows.Scan(&slug); err != nil {
-			return nil, err
-		}
-		items = append(items, slug)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listProjectNetworkAliases = `-- name: ListProjectNetworkAliases :many
 SELECT n.alias, n.application_id, n.database_id,
        COALESCE(a.name, d.name, '')::text AS holder_name
@@ -92,7 +82,6 @@ type ListProjectNetworkAliasesRow struct {
 	HolderName    string      `json:"holder_name"`
 }
 
-// Every alias in a project with the name of what holds it.
 func (q *Queries) ListProjectNetworkAliases(ctx context.Context, projectID pgtype.UUID) ([]ListProjectNetworkAliasesRow, error) {
 	rows, err := q.db.Query(ctx, listProjectNetworkAliases, projectID)
 	if err != nil {

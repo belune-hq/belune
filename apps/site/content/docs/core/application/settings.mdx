@@ -203,14 +203,15 @@ application's network. See [Network Sharing](/docs/core/application/network-shar
 
 Inside a project, an application is reached by its slug. A **network alias** gives it a second, short name, so that other applications and databases in the project can reach it as `api` or `db`, the way services do in a Compose file.
 
-Set it under **Network Alias** on an application's or a database's settings. An application's alias applies from its next deploy, and only its routable containers answer to it. A database's applies straight away, which drops its open connections once.
+Set it under **Network Alias** on an application's or a database's settings. A change applies straight away, which drops the open connections of the containers concerned once. Only an application's routable containers answer to its alias. A changed or cleared alias becomes free for another application once no container answers to it any more.
 
 An alias:
 
 - is 1 to 63 lowercase letters, digits, `-` or `_`, starting and ending with a letter or digit;
 - is unique within its project, across applications and databases;
 - cannot contain an 8-character hexadecimal segment, which Belune's own container names use;
-- cannot be `localhost`, or a single-word hostname that Belune itself is configured to connect to, such as `minio` in a backup destination at `http://minio:9000`.
+- cannot be `localhost`;
+- cannot be a single-word hostname that Belune itself is configured to connect to, such as `minio` in a backup destination at `http://minio:9000`. On a standard install this includes `postgres`, `redis`, `buildkit`, `caddy`, `crowdsec` and `belune`.
 
 Preview deployments and applications running [inside another's network](/docs/core/application/network-sharing) have none.
 
@@ -219,7 +220,9 @@ Preview deployments and applications running [inside another's network](/docs/co
   and stored ones are not applied.
 </Callout>
 
-In Belune's own settings, such as a backup destination or a webhook, reach an application by its domain or slug, never by its alias.
+In Belune's own settings, such as a backup destination or a webhook, reach an application by its domain or slug, never by its alias. Saving an address whose hostname is an alias is refused.
+
+A repository URL cannot use a single-word hostname either. To build from a Git server running in Belune, use its domain or its slug.
 
 ## Run Mode and Dependencies
 

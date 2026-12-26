@@ -115,7 +115,7 @@ function AliasForm({
                 to inside its project, such as a Compose service name. Unique
                 within the project.{" "}
                 {owner === "applications"
-                  ? "Only the routable containers get it, from the next deploy."
+                  ? "Only the routable containers get it. Applied straight away; their open connections are dropped once."
                   : "Applied straight away; open connections to the database are dropped once."}
               </p>
               {!data.supported && (

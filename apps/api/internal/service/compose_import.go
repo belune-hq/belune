@@ -77,7 +77,7 @@ func (s *ApplicationService) ComposeFacts(ctx context.Context, projectID pgtype.
 	if f.AliasesSupported, err = s.aliases.Supported(ctx, rt); err != nil {
 		return f, fmt.Errorf("%w: %w", ErrDockerProbe, err)
 	}
-	if f.ReservedAliases, err = s.aliases.Reserved(ctx, rt); err != nil {
+	if f.ReservedAliases, err = s.aliases.Reserved(ctx); err != nil {
 		return f, fmt.Errorf("%w: %w", ErrDockerProbe, err)
 	}
 

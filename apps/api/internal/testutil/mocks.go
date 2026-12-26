@@ -76,7 +76,7 @@ type MockContainerRuntime struct {
 	NetworkAttachCalls []string
 	ConnectNetworkErr  error
 	SetAliasCalls      []string
-	PeerNames          []string
+	AliasHolders       map[string][]string
 	// DaemonAPIVersion_ is what DaemonAPIVersion reports; empty means current.
 	DaemonAPIVersion_ string
 	// InspectVolumeErr, when set, fails every InspectVolume.
@@ -354,9 +354,9 @@ func (m *MockContainerRuntime) SetNetworkAliases(_ context.Context, container, n
 	return nil
 }
 
-// NetworkPeerNames reports PeerNames.
-func (m *MockContainerRuntime) NetworkPeerNames(_ context.Context, _ string, _ func(string) bool) ([]string, error) {
-	return m.PeerNames, nil
+// NetworkAliasHolders reports AliasHolders for the alias.
+func (m *MockContainerRuntime) NetworkAliasHolders(_ context.Context, _, alias string) ([]string, error) {
+	return m.AliasHolders[alias], nil
 }
 func (m *MockContainerRuntime) CreateVolume(_ context.Context, _ string) error      { return nil }
 func (m *MockContainerRuntime) CreateCacheVolume(_ context.Context, _ string) error { return nil }

@@ -19,6 +19,10 @@ var (
 	mintedID = regexp.MustCompile(`(^|-)[0-9a-f]{8}(-|$)`)
 )
 
+// Minted reports whether name carries the ID segment Belune's own names do, which
+// no alias may.
+func Minted(name string) bool { return mintedID.MatchString(name) }
+
 // Validate reports why alias cannot be used. reserved holds the bare hosts of
 // URLs Belune is configured to dial.
 func Validate(alias string, reserved []string) error {

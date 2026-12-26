@@ -112,7 +112,7 @@ jobs:
       # containers look up (that depends on the daemon's DNS order across two
       # networks), and the exec command form must keep an image's ENTRYPOINT.
       - name: Test network aliases and exec-form commands against the real daemon
-        run: go test -count=1 -timeout=600s -tags integration_docker -run '^Test(NetworkAlias(Cannot|Reattaches|Resolves)|ExecForm)' ./internal/runtime/docker/
+        run: go test -count=1 -timeout=600s -tags integration_docker -run '^Test(NetworkAlias(Cannot|Reattaches|Resolves|Moves)|ExecForm)' ./internal/runtime/docker/
 
       # Regenerates the OpenAPI spec and its site pages, then fails if that
       # changes anything already committed — the freshness check this generator

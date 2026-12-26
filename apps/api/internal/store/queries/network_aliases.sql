@@ -5,6 +5,11 @@ SELECT alias FROM project_network_aliases WHERE application_id = $1;
 SELECT alias FROM project_network_aliases WHERE database_id = $1;
 
 -- Every alias in a project with the name of what holds it.
+-- Whether any project's alias of this name is an application's.
+-- name: FindNetworkAliasOwnerKind :one
+SELECT (application_id IS NOT NULL)::bool AS is_application
+FROM project_network_aliases WHERE alias = $1 LIMIT 1;
+
 -- name: ListProjectNetworkAliases :many
 SELECT n.alias, n.application_id, n.database_id,
        COALESCE(a.name, d.name, '')::text AS holder_name
@@ -29,9 +34,6 @@ DELETE FROM project_network_aliases WHERE application_id = $1;
 
 -- name: DeleteDatabaseNetworkAlias :exec
 DELETE FROM project_network_aliases WHERE database_id = $1;
-
--- name: ListAllProjectSlugs :many
-SELECT slug FROM projects;
 
 -- Every address stored in the database that Belune itself connects to. An alias
 -- may not equal a bare host among them. Notification channels are encrypted and

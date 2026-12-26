@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -115,12 +114,25 @@ func (h *Handler) UpdateApplicationNetworkAlias(w http.ResponseWriter, r *http.R
 		writeError(w, http.StatusBadRequest, badNetworkAliasBody)
 		return
 	}
+	previous, err := h.queries.GetApplicationNetworkAlias(ctx, id)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		writeServerError(w, r, "failed to read the network alias", err)
+		return
+	}
 	if err := h.appService.SetNetworkAlias(ctx, h.queries, id, alias); err != nil {
 		writeChangeError(w, r, err, "failed to update the network alias")
 		return
 	}
-	h.markConfigChanged(ctx, id)
 	h.audit(r, "application.network_alias.update", "application", applicationID, map[string]any{"alias": alias})
+
+	// Detached: a re-attach cancelled half way would leave a container off its
+	// network. Each step has its own deadline.
+	if err := h.appService.ApplyNetworkAlias(context.WithoutCancel(ctx), id, previous); err != nil {
+		slog.Warn("could not apply the network alias to the running containers", "application_id", applicationID, "error", err)
+		h.markConfigChanged(ctx, id)
+		writeError(w, http.StatusBadGateway, "the alias was saved but could not be applied to every running container; redeploy the application to apply it")
+		return
+	}
 	stored, err := h.queries.GetApplicationNetworkAlias(ctx, id)
 	out, err := h.networkAlias(ctx, app.ProjectID, stored, err)
 	if err != nil {
@@ -183,9 +195,7 @@ func (h *Handler) UpdateDatabaseNetworkAlias(w http.ResponseWriter, r *http.Requ
 
 	// Detached: a re-attach cancelled half way would leave the database off its
 	// network.
-	applyCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 12*time.Second)
-	defer cancel()
-	if err := h.dbService.ApplyNetworkAlias(applyCtx, id); err != nil {
+	if err := h.dbService.ApplyNetworkAlias(context.WithoutCancel(ctx), id); err != nil {
 		slog.Warn("could not apply the network alias to the running database", "database_id", databaseID, "error", err)
 		writeError(w, http.StatusBadGateway, "the alias was saved but could not be applied to the running database; it applies when the database is next recreated")
 		return
@@ -203,4 +213,14 @@ func (h *Handler) UpdateDatabaseNetworkAlias(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// addressAllowed refuses to store an address whose bare host is a live network
+// alias. old are the addresses it replaces. It writes the response on refusal.
+func (h *Handler) addressAllowed(w http.ResponseWriter, r *http.Request, old []string, updated ...string) bool {
+	if err := h.aliasPolicy.CheckAddress(r.Context(), old, updated); err != nil {
+		writeChangeError(w, r, err, "failed to check the network aliases")
+		return false
+	}
+	return true
 }

@@ -22,8 +22,8 @@ export function useUpdateNetworkAlias(
   return useMutation({
     mutationFn: (alias: string | null) =>
       api.updateNetworkAlias(projectId, owner, id, alias),
-    // An application's alias stamps the config-changed marker, read from its
-    // detail.
+    // An application's alias that could not be applied stamps the config-changed
+    // marker, read from its detail.
     onSettled: () =>
       Promise.all([
         qc.invalidateQueries({

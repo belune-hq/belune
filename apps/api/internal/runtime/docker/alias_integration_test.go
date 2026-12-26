@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/docker/docker/api/types/container"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -108,10 +109,32 @@ func TestNetworkAliasResolvesForSiblings(t *testing.T) {
 	eventually(t, r.c, sibling, "http://"+db, "database")
 	require.NoError(t, r.c.SetNetworkAliases(netCtx(t), uniqueName(t, "absent"), r.project, nil))
 
-	names, err := r.c.NetworkPeerNames(netCtx(t), r.api, func(n string) bool { return n == r.project })
+}
+
+// Changing an alias frees the old name: given to a second container at once, it
+// resolves to that one alone. A stopped container still counts as a holder.
+func TestNetworkAliasMovesCleanly(t *testing.T) {
+	r := newAliasRig(t)
+	first, second, sibling := uniqueName(t, "first"), uniqueName(t, "second"), uniqueName(t, "sibling")
+	serve(t, r.c, runtime.ContainerConfig{Name: first, Network: r.project, NetworkAliases: []string{"api"}}, "first", "80")
+	serve(t, r.c, runtime.ContainerConfig{Name: sibling, Network: r.project}, "sibling", "80")
+	eventually(t, r.c, sibling, "http://api", "first")
+
+	require.NoError(t, r.c.SetNetworkAliases(netCtx(t), first, r.project, []string{"v2"}))
+	holders, err := r.c.NetworkAliasHolders(netCtx(t), r.project, "api")
 	require.NoError(t, err)
-	assert.Contains(t, names, "postgres")
-	assert.NotContains(t, names, db)
+	assert.Empty(t, holders)
+	serve(t, r.c, runtime.ContainerConfig{Name: second, Network: r.project, NetworkAliases: []string{"api"}}, "second", "80")
+	eventually(t, r.c, sibling, "http://api", "second")
+	for range 10 {
+		assert.Equal(t, "second", fetch(t, r.c, sibling, "http://api"))
+	}
+
+	timeout := 0
+	require.NoError(t, r.c.cli.ContainerStop(netCtx(t), second, container.StopOptions{Timeout: &timeout}))
+	holders, err = r.c.NetworkAliasHolders(netCtx(t), r.project, "api")
+	require.NoError(t, err)
+	assert.Equal(t, []string{second}, holders)
 }
 
 func runExecForm(t *testing.T, c *Client, cfg runtime.ContainerConfig) string {

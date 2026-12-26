@@ -352,9 +352,9 @@ type ContainerRuntime interface {
 	ConnectContainerToNetwork(ctx context.Context, containerID, networkName string) error
 	// SetNetworkAliases replaces a container's extra DNS names on a network.
 	SetNetworkAliases(ctx context.Context, containerID, networkName string, aliases []string) error
-	// NetworkPeerNames lists the names resolvable on containerID's networks,
-	// except those skip selects.
-	NetworkPeerNames(ctx context.Context, containerID string, skip func(network string) bool) ([]string, error)
+	// NetworkAliasHolders names the containers on a network, running or not,
+	// that carry alias as an extra name there.
+	NetworkAliasHolders(ctx context.Context, networkName, alias string) ([]string, error)
 	CreateVolume(ctx context.Context, name string) error
 	// CreateCacheVolume creates (or no-ops on) a Docker volume labelled as a
 	// build cache. The cache label opts the volume out of PruneVolumes so the

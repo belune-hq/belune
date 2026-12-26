@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"github.com/belune-hq/belune/internal/netalias"
 	"strings"
 	"unicode"
 )
@@ -47,17 +48,22 @@ func oneOf(value string, allowed []string) bool {
 // row, because neither is updatable (until item 6 makes the switch an explicit
 // action).
 type SourceFields struct {
-	Type              string
-	BuildType         string
-	BuildTypeOverride string
-	DockerfilePath    string
-	SourceRepo        string
-	SourceImage       string
+	// PreviousSourceRepo is the stored value on an edit, "" on a create.
+	PreviousSourceRepo string
+	Type               string
+	BuildType          string
+	BuildTypeOverride  string
+	DockerfilePath     string
+	SourceRepo         string
+	SourceImage        string
 }
 
 // ValidateSource reports the first incoherence, phrased so the message says
 // what to do rather than what is wrong with the payload.
 func ValidateSource(f SourceFields) error {
+	if err := checkRepoHost(f.PreviousSourceRepo, f.SourceRepo); err != nil {
+		return err
+	}
 	if !oneOf(f.Type, validTypes) {
 		return fmt.Errorf("type must be one of: %s", strings.Join(validTypes, ", "))
 	}
@@ -153,4 +159,18 @@ func ValidRootDirectory(dir string) bool {
 		}
 	}
 	return true
+}
+
+// checkRepoHost keeps a new source_repo from naming a bare host. Belune clones
+// it, so the name would have to be kept off every project's network aliases; a
+// member could reserve any name that way. An application's slug cannot be an
+// alias, so it is allowed. A stored value is left alone.
+func checkRepoHost(previous, repo string) error {
+	if repo == previous {
+		return nil
+	}
+	if host := netalias.BareHost(repo); host != "" && !netalias.Minted(host) {
+		return fmt.Errorf("source_repo cannot use the bare hostname %q; use a domain or the application's slug", host)
+	}
+	return nil
 }

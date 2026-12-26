@@ -9,6 +9,8 @@ import (
 	"time"
 
 	cerrdefs "github.com/containerd/errdefs"
+	"github.com/docker/docker/api/types/container"
+	"github.com/docker/docker/api/types/filters"
 	networktypes "github.com/docker/docker/api/types/network"
 
 	"github.com/belune-hq/belune/internal/netalias"
@@ -88,9 +90,15 @@ func (c *Client) SetNetworkAliases(ctx context.Context, containerID, networkName
 		return nil
 	}
 	current := endpoint.Aliases
+	if slices.Equal(current, aliases) {
+		return nil
+	}
 	if err := c.cli.NetworkDisconnect(ctx, networkName, containerID, true); err != nil {
 		return fmt.Errorf("disconnect %s from %s: %w", containerID, networkName, err)
 	}
+	// Reconnect even if the caller has given up: it is off the network now.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
 	if err = c.cli.NetworkConnect(ctx, networkName, containerID, &networktypes.EndpointSettings{Aliases: aliases}); err != nil {
 		// Off the network is worse than the old names.
 		if back := c.cli.NetworkConnect(ctx, networkName, containerID, &networktypes.EndpointSettings{Aliases: current}); back != nil {
@@ -101,43 +109,32 @@ func (c *Client) SetNetworkAliases(ctx context.Context, containerID, networkName
 	return nil
 }
 
-// NetworkPeerNames lists every name that resolves on the networks containerID is
-// on, leaving out those skip selects: the containers there and their aliases.
-func (c *Client) NetworkPeerNames(ctx context.Context, containerID string, skip func(network string) bool) (names []string, err error) {
-	defer func() { metrics.RecordDockerOp("network_peer_names", err) }()
+// NetworkAliasHolders names the containers on networkName, stopped ones too (they
+// answer to their names again when started), that carry alias there.
+func (c *Client) NetworkAliasHolders(ctx context.Context, networkName, alias string) (names []string, err error) {
+	defer func() { metrics.RecordDockerOp("network_alias_holders", err) }()
 
-	self, err := c.cli.ContainerInspect(ctx, containerID)
-	if cerrdefs.IsNotFound(err) {
-		return nil, nil // not running in Docker: nothing has a network of its own
-	}
+	containers, err := c.cli.ContainerList(ctx, container.ListOptions{
+		All: true, Filters: filters.NewArgs(filters.Arg("network", networkName)),
+	})
 	if err != nil {
-		return nil, fmt.Errorf("inspect container %s: %w", containerID, err)
+		return nil, fmt.Errorf("list containers on %s: %w", networkName, err)
 	}
-	if self.NetworkSettings == nil {
-		return nil, nil
-	}
-	for network := range self.NetworkSettings.Networks {
-		if skip(network) {
+	for _, listed := range containers {
+		inspect, err := c.cli.ContainerInspect(ctx, listed.ID)
+		if cerrdefs.IsNotFound(err) {
 			continue
 		}
-		info, err := c.cli.NetworkInspect(ctx, network, networktypes.InspectOptions{})
 		if err != nil {
-			return nil, fmt.Errorf("inspect network %s: %w", network, err)
+			return nil, fmt.Errorf("inspect container %s: %w", listed.ID, err)
 		}
-		for id := range info.Containers {
-			peer, err := c.cli.ContainerInspect(ctx, id)
-			if err != nil {
-				return nil, fmt.Errorf("inspect container %s: %w", id, err)
-			}
-			names = append(names, strings.TrimPrefix(peer.Name, "/"))
-			if peer.NetworkSettings != nil {
-				if endpoint, ok := peer.NetworkSettings.Networks[network]; ok {
-					names = append(names, endpoint.Aliases...)
-					names = append(names, endpoint.DNSNames...)
-				}
-			}
+		if inspect.NetworkSettings == nil {
+			continue
+		}
+		if endpoint, ok := inspect.NetworkSettings.Networks[networkName]; ok && slices.Contains(endpoint.Aliases, alias) {
+			names = append(names, strings.TrimPrefix(inspect.Name, "/"))
 		}
 	}
 	slices.Sort(names)
-	return slices.Compact(names), nil
+	return names, nil
 }

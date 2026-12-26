@@ -1,0 +1,14 @@
+services:
+  vpn:
+    image: acme/vpn:1
+    ports: ["8080:8080"]
+  torrent:
+    image: acme/torrent:1
+    network_mode: service:vpn
+    ports: ["6881:6881/udp"]
+  chained:
+    image: acme/x:1
+    network_mode: service:torrent
+  orphan:
+    image: acme/x:1
+    network_mode: service:nothing

@@ -1,0 +1,387 @@
+{
+  "project_name": "compose",
+  "available_profiles": [],
+  "services": [
+    {
+      "name": "always",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "always",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "always",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "app",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "app",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "app",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0.5,
+        "memory_limit": 268435456,
+        "replicas": 3,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "heavy",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "heavy",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "heavy",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [
+          {
+            "name": "dd",
+            "mount_path": "/d"
+          }
+        ],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "legacy",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "legacy",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "legacy",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 1.5,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    }
+  ],
+  "volumes": [
+    {
+      "compose_name": "dd",
+      "docker_name": "compose_dd",
+      "state": "new"
+    }
+  ],
+  "items": [
+    {
+      "id": "services.always.network_alias",
+      "service": "always",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"always\", as they do in Compose"
+    },
+    {
+      "id": "services.always.include",
+      "service": "always",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"always\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.always.image",
+      "service": "always",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.always.restart",
+      "service": "always",
+      "field": "restart",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "restarted when it stops"
+    },
+    {
+      "id": "services.app.network_alias",
+      "service": "app",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"app\", as they do in Compose"
+    },
+    {
+      "id": "services.app.include",
+      "service": "app",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"app\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.image",
+      "service": "app",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.app.cpus",
+      "service": "app",
+      "field": "cpus",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "limited to 0.5 CPU core(s)"
+    },
+    {
+      "id": "services.app.memory",
+      "service": "app",
+      "field": "memory",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "limited to 268435456 bytes of memory"
+    },
+    {
+      "id": "services.app.replicas",
+      "service": "app",
+      "field": "replicas",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs 3 replicas"
+    },
+    {
+      "id": "services.app.restart",
+      "service": "app",
+      "field": "restart",
+      "status": "warning",
+      "admin_only": false,
+      "message": "`restart: on-failure` is ignored: Belune restarts services"
+    },
+    {
+      "id": "services.heavy.network_alias",
+      "service": "heavy",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"heavy\", as they do in Compose"
+    },
+    {
+      "id": "services.heavy.include",
+      "service": "heavy",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"heavy\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.heavy.image",
+      "service": "heavy",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.heavy.volumes[0]",
+      "service": "heavy",
+      "field": "volumes",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "a new persistent volume at /d"
+    },
+    {
+      "id": "services.heavy.replicas",
+      "service": "heavy",
+      "field": "replicas",
+      "status": "refused",
+      "admin_only": false,
+      "message": "this service has persistent volumes, so more than one container would write the same volume; keep replicas at 1"
+    },
+    {
+      "id": "services.legacy.network_alias",
+      "service": "legacy",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"legacy\", as they do in Compose"
+    },
+    {
+      "id": "services.legacy.include",
+      "service": "legacy",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"legacy\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.legacy.image",
+      "service": "legacy",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.legacy.cpus",
+      "service": "legacy",
+      "field": "cpus",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "limited to 1.5 CPU core(s)"
+    },
+    {
+      "id": "services.legacy.memory",
+      "service": "legacy",
+      "field": "memory",
+      "status": "refused",
+      "admin_only": false,
+      "message": "memory_limit must be at least 6291456 bytes"
+    },
+    {
+      "id": "services.legacy.replicas",
+      "service": "legacy",
+      "field": "replicas",
+      "status": "refused",
+      "admin_only": false,
+      "message": "an application cannot run 0 replicas; leave the service out instead"
+    },
+    {
+      "id": "services.legacy.restart",
+      "service": "legacy",
+      "field": "restart",
+      "status": "warning",
+      "admin_only": false,
+      "message": "`restart: no` is ignored: Belune restarts services"
+    }
+  ],
+  "summary": {
+    "mapped": 14,
+    "choice": 4,
+    "warning": 2,
+    "refused": 3
+  },
+  "blocking": true
+}

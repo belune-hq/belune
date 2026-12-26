@@ -1,0 +1,9 @@
+services:
+  hostnet: {image: acme/x:1, network_mode: host}
+  nonet: {image: acme/x:1, network_mode: none}
+  containernet: {image: acme/x:1, network_mode: "container:abc"}
+  bridge: {image: acme/x:1, network_mode: bridge}
+  pid: {image: acme/x:1, pid: host}
+  ipc: {image: acme/x:1, ipc: host}
+  userns: {image: acme/x:1, userns_mode: host}
+  privileged: {image: acme/x:1, privileged: true}

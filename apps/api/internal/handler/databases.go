@@ -16,6 +16,7 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/belune-hq/belune/internal/dbengine"
 	"github.com/belune-hq/belune/internal/naming"
 	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/service"
@@ -25,12 +26,7 @@ import (
 	"github.com/belune-hq/belune/internal/worker"
 )
 
-var defaultVersions = map[string]string{
-	"postgres": "16",
-	"mysql":    "8",
-	"redis":    "7",
-	"mongo":    "7",
-}
+var defaultVersions = dbengine.DefaultVersions
 
 type createDatabaseCredentials struct {
 	User         string `json:"user"`

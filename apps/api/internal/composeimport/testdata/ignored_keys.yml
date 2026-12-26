@@ -1,0 +1,12 @@
+services:
+  app:
+    image: acme/x:1
+    container_name: my-app
+    hostname: apphost
+    logging: {driver: json-file}
+    pull_policy: always
+    platform: linux/amd64
+    tty: true
+    stdin_open: true
+    dns: [1.1.1.1]
+    mem_reservation: 64m

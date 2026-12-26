@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	maxDependencies          = 20
+	maxDependencies          = depwait.MaxDependencies
 	defaultDependencyTimeout = 300
 	minDependencyTimeout     = 10
 	maxDependencyTimeout     = 1800

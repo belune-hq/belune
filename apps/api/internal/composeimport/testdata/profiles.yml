@@ -1,0 +1,4 @@
+services:
+  web: {image: acme/x:1}
+  debug: {image: acme/x:1, profiles: [debug]}
+  ml: {image: acme/x:1, profiles: [ml]}

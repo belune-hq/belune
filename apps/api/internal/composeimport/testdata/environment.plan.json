@@ -1,0 +1,190 @@
+{
+  "project_name": "envdemo",
+  "available_profiles": [],
+  "services": [
+    {
+      "name": "app",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "app",
+        "image": "acme/app:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "app",
+        "env": [
+          {
+            "key": "API_KEY",
+            "value": "abc123",
+            "secret": true
+          },
+          {
+            "key": "DB_PASSWORD",
+            "value": "hunter2",
+            "secret": true
+          },
+          {
+            "key": "FROM_FILE",
+            "value": "1",
+            "secret": false
+          },
+          {
+            "key": "PLAIN",
+            "value": "value",
+            "secret": false
+          },
+          {
+            "key": "SHARED",
+            "value": "from-dotenv",
+            "secret": false
+          }
+        ],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    }
+  ],
+  "volumes": [],
+  "items": [
+    {
+      "id": "services.app.network_alias",
+      "service": "app",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"app\", as they do in Compose"
+    },
+    {
+      "id": "services.app.include",
+      "service": "app",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"app\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.image",
+      "service": "app",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/app:1"
+    },
+    {
+      "id": "services.app.env_file[0]",
+      "service": "app",
+      "field": "env_file",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "variables from `./app.env` are imported"
+    },
+    {
+      "id": "services.app.env_file[1]",
+      "service": "app",
+      "field": "env_file",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "variables from `.env` are imported"
+    },
+    {
+      "id": "services.app.env_file[2]",
+      "service": "app",
+      "field": "env_file",
+      "status": "choice",
+      "admin_only": false,
+      "message": "paste the contents of `./optional.env`",
+      "options": [
+        {
+          "id": "paste",
+          "label": "Paste the contents",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "services.app.env_file[3]",
+      "service": "app",
+      "field": "env_file",
+      "status": "choice",
+      "admin_only": false,
+      "message": "paste the contents of `./missing.env`",
+      "options": [
+        {
+          "id": "paste",
+          "label": "Paste the contents",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.environment.NOVALUE",
+      "service": "app",
+      "field": "environment",
+      "status": "warning",
+      "admin_only": false,
+      "message": "the variable NOVALUE has no value and is not set in your .env, so it was left unset"
+    },
+    {
+      "id": "services.app.environment.bad.key",
+      "service": "app",
+      "field": "environment",
+      "status": "refused",
+      "admin_only": false,
+      "message": "invalid env var key: \"bad.key\""
+    },
+    {
+      "id": "services.app.environment",
+      "service": "app",
+      "field": "environment",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "5 environment variable(s) are imported"
+    }
+  ],
+  "summary": {
+    "mapped": 5,
+    "choice": 3,
+    "warning": 1,
+    "refused": 1
+  },
+  "blocking": true
+}

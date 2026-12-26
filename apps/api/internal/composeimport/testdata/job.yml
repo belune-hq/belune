@@ -1,0 +1,21 @@
+services:
+  migrate:
+    image: acme/x:1
+    restart: "no"
+  api:
+    image: acme/x:1
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  other:
+    image: acme/x:1
+    depends_on: [migrate]
+  badjob:
+    image: acme/x:1
+    ports: ["9000:9000", "9001:9001/udp"]
+    deploy: {replicas: 2}
+    labels:
+      traefik.http.routers.b.rule: Host(`job.example.com`)
+  waiter:
+    image: acme/x:1
+    depends_on:
+      badjob: {condition: service_completed_successfully}

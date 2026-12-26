@@ -1,0 +1,354 @@
+{
+  "project_name": "compose",
+  "available_profiles": [],
+  "services": [
+    {
+      "name": "web",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "web",
+        "image": "acme/app:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "web",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [
+          {
+            "name": "files",
+            "mount_path": "/files"
+          },
+          {
+            "name": "cache",
+            "mount_path": "/cache"
+          }
+        ],
+        "host_mounts": [
+          {
+            "host_path": "/srv/shared",
+            "mount_path": "/shared",
+            "read_only": false
+          }
+        ],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "worker",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "worker",
+        "image": "acme/app:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "worker",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [
+          {
+            "name": "files",
+            "mount_path": "/files"
+          },
+          {
+            "name": "cache",
+            "mount_path": "/cache"
+          }
+        ],
+        "host_mounts": [
+          {
+            "host_path": "/srv/shared",
+            "mount_path": "/shared",
+            "read_only": false
+          }
+        ],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    }
+  ],
+  "volumes": [
+    {
+      "compose_name": "files",
+      "docker_name": "compose_files",
+      "state": "new"
+    }
+  ],
+  "items": [
+    {
+      "id": "services.web.network_alias",
+      "service": "web",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"web\", as they do in Compose"
+    },
+    {
+      "id": "services.web.include",
+      "service": "web",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"web\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.web.image",
+      "service": "web",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/app:1"
+    },
+    {
+      "id": "services.web.volumes[0]",
+      "service": "web",
+      "field": "volumes",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "a new persistent volume at /files"
+    },
+    {
+      "id": "services.web.volumes[1]",
+      "service": "web",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": false,
+      "message": "`./cache` becomes a persistent volume at /cache; it starts empty, and files in the directory are not copied",
+      "options": [
+        {
+          "id": "volume",
+          "label": "Use a persistent volume",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.web.volumes[2]",
+      "service": "web",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": true,
+      "message": "`/srv/shared` is a path on a server",
+      "options": [
+        {
+          "id": "host_path",
+          "label": "Mount /srv/shared from the server",
+          "default": true
+        },
+        {
+          "id": "volume",
+          "label": "Use a new, empty persistent volume",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.web.volumes[1].shared",
+      "service": "web",
+      "field": "volumes",
+      "status": "refused",
+      "admin_only": false,
+      "message": "`cache` is shared with worker, and a persistent volume belongs to one application",
+      "with": [
+        "worker"
+      ]
+    },
+    {
+      "id": "services.web.volumes[2].shared",
+      "service": "web",
+      "field": "volumes",
+      "status": "warning",
+      "admin_only": false,
+      "message": "`/srv/shared` is shared with worker; only the host path option keeps it shared"
+    },
+    {
+      "id": "services.web.volumes[0].shared",
+      "service": "web",
+      "field": "volumes",
+      "status": "refused",
+      "admin_only": false,
+      "message": "`compose_files` is shared with worker, and a persistent volume belongs to one application",
+      "with": [
+        "worker"
+      ]
+    },
+    {
+      "id": "services.worker.network_alias",
+      "service": "worker",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"worker\", as they do in Compose"
+    },
+    {
+      "id": "services.worker.include",
+      "service": "worker",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"worker\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.worker.image",
+      "service": "worker",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/app:1"
+    },
+    {
+      "id": "services.worker.volumes[0]",
+      "service": "worker",
+      "field": "volumes",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "a new persistent volume at /files"
+    },
+    {
+      "id": "services.worker.volumes[1]",
+      "service": "worker",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": false,
+      "message": "`./cache` becomes a persistent volume at /cache; it starts empty, and files in the directory are not copied",
+      "options": [
+        {
+          "id": "volume",
+          "label": "Use a persistent volume",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.worker.volumes[2]",
+      "service": "worker",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": true,
+      "message": "`/srv/shared` is a path on a server",
+      "options": [
+        {
+          "id": "host_path",
+          "label": "Mount /srv/shared from the server",
+          "default": true
+        },
+        {
+          "id": "volume",
+          "label": "Use a new, empty persistent volume",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.worker.volumes[1].shared",
+      "service": "worker",
+      "field": "volumes",
+      "status": "refused",
+      "admin_only": false,
+      "message": "`cache` is shared with web, and a persistent volume belongs to one application",
+      "with": [
+        "web"
+      ]
+    },
+    {
+      "id": "services.worker.volumes[2].shared",
+      "service": "worker",
+      "field": "volumes",
+      "status": "warning",
+      "admin_only": false,
+      "message": "`/srv/shared` is shared with web; only the host path option keeps it shared"
+    },
+    {
+      "id": "services.worker.volumes[0].shared",
+      "service": "worker",
+      "field": "volumes",
+      "status": "refused",
+      "admin_only": false,
+      "message": "`compose_files` is shared with web, and a persistent volume belongs to one application",
+      "with": [
+        "web"
+      ]
+    }
+  ],
+  "summary": {
+    "mapped": 6,
+    "choice": 6,
+    "warning": 2,
+    "refused": 4
+  },
+  "blocking": true
+}

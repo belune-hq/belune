@@ -73,8 +73,13 @@ type MockContainerRuntime struct {
 	ListImages_       []runtime.ImageInfo
 	ListVolumes_      []runtime.VolumeInfo
 	ListNetworks_     []runtime.NetworkInfo
-	SystemInfo_       *runtime.DockerSystemInfo
-	SystemDiskUsage_  *runtime.DockerDiskUsage
+	// DaemonAPIVersion_ is what DaemonAPIVersion reports; empty means current.
+	DaemonAPIVersion_ string
+	// InspectVolumeErr, when set, fails every InspectVolume.
+	InspectVolumeErr   error
+	InspectVolumeCalls []string
+	SystemInfo_        *runtime.DockerSystemInfo
+	SystemDiskUsage_   *runtime.DockerDiskUsage
 
 	// ResolveImageDigest_ is returned by ResolveImageDigest; ResolveDigestCalls
 	// records the refs it was asked to resolve.
@@ -247,6 +252,32 @@ func (m *MockContainerRuntime) ListVolumes(_ context.Context) ([]runtime.VolumeI
 		return []runtime.VolumeInfo{}, nil
 	}
 	return m.ListVolumes_, nil
+}
+
+// DaemonAPIVersion reports DaemonAPIVersion_, or a current daemon.
+func (m *MockContainerRuntime) DaemonAPIVersion(_ context.Context) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.DaemonAPIVersion_ == "" {
+		return "1.51", nil
+	}
+	return m.DaemonAPIVersion_, nil
+}
+
+// InspectVolume answers from ListVolumes_, so one fixture drives both.
+func (m *MockContainerRuntime) InspectVolume(_ context.Context, name string) (*runtime.VolumeInfo, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.InspectVolumeCalls = append(m.InspectVolumeCalls, name)
+	if m.InspectVolumeErr != nil {
+		return nil, m.InspectVolumeErr
+	}
+	for _, v := range m.ListVolumes_ {
+		if v.Name == name {
+			return &v, nil
+		}
+	}
+	return nil, nil
 }
 
 func (m *MockContainerRuntime) ListNetworks(_ context.Context) ([]runtime.NetworkInfo, error) {

@@ -1,0 +1,8 @@
+services:
+  app:
+    image: acme/app:1
+    entrypoint: ["/entry.sh"]
+    command: serve --name "two words"
+  cleared:
+    image: acme/app:1
+    entrypoint: []

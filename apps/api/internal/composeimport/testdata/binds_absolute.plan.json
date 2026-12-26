@@ -1,0 +1,258 @@
+{
+  "project_name": "compose",
+  "available_profiles": [],
+  "services": [
+    {
+      "name": "app",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "app",
+        "image": "acme/app:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "app",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [
+          {
+            "name": "path-to-config",
+            "mount_path": "/config"
+          },
+          {
+            "name": "db",
+            "mount_path": "/db"
+          },
+          {
+            "name": "etc-ssl",
+            "mount_path": "/ssl"
+          },
+          {
+            "name": "photos",
+            "mount_path": "/photos"
+          }
+        ],
+        "host_mounts": [
+          {
+            "host_path": "/srv/media",
+            "mount_path": "/media",
+            "read_only": true
+          }
+        ],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    }
+  ],
+  "volumes": [],
+  "items": [
+    {
+      "id": "variables.DATA_DIR",
+      "service": "",
+      "field": "variables",
+      "status": "warning",
+      "admin_only": false,
+      "message": "the variable DATA_DIR is not set in your .env, so it was left empty"
+    },
+    {
+      "id": "services.app.network_alias",
+      "service": "app",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"app\", as they do in Compose"
+    },
+    {
+      "id": "services.app.include",
+      "service": "app",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"app\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.image",
+      "service": "app",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/app:1"
+    },
+    {
+      "id": "services.app.volumes[0]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": true,
+      "message": "`/srv/media` is a path on a server",
+      "options": [
+        {
+          "id": "host_path",
+          "label": "Mount /srv/media from the server",
+          "default": true
+        },
+        {
+          "id": "volume",
+          "label": "Use a new, empty persistent volume",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[1]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": true,
+      "message": "`/path/to/config` is a path on a server",
+      "options": [
+        {
+          "id": "host_path",
+          "label": "Mount /path/to/config from the server",
+          "default": false
+        },
+        {
+          "id": "volume",
+          "label": "Use a new, empty persistent volume",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[2]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": false,
+      "message": "the path uses DATA_DIR, which is not set in your .env, so it cannot be mounted",
+      "options": [
+        {
+          "id": "volume",
+          "label": "Use a new, empty persistent volume",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[3]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": false,
+      "message": "`/etc/ssl` is a path on a server; it cannot be mounted: host_path \"/etc/ssl\" is under the protected host path \"/etc\"",
+      "options": [
+        {
+          "id": "volume",
+          "label": "Use a new, empty persistent volume",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[4]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": false,
+      "message": "`~/photos` is a path on a server; it depends on a home directory, so it cannot be mounted",
+      "options": [
+        {
+          "id": "volume",
+          "label": "Use a new, empty persistent volume",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[5]",
+      "service": "app",
+      "field": "volumes",
+      "status": "warning",
+      "admin_only": false,
+      "message": "the host's time zone file /etc/localtime is not mounted; set the TZ variable instead"
+    },
+    {
+      "id": "services.app.volumes[6]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": false,
+      "message": "paste the contents of `/srv/app.conf`",
+      "options": [
+        {
+          "id": "paste",
+          "label": "Paste the contents",
+          "default": true
+        },
+        {
+          "id": "host_path",
+          "label": "Mount /srv/app.conf from the server",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "mapped": 2,
+    "choice": 7,
+    "warning": 2,
+    "refused": 0
+  },
+  "blocking": false
+}

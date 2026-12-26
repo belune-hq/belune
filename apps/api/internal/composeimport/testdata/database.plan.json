@@ -1,0 +1,1421 @@
+{
+  "project_name": "shop",
+  "available_profiles": [],
+  "services": [
+    {
+      "name": "app",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "app",
+        "image": "acme/shop:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "app",
+        "env": [
+          {
+            "key": "DATABASE_URL",
+            "value": "postgres://shop:pw@db:5432/shop",
+            "secret": false
+          }
+        ],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [
+          {
+            "name": "db",
+            "kind": "database",
+            "condition": "ready"
+          },
+          {
+            "name": "mongo",
+            "kind": "application",
+            "condition": "ready"
+          },
+          {
+            "name": "mysql",
+            "kind": "database",
+            "condition": "ready"
+          },
+          {
+            "name": "redis",
+            "kind": "application",
+            "condition": "ready"
+          }
+        ],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "configured",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "configured",
+        "image": "mysql:8",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "configured",
+        "env": [
+          {
+            "key": "MYSQL_ROOT_PASSWORD_FILE",
+            "value": "/run/secrets/x",
+            "secret": true
+          }
+        ],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": {
+        "engine": "mysql",
+        "version": "8",
+        "default_on": false,
+        "network_alias": "configured",
+        "credentials": {
+          "user": "",
+          "password": "",
+          "database_name": "",
+          "root_password": ""
+        },
+        "referenced_by": [],
+        "reasons": [
+          "the file sets no password",
+          "MYSQL_ROOT_PASSWORD_FILE reads a value from a file",
+          "it mounts the config file my.cnf"
+        ]
+      }
+    },
+    {
+      "name": "db",
+      "include": true,
+      "kind": "database",
+      "app": {
+        "name": "db",
+        "image": "postgres:16-alpine",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "db",
+        "env": [
+          {
+            "key": "POSTGRES_PASSWORD",
+            "value": "pw",
+            "secret": true
+          },
+          {
+            "key": "POSTGRES_USER",
+            "value": "shop",
+            "secret": false
+          },
+          {
+            "key": "TZ",
+            "value": "UTC",
+            "secret": false
+          }
+        ],
+        "container_port": 5432,
+        "health_check": {
+          "command": "pg_isready",
+          "interval_seconds": 0,
+          "timeout_seconds": 0,
+          "retries": 0,
+          "start_period_seconds": 0
+        },
+        "volumes": [
+          {
+            "name": "pg",
+            "mount_path": "/var/lib/postgresql/data"
+          }
+        ],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": {
+        "engine": "postgres",
+        "version": "16-alpine",
+        "default_on": true,
+        "network_alias": "db",
+        "credentials": {
+          "user": "shop",
+          "password": "pw",
+          "database_name": "shop",
+          "root_password": ""
+        },
+        "referenced_by": [
+          "app.DATABASE_URL"
+        ],
+        "reasons": []
+      }
+    },
+    {
+      "name": "existing",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "existing",
+        "image": "postgres:15",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "existing",
+        "env": [
+          {
+            "key": "POSTGRES_PASSWORD",
+            "value": "pw",
+            "secret": true
+          }
+        ],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [
+          {
+            "name": "old",
+            "mount_path": "/var/lib/postgresql/data",
+            "external_name": "shop_old"
+          }
+        ],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": {
+        "engine": "postgres",
+        "version": "15",
+        "default_on": false,
+        "network_alias": "existing",
+        "credentials": {
+          "user": "postgres",
+          "password": "pw",
+          "database_name": "postgres",
+          "root_password": ""
+        },
+        "referenced_by": [],
+        "reasons": [
+          "the data volume shop_old already exists and a managed database starts empty"
+        ]
+      }
+    },
+    {
+      "name": "maria",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "maria",
+        "image": "mariadb:11",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "maria",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "mongo",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "mongo",
+        "image": "mongo:7",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "mongo",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": {
+        "engine": "mongo",
+        "version": "7",
+        "default_on": false,
+        "network_alias": "mongo",
+        "credentials": {
+          "user": "",
+          "password": "",
+          "database_name": "",
+          "root_password": ""
+        },
+        "referenced_by": [],
+        "reasons": [
+          "the file sets no root username and password, and a managed mongo requires them"
+        ]
+      }
+    },
+    {
+      "name": "mysql",
+      "include": true,
+      "kind": "database",
+      "app": {
+        "name": "mysql",
+        "image": "docker.io/library/mysql",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "mysql",
+        "env": [
+          {
+            "key": "MYSQL_DATABASE",
+            "value": "app",
+            "secret": false
+          },
+          {
+            "key": "MYSQL_ROOT_PASSWORD",
+            "value": "rootpw",
+            "secret": true
+          }
+        ],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": {
+        "engine": "mysql",
+        "version": "8",
+        "default_on": true,
+        "network_alias": "mysql",
+        "credentials": {
+          "user": "",
+          "password": "",
+          "database_name": "app",
+          "root_password": "rootpw"
+        },
+        "referenced_by": [],
+        "reasons": []
+      }
+    },
+    {
+      "name": "redis",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "redis",
+        "image": "redis:7",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "redis",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": {
+        "engine": "redis",
+        "version": "7",
+        "default_on": false,
+        "network_alias": "redis",
+        "credentials": {
+          "user": "",
+          "password": "",
+          "database_name": "",
+          "root_password": ""
+        },
+        "referenced_by": [],
+        "reasons": [
+          "a managed redis requires a password, and clients of this one send none"
+        ]
+      }
+    },
+    {
+      "name": "seeded",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "seeded",
+        "image": "postgres:16",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "seeded",
+        "env": [
+          {
+            "key": "POSTGRES_PASSWORD",
+            "value": "pw",
+            "secret": true
+          }
+        ],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [
+          {
+            "mount_path": "/docker-entrypoint-initdb.d/init.sql",
+            "content": "select 1;",
+            "is_secret": false,
+            "file_mode": "0644"
+          }
+        ],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": {
+        "engine": "postgres",
+        "version": "16",
+        "default_on": false,
+        "network_alias": "seeded",
+        "credentials": {
+          "user": "postgres",
+          "password": "pw",
+          "database_name": "postgres",
+          "root_password": ""
+        },
+        "referenced_by": [],
+        "reasons": [
+          "it runs initialisation scripts"
+        ]
+      }
+    },
+    {
+      "name": "tuned",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "tuned",
+        "image": "postgres:16",
+        "entrypoint": null,
+        "command": [
+          "postgres",
+          "-c",
+          "max_connections=200"
+        ],
+        "network_alias": "tuned",
+        "env": [
+          {
+            "key": "POSTGRES_PASSWORD",
+            "value": "pw",
+            "secret": true
+          }
+        ],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": {
+        "engine": "postgres",
+        "version": "16",
+        "default_on": false,
+        "network_alias": "tuned",
+        "credentials": {
+          "user": "postgres",
+          "password": "pw",
+          "database_name": "postgres",
+          "root_password": ""
+        },
+        "referenced_by": [],
+        "reasons": [
+          "it sets its own command"
+        ]
+      }
+    },
+    {
+      "name": "vector",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "vector",
+        "image": "pgvector/pgvector:pg16",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "vector",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    }
+  ],
+  "volumes": [
+    {
+      "compose_name": "old",
+      "docker_name": "shop_old",
+      "state": "exists"
+    },
+    {
+      "compose_name": "pg",
+      "docker_name": "shop_pg",
+      "state": "new"
+    }
+  ],
+  "items": [
+    {
+      "id": "services.app.network_alias",
+      "service": "app",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"app\", as they do in Compose"
+    },
+    {
+      "id": "services.app.include",
+      "service": "app",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"app\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.image",
+      "service": "app",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/shop:1"
+    },
+    {
+      "id": "services.app.environment",
+      "service": "app",
+      "field": "environment",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "1 environment variable(s) are imported"
+    },
+    {
+      "id": "services.app.depends_on.db",
+      "service": "app",
+      "field": "depends_on",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "its deploy waits for db to be ready"
+    },
+    {
+      "id": "services.app.depends_on.mongo",
+      "service": "app",
+      "field": "depends_on",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "its deploy waits for mongo to be ready"
+    },
+    {
+      "id": "services.app.depends_on.mysql",
+      "service": "app",
+      "field": "depends_on",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "its deploy waits for mysql to be ready"
+    },
+    {
+      "id": "services.app.depends_on.redis",
+      "service": "app",
+      "field": "depends_on",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "its deploy waits for redis to be ready"
+    },
+    {
+      "id": "services.configured.network_alias",
+      "service": "configured",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"configured\", as they do in Compose"
+    },
+    {
+      "id": "services.configured.include",
+      "service": "configured",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"configured\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.configured.image",
+      "service": "configured",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image mysql:8"
+    },
+    {
+      "id": "services.configured.database",
+      "service": "configured",
+      "field": "database",
+      "status": "choice",
+      "admin_only": false,
+      "message": "run it as a managed mysql database (it starts empty); off by default because the file sets no password; MYSQL_ROOT_PASSWORD_FILE reads a value from a file; it mounts the config file my.cnf",
+      "options": [
+        {
+          "id": "database",
+          "label": "Managed database",
+          "default": false
+        },
+        {
+          "id": "application",
+          "label": "Plain container",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "services.configured.database_env",
+      "service": "configured",
+      "field": "database_env",
+      "status": "warning",
+      "admin_only": false,
+      "message": "a managed database does not take MYSQL_ROOT_PASSWORD_FILE",
+      "when": "database"
+    },
+    {
+      "id": "services.configured.environment",
+      "service": "configured",
+      "field": "environment",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "1 environment variable(s) are imported"
+    },
+    {
+      "id": "services.configured.volumes[0]",
+      "service": "configured",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": false,
+      "message": "paste the contents of `./my.cnf`",
+      "options": [
+        {
+          "id": "paste",
+          "label": "Paste the contents",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.db.network_alias",
+      "service": "db",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"db\", as they do in Compose"
+    },
+    {
+      "id": "services.db.include",
+      "service": "db",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"db\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.db.image",
+      "service": "db",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image postgres:16-alpine"
+    },
+    {
+      "id": "services.db.database",
+      "service": "db",
+      "field": "database",
+      "status": "choice",
+      "admin_only": false,
+      "message": "run it as a managed postgres database (it starts empty)",
+      "options": [
+        {
+          "id": "database",
+          "label": "Managed database",
+          "default": true
+        },
+        {
+          "id": "application",
+          "label": "Plain container",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.db.database_env",
+      "service": "db",
+      "field": "database_env",
+      "status": "warning",
+      "admin_only": false,
+      "message": "a managed database does not take TZ",
+      "when": "database"
+    },
+    {
+      "id": "services.db.database_ports",
+      "service": "db",
+      "field": "database_ports",
+      "status": "warning",
+      "admin_only": false,
+      "message": "a managed database does not publish ports; reach it from your machine through an SSH tunnel",
+      "when": "database"
+    },
+    {
+      "id": "services.db.environment",
+      "service": "db",
+      "field": "environment",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "3 environment variable(s) are imported"
+    },
+    {
+      "id": "services.db.volumes[0]",
+      "service": "db",
+      "field": "volumes",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "a new persistent volume at /var/lib/postgresql/data"
+    },
+    {
+      "id": "services.db.ports[0]",
+      "service": "db",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": false,
+      "message": "container port 5432 is the HTTP port",
+      "options": [
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": true
+        },
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:5432",
+          "default": false,
+          "host_port": 5432
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 5432 to an allowlist",
+          "default": false,
+          "host_port": 5432
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ],
+      "when": "container"
+    },
+    {
+      "id": "services.db.healthcheck",
+      "service": "db",
+      "field": "healthcheck",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "the health check command runs inside the container"
+    },
+    {
+      "id": "services.db.healthcheck.exec",
+      "service": "db",
+      "field": "healthcheck",
+      "status": "warning",
+      "admin_only": false,
+      "message": "the health check now runs through `sh`, which the image must have"
+    },
+    {
+      "id": "services.existing.network_alias",
+      "service": "existing",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"existing\", as they do in Compose"
+    },
+    {
+      "id": "services.existing.include",
+      "service": "existing",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"existing\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.existing.image",
+      "service": "existing",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image postgres:15"
+    },
+    {
+      "id": "services.existing.database",
+      "service": "existing",
+      "field": "database",
+      "status": "choice",
+      "admin_only": false,
+      "message": "run it as a managed postgres database (it starts empty); off by default because the data volume shop_old already exists and a managed database starts empty",
+      "options": [
+        {
+          "id": "database",
+          "label": "Managed database",
+          "default": false
+        },
+        {
+          "id": "application",
+          "label": "Plain container",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "services.existing.environment",
+      "service": "existing",
+      "field": "environment",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "1 environment variable(s) are imported"
+    },
+    {
+      "id": "services.existing.volumes[0]",
+      "service": "existing",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": true,
+      "message": "volume `shop_old` already exists on this server; stop and remove any container still using it before adopting it",
+      "options": [
+        {
+          "id": "adopt",
+          "label": "Use the existing data",
+          "default": true
+        },
+        {
+          "id": "fresh",
+          "label": "Start with an empty volume",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.maria.network_alias",
+      "service": "maria",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"maria\", as they do in Compose"
+    },
+    {
+      "id": "services.maria.include",
+      "service": "maria",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"maria\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.maria.image",
+      "service": "maria",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image mariadb:11"
+    },
+    {
+      "id": "services.maria.database",
+      "service": "maria",
+      "field": "database",
+      "status": "warning",
+      "admin_only": false,
+      "message": "no managed database offer: mariadb:11 is not one of the official postgres, mysql, redis or mongo images"
+    },
+    {
+      "id": "services.mongo.network_alias",
+      "service": "mongo",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"mongo\", as they do in Compose"
+    },
+    {
+      "id": "services.mongo.include",
+      "service": "mongo",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"mongo\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.mongo.image",
+      "service": "mongo",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image mongo:7"
+    },
+    {
+      "id": "services.mongo.database",
+      "service": "mongo",
+      "field": "database",
+      "status": "choice",
+      "admin_only": false,
+      "message": "run it as a managed mongo database (it starts empty); off by default because the file sets no root username and password, and a managed mongo requires them",
+      "options": [
+        {
+          "id": "database",
+          "label": "Managed database",
+          "default": false
+        },
+        {
+          "id": "application",
+          "label": "Plain container",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "services.mysql.network_alias",
+      "service": "mysql",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"mysql\", as they do in Compose"
+    },
+    {
+      "id": "services.mysql.include",
+      "service": "mysql",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"mysql\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.mysql.image",
+      "service": "mysql",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image docker.io/library/mysql"
+    },
+    {
+      "id": "services.mysql.database_version",
+      "service": "mysql",
+      "field": "database_version",
+      "status": "choice",
+      "admin_only": false,
+      "message": "the file names no mysql version; a managed database needs one",
+      "options": [
+        {
+          "id": "8",
+          "label": "mysql 8",
+          "default": true
+        }
+      ],
+      "when": "database"
+    },
+    {
+      "id": "services.mysql.database",
+      "service": "mysql",
+      "field": "database",
+      "status": "choice",
+      "admin_only": false,
+      "message": "run it as a managed mysql database (it starts empty)",
+      "options": [
+        {
+          "id": "database",
+          "label": "Managed database",
+          "default": true
+        },
+        {
+          "id": "application",
+          "label": "Plain container",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.mysql.environment",
+      "service": "mysql",
+      "field": "environment",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "2 environment variable(s) are imported"
+    },
+    {
+      "id": "services.redis.network_alias",
+      "service": "redis",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"redis\", as they do in Compose"
+    },
+    {
+      "id": "services.redis.include",
+      "service": "redis",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"redis\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.redis.image",
+      "service": "redis",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image redis:7"
+    },
+    {
+      "id": "services.redis.database",
+      "service": "redis",
+      "field": "database",
+      "status": "choice",
+      "admin_only": false,
+      "message": "run it as a managed redis database (it starts empty); off by default because a managed redis requires a password, and clients of this one send none",
+      "options": [
+        {
+          "id": "database",
+          "label": "Managed database",
+          "default": false
+        },
+        {
+          "id": "application",
+          "label": "Plain container",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "services.seeded.network_alias",
+      "service": "seeded",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"seeded\", as they do in Compose"
+    },
+    {
+      "id": "services.seeded.include",
+      "service": "seeded",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"seeded\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.seeded.image",
+      "service": "seeded",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image postgres:16"
+    },
+    {
+      "id": "services.seeded.database",
+      "service": "seeded",
+      "field": "database",
+      "status": "choice",
+      "admin_only": false,
+      "message": "run it as a managed postgres database (it starts empty); off by default because it runs initialisation scripts",
+      "options": [
+        {
+          "id": "database",
+          "label": "Managed database",
+          "default": false
+        },
+        {
+          "id": "application",
+          "label": "Plain container",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "services.seeded.environment",
+      "service": "seeded",
+      "field": "environment",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "1 environment variable(s) are imported"
+    },
+    {
+      "id": "services.seeded.volumes[0]",
+      "service": "seeded",
+      "field": "volumes",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "`./init.sql` is written to /docker-entrypoint-initdb.d/init.sql"
+    },
+    {
+      "id": "services.tuned.network_alias",
+      "service": "tuned",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"tuned\", as they do in Compose"
+    },
+    {
+      "id": "services.tuned.include",
+      "service": "tuned",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"tuned\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.tuned.image",
+      "service": "tuned",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image postgres:16"
+    },
+    {
+      "id": "services.tuned.database",
+      "service": "tuned",
+      "field": "database",
+      "status": "choice",
+      "admin_only": false,
+      "message": "run it as a managed postgres database (it starts empty); off by default because it sets its own command",
+      "options": [
+        {
+          "id": "database",
+          "label": "Managed database",
+          "default": false
+        },
+        {
+          "id": "application",
+          "label": "Plain container",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "services.tuned.command",
+      "service": "tuned",
+      "field": "command",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "passed to the entrypoint as an argument list"
+    },
+    {
+      "id": "services.tuned.environment",
+      "service": "tuned",
+      "field": "environment",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "1 environment variable(s) are imported"
+    },
+    {
+      "id": "services.vector.network_alias",
+      "service": "vector",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"vector\", as they do in Compose"
+    },
+    {
+      "id": "services.vector.include",
+      "service": "vector",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"vector\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.vector.image",
+      "service": "vector",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image pgvector/pgvector:pg16"
+    },
+    {
+      "id": "services.vector.database",
+      "service": "vector",
+      "field": "database",
+      "status": "warning",
+      "admin_only": false,
+      "message": "no managed database offer: pgvector/pgvector:pg16 is not one of the official postgres, mysql, redis or mongo images"
+    }
+  ],
+  "summary": {
+    "mapped": 37,
+    "choice": 23,
+    "warning": 6,
+    "refused": 0
+  },
+  "blocking": false
+}

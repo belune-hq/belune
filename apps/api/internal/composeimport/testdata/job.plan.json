@@ -1,0 +1,527 @@
+{
+  "project_name": "compose",
+  "available_profiles": [],
+  "services": [
+    {
+      "name": "api",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "api",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "api",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [
+          {
+            "name": "migrate",
+            "kind": "application",
+            "condition": "completed"
+          }
+        ],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "badjob",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "badjob",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "badjob",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [
+          {
+            "protocol": "tcp",
+            "host_port": 9000,
+            "container_port": 9000,
+            "access": "local",
+            "allow_cidrs": []
+          },
+          {
+            "protocol": "udp",
+            "host_port": 9001,
+            "container_port": 9001,
+            "access": "local",
+            "allow_cidrs": []
+          }
+        ],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 2,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "migrate",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "migrate",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "migrate",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "job",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "other",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "other",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "other",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [
+          {
+            "name": "migrate",
+            "kind": "application",
+            "condition": "completed"
+          }
+        ],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "waiter",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "waiter",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "waiter",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [
+          {
+            "name": "badjob",
+            "kind": "application",
+            "condition": "completed"
+          }
+        ],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    }
+  ],
+  "volumes": [],
+  "items": [
+    {
+      "id": "services.api.network_alias",
+      "service": "api",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"api\", as they do in Compose"
+    },
+    {
+      "id": "services.api.include",
+      "service": "api",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"api\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.api.image",
+      "service": "api",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.api.depends_on.migrate",
+      "service": "api",
+      "field": "depends_on",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "its deploy waits for migrate to be completed"
+    },
+    {
+      "id": "services.badjob.network_alias",
+      "service": "badjob",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"badjob\", as they do in Compose"
+    },
+    {
+      "id": "services.badjob.include",
+      "service": "badjob",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"badjob\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.badjob.image",
+      "service": "badjob",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.badjob.ports[0]",
+      "service": "badjob",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "publish tcp/9000: on this server only, or to an allowlist",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:9000",
+          "default": true,
+          "host_port": 9000
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 9000 to an allowlist",
+          "default": false,
+          "host_port": 9000
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.badjob.ports[1]",
+      "service": "badjob",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "publish udp/9001: on this server only, or to an allowlist",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:9001",
+          "default": true,
+          "host_port": 9001
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 9001 to an allowlist",
+          "default": false,
+          "host_port": 9001
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.badjob.domains.job.example.com",
+      "service": "badjob",
+      "field": "domains",
+      "status": "choice",
+      "admin_only": false,
+      "message": "add the domain job.example.com, taken from the Traefik labels; choose the HTTP port first",
+      "options": [
+        {
+          "id": "add",
+          "label": "Add job.example.com",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Do not add it",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "services.badjob.replicas",
+      "service": "badjob",
+      "field": "replicas",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs 2 replicas"
+    },
+    {
+      "id": "services.badjob.run_mode",
+      "service": "badjob",
+      "field": "run_mode",
+      "status": "refused",
+      "admin_only": false,
+      "message": "cannot become a job: it publishes 2 TCP/UDP port(s); remove them first; its \"web\" process type runs 2 replicas; set it to 1 first"
+    },
+    {
+      "id": "services.migrate.network_alias",
+      "service": "migrate",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"migrate\", as they do in Compose"
+    },
+    {
+      "id": "services.migrate.include",
+      "service": "migrate",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"migrate\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.migrate.image",
+      "service": "migrate",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.migrate.restart",
+      "service": "migrate",
+      "field": "restart",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "a job runs once"
+    },
+    {
+      "id": "services.migrate.run_mode",
+      "service": "migrate",
+      "field": "run_mode",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "it runs once on each deploy, as a job"
+    },
+    {
+      "id": "services.other.network_alias",
+      "service": "other",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"other\", as they do in Compose"
+    },
+    {
+      "id": "services.other.include",
+      "service": "other",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"other\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.other.image",
+      "service": "other",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.other.depends_on.migrate",
+      "service": "other",
+      "field": "depends_on",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "its deploy waits for migrate to be completed"
+    },
+    {
+      "id": "services.other.depends_on.migrate.condition",
+      "service": "other",
+      "field": "depends_on",
+      "status": "warning",
+      "admin_only": false,
+      "message": "migrate is a job, so this waits for it to finish, not only to start"
+    },
+    {
+      "id": "services.waiter.network_alias",
+      "service": "waiter",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"waiter\", as they do in Compose"
+    },
+    {
+      "id": "services.waiter.include",
+      "service": "waiter",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"waiter\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.waiter.image",
+      "service": "waiter",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.waiter.depends_on.badjob",
+      "service": "waiter",
+      "field": "depends_on",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "its deploy waits for badjob to be completed"
+    }
+  ],
+  "summary": {
+    "mapped": 16,
+    "choice": 8,
+    "warning": 1,
+    "refused": 1
+  },
+  "blocking": true
+}

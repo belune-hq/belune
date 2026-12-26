@@ -1,0 +1,4 @@
+services:
+  app:
+    image: acme/app:1
+    expose: ["3000", "4000"]

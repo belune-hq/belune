@@ -1,0 +1,16 @@
+name: envdemo
+services:
+  app:
+    image: acme/app:1
+    env_file:
+      - ./app.env
+      - .env
+      - path: ./optional.env
+        required: false
+      - ./missing.env
+    environment:
+      API_KEY: ${API_KEY}
+      DB_PASSWORD: hunter2
+      PLAIN: value
+      NOVALUE:
+      bad.key: x

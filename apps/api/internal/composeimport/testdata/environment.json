@@ -1,0 +1,1 @@
+{"env": "API_KEY=abc123\nSHARED=from-dotenv\n", "files": {"app.env": "FROM_FILE=1\nPLAIN=overridden\n"}}

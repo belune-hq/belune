@@ -1,0 +1,398 @@
+{
+  "project_name": "compose",
+  "available_profiles": [],
+  "services": [
+    {
+      "name": "labelled",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "labelled",
+        "image": "acme/web:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "labelled",
+        "env": [],
+        "container_port": 9001,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [
+          {
+            "protocol": "tcp",
+            "host_port": 9000,
+            "container_port": 9000,
+            "access": "local",
+            "allow_cidrs": []
+          }
+        ],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "several",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "several",
+        "image": "acme/web:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "several",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [
+          {
+            "protocol": "tcp",
+            "host_port": 7000,
+            "container_port": 7000,
+            "access": "local",
+            "allow_cidrs": []
+          },
+          {
+            "protocol": "tcp",
+            "host_port": 7001,
+            "container_port": 7001,
+            "access": "local",
+            "allow_cidrs": []
+          }
+        ],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "single",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "single",
+        "image": "acme/web:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "single",
+        "env": [],
+        "container_port": 80,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    }
+  ],
+  "volumes": [],
+  "items": [
+    {
+      "id": "services.labelled.network_alias",
+      "service": "labelled",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"labelled\", as they do in Compose"
+    },
+    {
+      "id": "services.labelled.include",
+      "service": "labelled",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"labelled\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.labelled.image",
+      "service": "labelled",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/web:1"
+    },
+    {
+      "id": "services.labelled.ports[0]",
+      "service": "labelled",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "publish tcp/9000: on this server only, or to an allowlist",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:9000",
+          "default": true,
+          "host_port": 9000
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 9000 to an allowlist",
+          "default": false,
+          "host_port": 9000
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.labelled.ports[1]",
+      "service": "labelled",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": false,
+      "message": "container port 9001 is the HTTP port",
+      "options": [
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": true
+        },
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:9001",
+          "default": false,
+          "host_port": 9001
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 9001 to an allowlist",
+          "default": false,
+          "host_port": 9001
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.several.network_alias",
+      "service": "several",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"several\", as they do in Compose"
+    },
+    {
+      "id": "services.several.include",
+      "service": "several",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"several\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.several.image",
+      "service": "several",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/web:1"
+    },
+    {
+      "id": "services.several.ports[0]",
+      "service": "several",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "publish tcp/7000: on this server only, or to an allowlist",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:7000",
+          "default": true,
+          "host_port": 7000
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 7000 to an allowlist",
+          "default": false,
+          "host_port": 7000
+        },
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.several.ports[1]",
+      "service": "several",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "publish tcp/7001: on this server only, or to an allowlist",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:7001",
+          "default": true,
+          "host_port": 7001
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 7001 to an allowlist",
+          "default": false,
+          "host_port": 7001
+        },
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.single.network_alias",
+      "service": "single",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"single\", as they do in Compose"
+    },
+    {
+      "id": "services.single.include",
+      "service": "single",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"single\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.single.image",
+      "service": "single",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/web:1"
+    },
+    {
+      "id": "services.single.ports[0]",
+      "service": "single",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": false,
+      "message": "container port 80 is the HTTP port",
+      "options": [
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": true
+        },
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:8080",
+          "default": false,
+          "host_port": 8080
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 8080 to an allowlist",
+          "default": false,
+          "host_port": 8080
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "mapped": 6,
+    "choice": 8,
+    "warning": 0,
+    "refused": 0
+  },
+  "blocking": false
+}

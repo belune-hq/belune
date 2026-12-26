@@ -25,7 +25,8 @@
         "tag": "Backup Destinations",
         "title": "Backup Destinations"
       },
-      { "slug": "templates", "tag": "App Templates", "title": "App Templates" }
+      { "slug": "templates", "tag": "App Templates", "title": "App Templates" },
+      { "slug": "import", "tag": "Compose Import", "title": "Compose Import" }
     ]
   },
   {

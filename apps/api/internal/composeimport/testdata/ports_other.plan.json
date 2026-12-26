@@ -1,0 +1,433 @@
+{
+  "project_name": "compose",
+  "available_profiles": [],
+  "services": [
+    {
+      "name": "clash",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "clash",
+        "image": "acme/game:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "clash",
+        "env": [],
+        "container_port": 25565,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [
+          {
+            "protocol": "udp",
+            "host_port": 13000,
+            "container_port": 5000,
+            "access": "local",
+            "allow_cidrs": []
+          }
+        ],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "game",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "game",
+        "image": "acme/game:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "game",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [
+          {
+            "protocol": "tcp",
+            "host_port": 3000,
+            "container_port": 3000,
+            "access": "local",
+            "allow_cidrs": []
+          },
+          {
+            "protocol": "tcp",
+            "host_port": 3001,
+            "container_port": 3001,
+            "access": "local",
+            "allow_cidrs": []
+          },
+          {
+            "protocol": "tcp",
+            "host_port": 8022,
+            "container_port": 2222,
+            "access": "local",
+            "allow_cidrs": []
+          },
+          {
+            "protocol": "tcp",
+            "host_port": 25565,
+            "container_port": 25565,
+            "access": "local",
+            "allow_cidrs": []
+          },
+          {
+            "protocol": "tcp",
+            "host_port": 25575,
+            "container_port": 25575,
+            "access": "local",
+            "allow_cidrs": []
+          },
+          {
+            "protocol": "udp",
+            "host_port": 19132,
+            "container_port": 19132,
+            "access": "local",
+            "allow_cidrs": []
+          }
+        ],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    }
+  ],
+  "volumes": [],
+  "items": [
+    {
+      "id": "services.clash.network_alias",
+      "service": "clash",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"clash\", as they do in Compose"
+    },
+    {
+      "id": "services.clash.include",
+      "service": "clash",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"clash\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.clash.image",
+      "service": "clash",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/game:1"
+    },
+    {
+      "id": "services.clash.ports[0]",
+      "service": "clash",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": false,
+      "message": "container port 25565 is the HTTP port",
+      "options": [
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": true
+        },
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:25565",
+          "default": false,
+          "host_port": 25565
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 25565 to an allowlist",
+          "default": false,
+          "host_port": 25565
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.clash.ports[1]",
+      "service": "clash",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "udp/5000 is already published by another application; publish container port 5000 on 13000 instead",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:13000",
+          "default": true,
+          "host_port": 13000
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 13000 to an allowlist",
+          "default": false,
+          "host_port": 13000
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.game.network_alias",
+      "service": "game",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"game\", as they do in Compose"
+    },
+    {
+      "id": "services.game.include",
+      "service": "game",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"game\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.game.image",
+      "service": "game",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/game:1"
+    },
+    {
+      "id": "services.game.ports[0]",
+      "service": "game",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "publish tcp/25565: on this server only, or to an allowlist",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:25565",
+          "default": true,
+          "host_port": 25565
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 25565 to an allowlist",
+          "default": false,
+          "host_port": 25565
+        },
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.game.ports[1]",
+      "service": "game",
+      "field": "ports",
+      "status": "mapped",
+      "admin_only": true,
+      "message": "tcp/25575 is published on 127.0.0.1 only"
+    },
+    {
+      "id": "services.game.ports[2]",
+      "service": "game",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "publish udp/19132: on this server only, or to an allowlist",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:19132",
+          "default": true,
+          "host_port": 19132
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 19132 to an allowlist",
+          "default": false,
+          "host_port": 19132
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.game.ports[3]",
+      "service": "game",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "host port 22 is reserved by the server; publish container port 2222 on 8022 instead",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:8022",
+          "default": true,
+          "host_port": 8022
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 8022 to an allowlist",
+          "default": false,
+          "host_port": 8022
+        },
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.game.ports[4]",
+      "service": "game",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "publish tcp/3000: on this server only, or to an allowlist",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:3000",
+          "default": true,
+          "host_port": 3000
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 3000 to an allowlist",
+          "default": false,
+          "host_port": 3000
+        },
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.game.ports[5]",
+      "service": "game",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "publish tcp/3001: on this server only, or to an allowlist",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:3001",
+          "default": true,
+          "host_port": 3001
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 3001 to an allowlist",
+          "default": false,
+          "host_port": 3001
+        },
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.game.ports[6]",
+      "service": "game",
+      "field": "ports",
+      "status": "warning",
+      "admin_only": false,
+      "message": "port 4000 is published on a random host port in Compose; here it is only reachable inside the project network"
+    }
+  ],
+  "summary": {
+    "mapped": 5,
+    "choice": 9,
+    "warning": 1,
+    "refused": 0
+  },
+  "blocking": false
+}

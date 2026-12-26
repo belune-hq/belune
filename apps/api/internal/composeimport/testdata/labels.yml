@@ -1,0 +1,12 @@
+services:
+  app:
+    image: acme/x:1
+    ports: ["8080:80"]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.app.rule: Host(`app.example.com`) || Host(`www.example.com`)
+      com.example.note: hello
+  unset:
+    image: acme/x:1
+    labels:
+      - "traefik.http.routers.u.rule=Host(`${DOMAIN}`) && PathPrefix(`/api`)"

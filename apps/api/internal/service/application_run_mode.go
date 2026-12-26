@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -51,7 +50,7 @@ func (s *ApplicationService) SetRunMode(ctx context.Context, q *generated.Querie
 		}
 		if len(reasons) > 0 {
 			// Every reason at once: fixing them one 400 at a time is a bad loop.
-			return 0, badRequest("cannot become a job: " + strings.Join(reasons, "; "))
+			return 0, badRequest(depwait.JobBlockedMessage(reasons))
 		}
 	}
 
@@ -79,14 +78,14 @@ func (s *ApplicationService) jobBlockers(ctx context.Context, q *generated.Queri
 		return nil, err
 	}
 	if len(domains) > 0 {
-		reasons = append(reasons, fmt.Sprintf("it has %d domain(s); remove them first", len(domains)))
+		reasons = append(reasons, depwait.JobBlockedByDomains(len(domains)))
 	}
 	ports, err := q.ListApplicationPorts(ctx, app.ID)
 	if err != nil {
 		return nil, err
 	}
 	if len(ports) > 0 {
-		reasons = append(reasons, fmt.Sprintf("it publishes %d TCP/UDP port(s); remove them first", len(ports)))
+		reasons = append(reasons, depwait.JobBlockedByPorts(len(ports)))
 	}
 	types, err := q.ListProcessTypesByApplication(ctx, app.ID)
 	if err != nil {
@@ -94,9 +93,9 @@ func (s *ApplicationService) jobBlockers(ctx context.Context, q *generated.Queri
 	}
 	for _, t := range types {
 		if !t.Routable {
-			reasons = append(reasons, fmt.Sprintf("it has an extra process type %q; delete it first", t.Name))
+			reasons = append(reasons, depwait.JobBlockedByProcessType(t.Name))
 		} else if t.Replicas != 1 {
-			reasons = append(reasons, fmt.Sprintf("its %q process type runs %d replicas; set it to 1 first", t.Name, t.Replicas))
+			reasons = append(reasons, depwait.JobBlockedByReplicas(t.Name, int(t.Replicas)))
 		}
 	}
 	tasks, err := q.ListScheduledTasksForApplication(ctx, app.ID)
@@ -104,17 +103,17 @@ func (s *ApplicationService) jobBlockers(ctx context.Context, q *generated.Queri
 		return nil, err
 	}
 	if len(tasks) > 0 {
-		reasons = append(reasons, fmt.Sprintf("it has %d scheduled task(s), which run inside a running container; delete them first", len(tasks)))
+		reasons = append(reasons, depwait.JobBlockedByScheduledTasks(len(tasks)))
 	}
 	if app.PreviewBranchPattern.Valid && app.PreviewBranchPattern.String != "" {
-		reasons = append(reasons, "previews are enabled; turn them off first")
+		reasons = append(reasons, depwait.JobBlockedByPreviews)
 	}
 	parent, children, err := s.SharedNetwork(ctx, q, app)
 	if err != nil {
 		return nil, err
 	}
 	if parent != nil || len(children) > 0 {
-		reasons = append(reasons, "it shares its network with another application; clear the network parent first")
+		reasons = append(reasons, depwait.JobBlockedBySharedNetwork)
 	}
 	return reasons, nil
 }

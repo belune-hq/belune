@@ -1,0 +1,10 @@
+services:
+  a:
+    image: acme/x:1
+    depends_on: [b]
+  b:
+    image: acme/x:1
+    depends_on: [c]
+  c:
+    image: acme/x:1
+    depends_on: [a]

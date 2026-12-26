@@ -2,10 +2,12 @@ package handler_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -356,4 +358,127 @@ func TestNetworkAlias_RemoteBackupEndpointIsReserved(t *testing.T) {
 	require.NoError(t, os.WriteFile(env.Config.BackupRemoteConfigPath, []byte("BACKUP_S3_ENDPOINT=https://s3.example.com\n"), 0o600))
 	code, body = f.setAlias(t, "applications", app, "garage")
 	assert.Equal(t, http.StatusBadRequest, code, "%v", body)
+}
+
+// Every source of an address Belune dials, one bare host at a time. A new source
+// belongs in this table.
+func TestNetworkAlias_EveryDialedSourceIsReserved(t *testing.T) {
+	f := newDepsFixture(t)
+	resetAliasMock(t)
+	app := f.app(t, "web")
+	ctx := context.Background()
+	var userID string
+	require.NoError(t, env.Pool.QueryRow(ctx, `SELECT id FROM users LIMIT 1`).Scan(&userID))
+	saved := *env.Config
+	t.Cleanup(func() { *env.Config = saved })
+	exec := func(t *testing.T, sql string, args ...any) {
+		t.Helper()
+		_, err := env.Pool.Exec(ctx, sql, args...)
+		require.NoError(t, err)
+	}
+	config := func(set func()) func(*testing.T) {
+		return func(*testing.T) { set() }
+	}
+	environ := func(name, value string) func(*testing.T) {
+		return func(t *testing.T) { t.Setenv(name, value) }
+	}
+	c := env.Config
+
+	sources := map[string]func(*testing.T){
+		"database-url": config(func() { c.DatabaseURL = "postgres://u:p@zzhost:5432/x" }),
+		"redis-url":    config(func() { c.RedisURL = "redis://zzhost:6379" }),
+		"caddy-admin":  config(func() { c.CaddyAdminURL = "http://zzhost:2019" }),
+		"tls-probe":    config(func() { c.CaddyTLSProbeAddr = "zzhost:443" }),
+		"dashboard":    config(func() { c.DashboardUpstream = "zzhost:8080" }),
+		"otlp":         config(func() { c.OTLPEndpoint = "http://zzhost:4318" }),
+		"smtp-env":     config(func() { c.SMTPHost = "zzhost" }),
+		"public-url":   config(func() { c.PublicBaseURL = "http://zzhost" }),
+		"webhook-url":  config(func() { c.WebhookPublicURL = "http://zzhost" }),
+		"backup-env":   config(func() { c.BackupS3Endpoint = "zzhost:9000" }),
+		"buildkit":     environ("BUILDKIT_HOST", "tcp://zzhost:1234"),
+		"docker-host":  environ("DOCKER_HOST", "tcp://zzhost:2375"),
+		"http-proxy":   environ("HTTP_PROXY", "http://zzhost:3128"),
+		"https-proxy":  environ("https_proxy", "http://zzhost:3128"),
+		"backup-saved": func(t *testing.T) {
+			c.BackupRemoteConfigPath = filepath.Join(t.TempDir(), "remote.env")
+			require.NoError(t, os.WriteFile(c.BackupRemoteConfigPath, []byte("BACKUP_S3_ENDPOINT=http://zzhost:3900\n"), 0o600))
+		},
+		"destination": func(t *testing.T) {
+			exec(t, `INSERT INTO backup_destinations (project_id, name, provider, endpoint, bucket, credentials_encrypted)
+				VALUES ($1, 'd', 's3', 'zzhost:9000', 'b', '')`, f.projectID)
+		},
+		"provider-config": func(t *testing.T) {
+			exec(t, `INSERT INTO git_provider_configs (provider, base_url) VALUES ('gitea', 'http://zzhost:3000')`)
+		},
+		"integration": func(t *testing.T) {
+			exec(t, `INSERT INTO git_integrations (provider, base_url, config_encrypted, created_by)
+				VALUES ('gitea', 'http://zzhost:3000', '', $1)`, userID)
+		},
+		"registry": func(t *testing.T) {
+			exec(t, `INSERT INTO registry_credentials (registry_host, username, password_encrypted) VALUES ('zzhost:5000', 'u', '')`)
+		},
+		"smtp-setting": func(t *testing.T) {
+			exec(t, `INSERT INTO settings (key, value) VALUES ('smtp_host', 'zzhost') ON CONFLICT (key) DO UPDATE SET value = 'zzhost'`)
+		},
+		"source-repo": func(t *testing.T) {
+			exec(t, `UPDATE applications SET source_repo = 'http://zzhost/a.git' WHERE id = $1`, app)
+		},
+		"channel": func(t *testing.T) {
+			enc, err := env.Config.Keyring.Encrypt([]byte(`{"server_url": "http://zzhost"}`))
+			require.NoError(t, err)
+			exec(t, `INSERT INTO notification_channels (name, type, config_encrypted) VALUES ('n', 'ntfy', $1)`, enc)
+		},
+	}
+	reset := func(t *testing.T) {
+		*env.Config = saved
+		c.BackupRemoteConfigPath = ""
+		exec(t, `DELETE FROM backup_destinations`)
+		exec(t, `DELETE FROM git_provider_configs`)
+		exec(t, `DELETE FROM git_integrations`)
+		exec(t, `DELETE FROM registry_credentials`)
+		exec(t, `DELETE FROM notification_channels`)
+		exec(t, `DELETE FROM settings WHERE key = 'smtp_host'`)
+		exec(t, `UPDATE applications SET source_repo = NULL`)
+	}
+	for name, set := range sources {
+		t.Run(name, func(t *testing.T) {
+			// Cleared first, so that a source left over cannot pass this case.
+			reset(t)
+			code, body := f.setAlias(t, "applications", app, "zzhost")
+			require.Equal(t, http.StatusOK, code, "free before the source is set: %v", body)
+			f.setAlias(t, "applications", app, nil)
+			set(t)
+			code, body = f.setAlias(t, "applications", app, "zzhost")
+			assert.Equal(t, http.StatusBadRequest, code, "%v", body)
+		})
+	}
+}
+
+// An apply that may not use the alias still replaces what the containers carry.
+func TestNetworkAlias_RefusedApplyLeavesTheAliasOff(t *testing.T) {
+	f := newDepsFixture(t)
+	resetAliasMock(t)
+	app, db := f.app(t, "web"), f.database(t, "main")
+	var slug string
+	require.NoError(t, env.Pool.QueryRow(context.Background(), `SELECT slug FROM applications WHERE id = $1`, app).Scan(&slug))
+	_, err := env.Pool.Exec(context.Background(), `INSERT INTO application_instances (application_id, process_type_id, idx, container_name, status)
+		SELECT $1, id, 7, 'web-7', 'running' FROM application_process_types WHERE application_id = $1 AND routable`, app)
+	require.NoError(t, err)
+	saved := *env.Config
+	env.Config.APIContainerName = "belune"
+	env.Runtime.ConnectNetworkErr = errors.New("cannot attach")
+	t.Cleanup(func() { *env.Config, env.Runtime.ConnectNetworkErr = saved, nil })
+
+	code, body := f.setAlias(t, "applications", app, "api")
+	assert.Equal(t, http.StatusBadGateway, code, "%v", body)
+	assert.Contains(t, env.Runtime.SetAliasCalls, "web-7 belune-deps "+slug)
+	for _, call := range env.Runtime.SetAliasCalls {
+		assert.NotContains(t, call, ",api")
+	}
+
+	env.Runtime.SetAliasCalls = nil
+	code, body = f.setAlias(t, "databases", db, "db")
+	assert.Equal(t, http.StatusBadGateway, code, "%v", body)
+	require.Len(t, env.Runtime.SetAliasCalls, 1)
+	assert.True(t, strings.HasSuffix(env.Runtime.SetAliasCalls[0], " belune-deps "), env.Runtime.SetAliasCalls[0])
 }

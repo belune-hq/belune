@@ -392,16 +392,20 @@ func (s *ApplicationService) ApplyNetworkAlias(ctx context.Context, appID pgtype
 	// The whole list is replaced, so the slug goes first: siblings and the proxy
 	// reach a routable container by it (the deploy worker's routableAliases).
 	names := []string{app.Slug}
+	// An alias that may not be applied is left off, and whatever the containers
+	// carry is still replaced: returning early would leave the old names live.
+	var refusal error
 	alias, err := s.queries.GetApplicationNetworkAlias(ctx, appID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
 		return err
 	default:
-		if err := s.aliases.Usable(ctx, rt, network, alias); err != nil {
-			return err
+		if refusal = s.aliases.Usable(ctx, rt, network, alias); refusal != nil {
+			alias = ""
+		} else {
+			names = append(names, alias)
 		}
-		names = append(names, alias)
 	}
 	instances, err := s.queries.ListInstancesWithProcessTypeByApplication(ctx, appID)
 	if err != nil {
@@ -427,7 +431,7 @@ func (s *ApplicationService) ApplyNetworkAlias(ctx context.Context, appID pgtype
 		}
 	}
 	// Every container is tried: one failure must not leave the rest on the old name.
-	var failures []error
+	failures := []error{refusal}
 	for _, container := range containers {
 		step, cancel := context.WithTimeout(ctx, aliasStepTimeout)
 		failures = append(failures, rt.SetNetworkAliases(step, container, network, names))
@@ -480,18 +484,18 @@ func (s *DatabaseService) ApplyNetworkAlias(ctx context.Context, databaseID pgty
 	}
 	network := naming.ProjectNetworkName(project.Slug)
 	var names []string
+	var refusal error // the alias is left off, and the old name still replaced
 	alias, err := s.queries.GetDatabaseNetworkAlias(ctx, databaseID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
 		return err
 	default:
-		if err := s.aliases.Usable(ctx, rt, network, alias); err != nil {
-			return err
+		if refusal = s.aliases.Usable(ctx, rt, network, alias); refusal == nil {
+			names = []string{alias}
 		}
-		names = []string{alias}
 	}
 	step, cancel := context.WithTimeout(ctx, aliasStepTimeout)
 	defer cancel()
-	return rt.SetNetworkAliases(step, db.Slug, network, names)
+	return errors.Join(refusal, rt.SetNetworkAliases(step, db.Slug, network, names))
 }

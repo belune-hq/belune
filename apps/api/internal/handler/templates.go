@@ -24,6 +24,7 @@ import (
 	"github.com/belune-hq/belune/internal/proxy"
 	"github.com/belune-hq/belune/internal/server/middleware"
 	"github.com/belune-hq/belune/internal/service"
+	"github.com/belune-hq/belune/internal/store"
 	"github.com/belune-hq/belune/internal/store/generated"
 	"github.com/belune-hq/belune/internal/template"
 )
@@ -361,30 +362,29 @@ func (h *Handler) InstantiateTemplate(w http.ResponseWriter, r *http.Request) {
 	// 2b. Real dependency rows from each service's depends_on, so the first deploy of
 	// every app WAITS for what it needs instead of racing it: the finalize task only
 	// gates on databases being 'running', which is not readiness (see depwait).
-	// Both ends were created above, in this project, and the manifest validator
-	// rejects cycles, so none of the API's checks need repeating here.
+	// The API's own writer, so a template gets the same cycle and job checks.
 	var depCreatedBy pgtype.UUID
 	_ = depCreatedBy.Scan(middleware.UserIDFromContext(ctx))
 	for _, svc := range m.Services {
+		in := service.DependenciesInput{CreatedBy: depCreatedBy}
 		for _, dep := range svc.DependsOn {
-			params := generated.InsertApplicationDependencyParams{
-				ApplicationID: appIDByService[svc.Name],
-				Condition:     depwait.ConditionReady,
-				CreatedBy:     depCreatedBy,
-			}
 			if id, ok := appIDByService[dep]; ok {
-				params.DependsOnApplicationID = id
+				in.Targets = append(in.Targets, service.DependencyTarget{Kind: depwait.KindApplication, TargetID: uuidToString(id)})
 			} else if id, ok := dbIDByName[dep]; ok {
-				params.DependsOnDatabaseID = id
-			} else {
-				continue
+				in.Targets = append(in.Targets, service.DependencyTarget{Kind: depwait.KindDatabase, TargetID: uuidToString(id)})
 			}
-			if _, err := h.queries.InsertApplicationDependency(ctx, params); err != nil {
-				rollback()
-				slog.Error("template: failed to record a dependency", "template", m.ID, "service", svc.Name, "depends_on", dep, "error", err)
-				writeError(w, http.StatusInternalServerError, "failed to record dependencies")
-				return
-			}
+		}
+		if len(in.Targets) == 0 {
+			continue
+		}
+		if err := store.WithTx(ctx, h.db, func(q *generated.Queries) error {
+			_, err := h.appService.SetDependencies(ctx, q, appIDByService[svc.Name], in)
+			return err
+		}); err != nil {
+			rollback()
+			slog.Error("template: failed to record a dependency", "template", m.ID, "service", svc.Name, "error", err)
+			writeError(w, http.StatusInternalServerError, "failed to record dependencies")
+			return
 		}
 	}
 

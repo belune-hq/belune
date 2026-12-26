@@ -383,6 +383,15 @@ func (h *Handler) TestBackupDestinationParams(w http.ResponseWriter, r *http.Req
 		}
 	}
 
+	var old []string
+	if fallbackID.Valid {
+		if existing, err := h.backupDestSvc.Get(r.Context(), fallbackID); err == nil {
+			old = []string{existing.Endpoint}
+		}
+	}
+	if !h.addressAllowed(w, r, old, params.Endpoint) {
+		return
+	}
 	if err := h.backupDestSvc.TestConnection(r.Context(), params, fallbackID); err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
 		return

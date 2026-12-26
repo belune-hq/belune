@@ -218,7 +218,7 @@ func (h *Handler) UpdateDatabaseNetworkAlias(w http.ResponseWriter, r *http.Requ
 // addressAllowed refuses to store an address whose bare host is a live network
 // alias. old are the addresses it replaces. It writes the response on refusal.
 func (h *Handler) addressAllowed(w http.ResponseWriter, r *http.Request, old []string, updated ...string) bool {
-	if err := h.aliasPolicy.CheckAddress(r.Context(), old, updated); err != nil {
+	if err := h.aliasPolicy.CheckAddress(r.Context(), h.runtimes, old, updated); err != nil {
 		writeChangeError(w, r, err, "failed to check the network aliases")
 		return false
 	}

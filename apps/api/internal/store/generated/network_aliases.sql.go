@@ -107,6 +107,35 @@ func (q *Queries) ListProjectNetworkAliases(ctx context.Context, projectID pgtyp
 	return items, nil
 }
 
+const listProjectNetworks = `-- name: ListProjectNetworks :many
+SELECT id, slug FROM projects
+`
+
+type ListProjectNetworksRow struct {
+	ID   pgtype.UUID `json:"id"`
+	Slug string      `json:"slug"`
+}
+
+func (q *Queries) ListProjectNetworks(ctx context.Context) ([]ListProjectNetworksRow, error) {
+	rows, err := q.db.Query(ctx, listProjectNetworks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListProjectNetworksRow{}
+	for rows.Next() {
+		var i ListProjectNetworksRow
+		if err := rows.Scan(&i.ID, &i.Slug); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStoredDialedURLs = `-- name: ListStoredDialedURLs :many
 SELECT endpoint::text AS url FROM backup_destinations
 UNION SELECT base_url::text FROM git_provider_configs

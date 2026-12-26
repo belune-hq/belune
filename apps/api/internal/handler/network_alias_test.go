@@ -243,6 +243,10 @@ func TestNetworkAlias_LaterAddressIsRefused(t *testing.T) {
 	refused("PUT", "/api/settings/smtp", map[string]any{"host": "minio", "port": 25, "tls_mode": "none"})
 	refused("PUT", "/api/git/providers", map[string]any{"provider": "gitea", "base_url": "http://minio:3000", "client_id": "c"})
 	refused("GET", "/api/git/integrations/connect?provider=gitea&base_url=http://minio:3000", nil)
+	// The test endpoints dial too, some with a stored secret.
+	refused("POST", "/api/settings/smtp/test", map[string]any{"host": "minio", "port": 25, "tls_mode": "none", "to": "a@b.co"})
+	refused("POST", "/api/notification-channels/test", map[string]any{"type": "webhook", "config": map[string]any{"url": "http://minio/hook"}})
+	refused("POST", destinations+"/test", destination("t", "minio:9000"))
 
 	status, created := call("POST", destinations, destination("two", "http://garage:3900"))
 	require.Equal(t, http.StatusCreated, status, "%v", created)
@@ -297,8 +301,10 @@ func TestNetworkAlias_ApplicationAppliesImmediately(t *testing.T) {
 
 	code, body := f.setAlias(t, "applications", app, "api")
 	require.Equal(t, http.StatusOK, code, "%v", body)
+	var slug string
+	require.NoError(t, env.Pool.QueryRow(ctx, `SELECT slug FROM applications WHERE id = $1`, app).Scan(&slug))
 	for _, replica := range []string{"web-1", "web-2"} {
-		assert.Contains(t, env.Runtime.SetAliasCalls, replica+" belune-deps api", "every replica")
+		assert.Contains(t, env.Runtime.SetAliasCalls, replica+" belune-deps "+slug+",api", "every replica, slug kept")
 	}
 
 	// A re-attach that did not happen: a stray container still answers to "api".
@@ -306,12 +312,23 @@ func TestNetworkAlias_ApplicationAppliesImmediately(t *testing.T) {
 	env.Runtime.SetAliasCalls = nil
 	code, body = f.setAlias(t, "applications", app, "v2")
 	require.Equal(t, http.StatusOK, code, "%v", body)
-	assert.Contains(t, env.Runtime.SetAliasCalls, "web-stray belune-deps v2", "found by the old name")
+	assert.Contains(t, env.Runtime.SetAliasCalls, "web-stray belune-deps "+slug+",v2", "found by the old name")
 	code, body = f.setAlias(t, "applications", other, "api")
 	assert.Equal(t, http.StatusConflict, code, "%v", body)
 	assert.Contains(t, body["error"], "still answered by the container")
 
+	// Nor may Belune start dialing it.
+	resp := env.DoRequest(t, "POST", "/api/settings/registries",
+		map[string]any{"registry_host": "api:5000", "username": "u", "password": "p"}, testutil.AuthHeader(f.admin))
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	assert.Contains(t, readJSONClose(t, resp)["error"], "still answered")
+
 	env.Runtime.AliasHolders = nil
 	code, body = f.setAlias(t, "applications", other, "api")
 	assert.Equal(t, http.StatusOK, code, "%v", body)
+
+	env.Runtime.SetAliasCalls = nil
+	code, body = f.setAlias(t, "applications", app, nil)
+	require.Equal(t, http.StatusOK, code, "%v", body)
+	assert.Contains(t, env.Runtime.SetAliasCalls, "web-1 belune-deps "+slug, "clearing keeps the slug")
 }

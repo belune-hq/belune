@@ -316,6 +316,13 @@ func (h *Handler) TestNotificationChannelParams(w http.ResponseWriter, r *http.R
 	if req.ID != "" {
 		_ = fallbackID.Scan(req.ID)
 	}
+	var old []string
+	if fallbackID.Valid {
+		old = h.storedChannelAddresses(r.Context(), fallbackID)
+	}
+	if !h.addressAllowed(w, r, old, service.ChannelAddresses(req.Config)...) {
+		return
+	}
 	if err := h.notifyChannelSvc.TestConfig(r.Context(), strings.TrimSpace(req.Type), req.Config, fallbackID); err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
 		return

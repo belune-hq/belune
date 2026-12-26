@@ -45,3 +45,6 @@ UNION SELECT base_url::text FROM git_integrations
 UNION SELECT registry_host::text FROM registry_credentials
 UNION SELECT value::text FROM settings WHERE key = 'smtp_host'
 UNION SELECT source_repo::text FROM applications WHERE source_repo IS NOT NULL;
+
+-- name: ListProjectNetworks :many
+SELECT id, slug FROM projects;

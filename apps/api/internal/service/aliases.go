@@ -69,7 +69,7 @@ func (p *AliasPolicy) Reserved(ctx context.Context) ([]string, error) {
 // CheckAddress refuses to store an address that would have Belune dial a name
 // an application or database already answers to. old are the addresses being
 // replaced: a host already stored is left alone, so that old rows stay editable.
-func (p *AliasPolicy) CheckAddress(ctx context.Context, old, updated []string) error {
+func (p *AliasPolicy) CheckAddress(ctx context.Context, runtimes runtime.Runtimes, old, updated []string) error {
 	var known []string
 	for _, address := range old {
 		known = append(known, netalias.BareHost(address))
@@ -81,6 +81,9 @@ func (p *AliasPolicy) CheckAddress(ctx context.Context, old, updated []string) e
 		}
 		isApplication, err := p.queries.FindNetworkAliasOwnerKind(ctx, host)
 		if errors.Is(err, pgx.ErrNoRows) {
+			if err := p.notStillAnswered(ctx, runtimes, host); err != nil {
+				return err
+			}
 			continue
 		}
 		if err != nil {
@@ -91,6 +94,33 @@ func (p *AliasPolicy) CheckAddress(ctx context.Context, old, updated []string) e
 			owner = "an application's"
 		}
 		return badRequest(fmt.Sprintf("`%s` is %s network alias; Belune reaches applications by their domain or slug", host, owner))
+	}
+	return nil
+}
+
+// notStillAnswered covers a name the table has let go of but a container still
+// carries. A minted name is skipped: no alias can be one, and it is on the
+// application's containers by design.
+func (p *AliasPolicy) notStillAnswered(ctx context.Context, runtimes runtime.Runtimes, host string) error {
+	if netalias.Minted(host) {
+		return nil
+	}
+	projects, err := p.queries.ListProjectNetworks(ctx)
+	if err != nil {
+		return failed("failed to list the projects", err)
+	}
+	for _, project := range projects {
+		rt, err := RuntimeForProject(ctx, p.queries, runtimes, project.ID)
+		if err != nil {
+			return failed("failed to reach Docker", err)
+		}
+		holders, err := rt.NetworkAliasHolders(ctx, naming.ProjectNetworkName(project.Slug), host)
+		if err != nil {
+			return failed("failed to check which containers answer to the name", err)
+		}
+		if len(holders) > 0 {
+			return badRequest(fmt.Sprintf("`%s` is still answered by the container %s; redeploy it, then try again", host, holders[0]))
+		}
 	}
 	return nil
 }
@@ -348,7 +378,9 @@ func (s *ApplicationService) ApplyNetworkAlias(ctx context.Context, appID pgtype
 		return err
 	}
 	network := naming.ProjectNetworkName(project.Slug)
-	var names []string
+	// The whole list is replaced, so the slug goes first: siblings and the proxy
+	// reach a routable container by it (the deploy worker's routableAliases).
+	names := []string{app.Slug}
 	alias, err := s.queries.GetApplicationNetworkAlias(ctx, appID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -358,7 +390,7 @@ func (s *ApplicationService) ApplyNetworkAlias(ctx context.Context, appID pgtype
 		if err := s.aliases.Usable(ctx, rt, network, alias); err != nil {
 			return err
 		}
-		names = []string{alias}
+		names = append(names, alias)
 	}
 	instances, err := s.queries.ListInstancesWithProcessTypeByApplication(ctx, appID)
 	if err != nil {

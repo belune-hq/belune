@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { docs } from 'collections/server';
+import { defineDocs } from 'fumadocs-mdx/macro';
 import { loader } from 'fumadocs-core/source';
+import { metaSchema, pageSchema } from 'fumadocs-core/source/schema';
+import { z } from 'zod';
 import { createOpenAPI } from 'fumadocs-openapi/server';
 import type { Document } from 'fumadocs-openapi';
 import type { ReactNode } from 'react';
@@ -50,6 +52,32 @@ for (const [path, pathItem] of Object.entries(spec.paths ?? {})) {
   }
 }
 
+// The docs collection. fumadocs-mdx 16 reads this call statically at build
+// time (the Macro API), so it must stay a top-level `const` with its options
+// written inline: no variables, no wrapper function.
+const docs = defineDocs({
+  dir: 'content/docs',
+  docs: {
+    // pageSchema is z.object({...}), which strips unknown keys by default
+    // (Zod 4's z.core.$strip) rather than erroring or passing them through
+    // — checked by reading fumadocs-core/source/schema.js, not assumed. A
+    // `roles: ["admin"]` frontmatter key (written by
+    // apps/site/scripts/generate-api-pages.mjs's markAdminOperations, read
+    // by the sidebar-badge logic below) would otherwise parse to
+    // `undefined` silently, with no error to point at why the badge never
+    // showed up.
+    schema: pageSchema.extend({ roles: z.array(z.string()).optional() }),
+    // Load every page's content upfront, as fumadocs-mdx 15 did: the docs
+    // page, the OG image route and the llms routes read body/toc/getText
+    // synchronously from page.data. Lazy loading only saves server work,
+    // and this site is a static export.
+    async: false,
+  },
+  meta: {
+    schema: metaSchema,
+  },
+});
+
 export const openapi = createOpenAPI({
   input: { [SPEC_PATH]: spec },
 });
@@ -77,7 +105,7 @@ function roleBadgeLabel(roles: string[]): string {
 // separator — whose operation(s) all require the same role set, derived from
 // each page's own `roles` frontmatter (written by
 // apps/site/scripts/generate-api-pages.mjs's markAdminOperations off the
-// spec's x-belune-roles; see source.config.ts for why the key has to be
+// spec's x-belune-roles; see the `docs` collection above for why the key has to be
 // declared on pageSchema too, or Zod silently drops it). Styled off the same
 // fd-* CSS variables layout.tsx's TabIcon already uses, so it reads as part
 // of the same design language rather than a one-off.

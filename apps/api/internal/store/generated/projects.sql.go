@@ -56,6 +56,41 @@ func (q *Queries) CreateProject(ctx context.Context, arg CreateProjectParams) (P
 	return i, err
 }
 
+const createProjectIfSlugFree = `-- name: CreateProjectIfSlugFree :one
+INSERT INTO projects (name, slug, user_id, server_id)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (slug) DO NOTHING
+RETURNING id, name, slug, user_id, created_at, updated_at, server_id, shared
+`
+
+type CreateProjectIfSlugFreeParams struct {
+	Name     string      `json:"name"`
+	Slug     string      `json:"slug"`
+	UserID   pgtype.UUID `json:"user_id"`
+	ServerID pgtype.UUID `json:"server_id"`
+}
+
+func (q *Queries) CreateProjectIfSlugFree(ctx context.Context, arg CreateProjectIfSlugFreeParams) (Project, error) {
+	row := q.db.QueryRow(ctx, createProjectIfSlugFree,
+		arg.Name,
+		arg.Slug,
+		arg.UserID,
+		arg.ServerID,
+	)
+	var i Project
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Slug,
+		&i.UserID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ServerID,
+		&i.Shared,
+	)
+	return i, err
+}
+
 const deleteProject = `-- name: DeleteProject :exec
 DELETE FROM projects WHERE id = $1
 `

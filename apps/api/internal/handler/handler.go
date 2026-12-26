@@ -182,6 +182,7 @@ func New(
 	aliasPolicy := service.NewAliasPolicy(queries, cfg.Keyring, cfg)
 	appSvc.SetAliasPolicy(aliasPolicy)
 	dbSvc.SetAliasPolicy(aliasPolicy)
+	dbSvc.SetKeyring(cfg.Keyring)
 	// Shared with the MCP tools so a deploy started by either takes the same
 	// TaskID guard, retry policy and stale-task reclaim.
 	deployQueue := service.NewDeployQueue(queries, asynqClient, inspector, cfg.TaskTimeoutMinutes)

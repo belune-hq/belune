@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/belune-hq/belune/internal/pkg/crypto"
 	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/service/backup"
 	"github.com/belune-hq/belune/internal/status"
@@ -24,6 +25,7 @@ type DatabaseService struct {
 	backups      *backup.Service           // optional; nil disables global remote backup cleanup
 	destinations *BackupDestinationService // optional; routes config-backup remote cleanup
 	aliases      *AliasPolicy              // set by SetAliasPolicy
+	keyring      *crypto.Keyring           // set by SetKeyring
 }
 
 func NewDatabaseService(db *pgxpool.Pool, queries *generated.Queries, rts runtime.Runtimes, backups *backup.Service, destinations *BackupDestinationService) *DatabaseService {

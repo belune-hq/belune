@@ -259,3 +259,70 @@ func TestSetNetworkParent(t *testing.T) {
 	assert.Equal(t, "parent", name)
 	assert.Equal(t, parent.ID, f.reload(t).NetworkParentID)
 }
+
+func TestSetRunMode(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx := context.Background()
+	set := func(mode string) error {
+		return store.WithTx(ctx, testPool, func(q *generated.Queries) error {
+			_, err := f.svc.SetRunMode(ctx, q, f.app.ID, mode, nil)
+			return err
+		})
+	}
+
+	rolledBack(t, func(q *generated.Queries) {
+		timeout, err := f.svc.SetRunMode(ctx, q, f.app.ID, "job", nil)
+		require.NoError(t, err)
+		assert.Equal(t, 900, timeout)
+	})
+	assert.Equal(t, "service", f.reload(t).RunMode)
+
+	requireRefusal(t, set("daemon"), http.StatusBadRequest, `run_mode must be`)
+	assert.Equal(t, "service", f.reload(t).RunMode)
+
+	require.NoError(t, set("job"))
+	assert.Equal(t, "job", f.reload(t).RunMode)
+}
+
+// The importer's shape: applications created and then configured inside ONE
+// transaction. Every writer must read through the q it is given, or it cannot see
+// the rows that are not committed yet.
+func TestCapabilityWriters_WorkOnRowsOfTheCallersTransaction(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx := context.Background()
+
+	rolledBack(t, func(q *generated.Queries) {
+		newApp := func(name string) pgtype.UUID {
+			app, err := q.CreateApplication(ctx, generated.CreateApplicationParams{
+				ProjectID: f.project.ID, Name: name, Slug: name, Type: "image", BuildType: "image",
+			})
+			require.NoError(t, err)
+			return app.ID
+		}
+		web, db, sidecar, job := newApp("web"), newApp("db"), newApp("sidecar"), newApp("job")
+
+		_, err := f.svc.CreateHostMount(ctx, q, web, service.HostMountInput{HostPath: "/srv/a", MountPath: "/a", BeluneDir: "/opt/belune"})
+		require.NoError(t, err)
+		_, _, err = f.svc.SetPorts(ctx, q, web, []appports.Port{{Protocol: "tcp", HostPort: 25566, ContainerPort: 25566, Access: "local"}}, service.PortsOptions{})
+		require.NoError(t, err)
+		_, err = f.svc.SetRuntimeSettings(ctx, q, web, runtimesettings.Settings{User: "1000"})
+		require.NoError(t, err)
+		_, _, err = f.svc.SetPrivileges(ctx, q, web, []string{"NET_ADMIN"}, []string{})
+		require.NoError(t, err)
+		_, err = f.svc.SetRunMode(ctx, q, job, "job", nil)
+		require.NoError(t, err)
+		_, err = f.svc.SetNetworkParent(ctx, q, sidecar, web)
+		require.NoError(t, err)
+		saved, err := f.svc.SetDependencies(ctx, q, web, service.DependenciesInput{Targets: []service.DependencyTarget{
+			{Kind: "application", TargetID: db.String()}, {Kind: "application", TargetID: job.String()},
+		}})
+		require.NoError(t, err)
+		assert.Equal(t, "completed", saved.Dependencies[1].Condition, "it sees the run mode set just before")
+
+		// The network parent is an implicit dependency, set in this same transaction.
+		_, err = f.svc.SetDependencies(ctx, q, web, service.DependenciesInput{Targets: []service.DependencyTarget{
+			{Kind: "application", TargetID: sidecar.String()},
+		}})
+		requireRefusal(t, err, http.StatusBadRequest, "dependency cycle")
+	})
+}

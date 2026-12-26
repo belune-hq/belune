@@ -23,12 +23,9 @@ import (
 const (
 	// defaultJobTimeout is applications.job_timeout_seconds when NULL.
 	defaultJobTimeout = 900 * time.Second
-	// MaxJobTimeoutSeconds caps what an application may ask for. The deploy task's own
-	// timeout is TASK_TIMEOUT_MINUTES (default 45) and it covers the BUILD as well, so
-	// 2400s (40 min) is the longest a job can run and still leave room for a build
-	// before asynq cancels the whole task mid-run.
-	MaxJobTimeoutSeconds = 2400
-	MinJobTimeoutSeconds = 10
+	// The bounds on applications.job_timeout_seconds, shared with the service.
+	MaxJobTimeoutSeconds = depwait.MaxJobTimeoutSeconds
+	MinJobTimeoutSeconds = depwait.MinJobTimeoutSeconds
 	// jobLogDrain bounds how long, after the job exits, we wait for its last output to
 	// reach the deploy log.
 	jobLogDrain = 10 * time.Second

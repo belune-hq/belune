@@ -80,10 +80,13 @@ func (h *TaskHandler) withNetworkAlias(ctx context.Context, dc *deployContext, t
 		return names
 	}
 	if dc.networkAlias == nil {
-		alias := h.usableAlias(ctx, dc.runtime, naming.ProjectNetworkName(dc.appRow.ProjectSlug), func() (string, error) {
+		alias, err := h.usableAlias(ctx, dc.runtime, naming.ProjectNetworkName(dc.appRow.ProjectSlug), func() (string, error) {
 			return h.Queries.GetApplicationNetworkAlias(ctx, dc.applicationID)
 		})
-		if alias != "" {
+		switch {
+		case err != nil:
+			dc.log.Logf("Network alias not applied: %v", err)
+		case alias != "":
 			dc.log.Logf("Network alias: %s", alias)
 		}
 		dc.networkAlias = &alias
@@ -94,21 +97,21 @@ func (h *TaskHandler) withNetworkAlias(ctx context.Context, dc *deployContext, t
 	return names
 }
 
-// usableAlias is the stored alias if it may be applied now, else "". A deploy or
-// a database recreate goes ahead without it rather than failing.
-func (h *TaskHandler) usableAlias(ctx context.Context, rt runtime.ContainerRuntime, network string, stored func() (string, error)) string {
+// usableAlias is the stored alias if it may be applied now, else "" and why. A
+// deploy or a database recreate goes ahead without it rather than failing.
+func (h *TaskHandler) usableAlias(ctx context.Context, rt runtime.ContainerRuntime, network string, stored func() (string, error)) (string, error) {
 	alias, err := stored()
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ""
+		return "", nil
 	}
 	if err == nil {
 		err = service.NewAliasPolicy(h.Queries, h.Keyring, h.Config).Usable(ctx, rt, network, alias)
 	}
 	if err != nil {
 		slog.Warn("network alias not applied", "alias", alias, "network", network, "error", err)
-		return ""
+		return "", err
 	}
-	return alias
+	return alias, nil
 }
 
 // rollName mints the new generation's container name. Unlike a row minted by the API

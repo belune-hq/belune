@@ -164,3 +164,28 @@ func TestProcessType_ExecForm(t *testing.T) {
 	code, body = do("PUT", base+"/"+id, map[string]any{"command": "", "exec_entrypoint": []string{""}})
 	assert.Equal(t, http.StatusBadRequest, code, "%v", body)
 }
+
+// A setting can name the SMTP server too, and a token that only deploys cannot
+// change an alias.
+func TestNetworkAlias_SMTPSettingAndTokenScope(t *testing.T) {
+	f := newDepsFixture(t)
+	resetAliasMock(t)
+	app, db := f.app(t, "web"), f.database(t, "main")
+
+	_, err := env.Pool.Exec(context.Background(), `INSERT INTO settings (key, value) VALUES ('smtp_host', 'mailer')
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
+	require.NoError(t, err)
+	code, body := f.setAlias(t, "applications", app, "mailer")
+	assert.Equal(t, http.StatusBadRequest, code, "%v", body)
+
+	resp := env.DoRequest(t, "POST", "/api/tokens", map[string]any{
+		"name": "ci", "scopes": []string{"read", "deploy"},
+	}, testutil.AuthHeader(f.member))
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	token := readJSONClose(t, resp)["token"].(string)
+	for _, path := range []string{f.aliasPath("databases", db), f.aliasPath("applications", app)} {
+		resp = env.DoRequest(t, "PUT", path, map[string]any{"alias": "db"}, testutil.AuthHeader(token))
+		assert.Equal(t, http.StatusForbidden, resp.StatusCode, path)
+		require.NoError(t, resp.Body.Close())
+	}
+}

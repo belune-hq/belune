@@ -14259,7 +14259,7 @@
         },
         "security": [
           {
-            "deploy": []
+            "write": []
           },
           {
             "session": []

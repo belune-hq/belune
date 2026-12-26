@@ -613,7 +613,6 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 				r.Post("/api/projects/{projectId}/databases/{databaseId}/start", h.StartDatabase)
 				r.Post("/api/projects/{projectId}/databases/{databaseId}/restart", h.RestartDatabase)
 				r.Post("/api/projects/{projectId}/databases/{databaseId}/reload", h.ReloadDatabase)
-				r.Put("/api/projects/{projectId}/databases/{databaseId}/network-alias", h.UpdateDatabaseNetworkAlias)
 			})
 
 			// Read-only MCP server (0.1.x #4): a stateless JSON-RPC POST, not
@@ -889,6 +888,8 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 			// endpoint (.../applications/{applicationId}/resources). No alias
 			// is kept — a deliberate clean break, listed in the changelog.
 			r.Put("/api/projects/{projectId}/databases/{databaseId}/resources", h.SetDatabaseResources)
+			// Configuration, so "write", not the deploy group's "deploy".
+			r.Put("/api/projects/{projectId}/databases/{databaseId}/network-alias", h.UpdateDatabaseNetworkAlias)
 			r.Post("/api/projects/{projectId}/databases/{databaseId}/external-access", h.SetDatabaseExternalAccess)
 			r.Get("/api/projects/{projectId}/databases/{databaseId}/backups", h.ListDatabaseBackups)
 			r.Post("/api/projects/{projectId}/databases/{databaseId}/backups", h.BackupDatabase)

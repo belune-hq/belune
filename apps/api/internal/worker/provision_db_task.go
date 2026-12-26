@@ -369,7 +369,8 @@ func (h *TaskHandler) provisionDBContainer(ctx context.Context, rt runtime.Conta
 	h.removeDBContainer(ctx, rt, containerName)
 
 	var aliases []string
-	if alias := h.usableAlias(ctx, rt, projectNetwork, func() (string, error) {
+	// Why one was left off is in the server log, from usableAlias.
+	if alias, _ := h.usableAlias(ctx, rt, projectNetwork, func() (string, error) {
 		return h.Queries.GetDatabaseNetworkAlias(ctx, db.ID)
 	}); alias != "" {
 		aliases = []string{alias}

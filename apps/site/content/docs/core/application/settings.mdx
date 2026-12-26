@@ -138,7 +138,11 @@ other config sections, they **take effect on the next deploy**.
   the app's memory limit, and lowering the memory limit below it is refused.
 - **Run as user** — a name, uid, `uid:gid` or `name:group`, for example `1000:1000`.
 - **Init process** — runs a tiny init as PID 1 that reaps zombie processes and forwards
-  signals.
+  signals. **If Stop always takes the full stop grace period (30 seconds by default),
+  turn this on.** The app's process is probably PID 1, and Linux drops signals that PID 1
+  has not asked to handle, so the stop signal does nothing until the grace runs out and
+  the container is killed. A plain `python -m http.server` behaves this way: 30 seconds
+  to stop without Init, well under a second with it.
 - **Working directory** — an absolute path, for example `/app`.
 - **Stop signal** — the signal sent first when the app stops: `SIGTERM` (the usual
   default), `SIGINT`, `SIGQUIT`, `SIGHUP`, `SIGUSR1`, `SIGUSR2` or `SIGWINCH`. `SIGKILL`

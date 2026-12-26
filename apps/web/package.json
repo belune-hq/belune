@@ -15,20 +15,20 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@bprogress/react": "^1.2.7",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-json": "^6.0.2",
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.3",
+    "@codemirror/view": "^6.44.4",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@icons-pack/react-simple-icons": "^13.16.0",
     "@lezer/highlight": "^1.2.5",
     "@tanstack/react-form": "^1.33.6",
-    "@tanstack/react-query": "^5.108.8",
-    "@tanstack/react-query-devtools": "^5.108.8",
+    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-query-devtools": "^5.108.9",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-router-devtools": "^1.167.5",
     "@tanstack/react-table": "^8.21.3",
@@ -36,7 +36,7 @@
     "@xterm/addon-web-links": "^0.12.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "cronstrue": "^3.70.0",
+    "cronstrue": "^3.71.0",
     "date-fns": "^4.4.0",
     "lucide-react": "^0.577.0",
     "next-themes": "^0.4.6",
@@ -51,7 +51,7 @@
     "uplot-react": "^1.2.4",
     "xterm": "^5.3.0",
     "zod": "^3.25.76",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
@@ -66,13 +66,13 @@
     "eslint": "^9.39.4",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "jsdom": "^29.1.1",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tailwindcss": "^4.3.3",
     "typescript": "~5.9.3",
-    "typescript-eslint": "^8.76.0",
+    "typescript-eslint": "^8.77.0",
     "vite": "^7.3.8",
     "vitest": "^4.1.12"
   }

@@ -5,7 +5,7 @@ go 1.26.10
 require (
 	filippo.io/age v1.4.0
 	github.com/alicebob/miniredis/v2 v2.41.0
-	github.com/coder/websocket v1.8.16
+	github.com/coder/websocket v1.8.17
 	github.com/containerd/errdefs v1.0.0
 	github.com/docker/docker v28.5.2+incompatible
 	github.com/go-chi/chi/v5 v5.5.0

@@ -89,11 +89,27 @@ async function doFetch(
   return fetch(`${BASE_URL}${path}`, options);
 }
 
+/** A response body with the HTTP status it arrived with. */
+export interface ApiResponse<T> {
+  status: number;
+  data: T;
+}
+
 async function request<T>(
   method: string,
   path: string,
   body?: unknown,
 ): Promise<T> {
+  return (await requestWithStatus<T>(method, path, body)).data;
+}
+
+// For the few callers that must tell 200 ("done") from 202 ("still going"): both
+// carry the same body, so the status is the only signal.
+async function requestWithStatus<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<ApiResponse<T>> {
   let res = await doFetch(method, path, body);
 
   // 401 → try to refresh once, then retry. Refresh and other auth endpoints
@@ -134,15 +150,17 @@ async function request<T>(
   // action that in fact succeeded. Decide by what arrived, not by the status.
   const text = await res.text();
   if (text === "") {
-    return undefined as T;
+    return { status: res.status, data: undefined as T };
   }
 
-  return JSON.parse(text) as T;
+  return { status: res.status, data: JSON.parse(text) as T };
 }
 
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
+  postWithStatus: <T>(path: string, body?: unknown) =>
+    requestWithStatus<T>("POST", path, body),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),
   delete: <T>(path: string) => request<T>("DELETE", path),

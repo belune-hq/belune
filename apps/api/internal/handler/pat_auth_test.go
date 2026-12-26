@@ -176,10 +176,7 @@ func TestAuditLog_AttributesToToken(t *testing.T) {
 	memberID, _ := createMember(t, adminToken, "member@test.com")
 	_, tokenID := createAPIToken(t, memberID, "member", pgtype.Timestamptz{})
 
-	auditSvc := service.NewAuditService(env.Queries)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go auditSvc.Run(ctx)
+	auditSvc := runAuditService(t)
 
 	auditSvc.Log(memberID, tokenID, "127.0.0.1", "create_project", "project", "via-token-project", nil)
 
@@ -202,10 +199,7 @@ func TestAuditLog_SessionActionLeavesTokenIDNull(t *testing.T) {
 	adminToken := env.SetupAdmin(t, "admin@test.com", "password123")
 	memberID, _ := createMember(t, adminToken, "member@test.com")
 
-	auditSvc := service.NewAuditService(env.Queries)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go auditSvc.Run(ctx)
+	auditSvc := runAuditService(t)
 
 	auditSvc.Log(memberID, "", "127.0.0.1", "create_project", "project", "via-session-project", nil)
 
@@ -274,10 +268,7 @@ func TestDeleteProject_NarrowsPinnedTokenAndAuditStillWrites(t *testing.T) {
 
 	// An audit write naming this token as the actor must still succeed
 	// regardless of what happened to it above.
-	auditSvc := service.NewAuditService(env.Queries)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go auditSvc.Run(ctx)
+	auditSvc := runAuditService(t)
 	auditSvc.Log(memberID, idStr(tok.ID), "127.0.0.1", "delete_project", "project", projectID, nil)
 
 	require.Eventually(t, func() bool {

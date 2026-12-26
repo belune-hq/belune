@@ -214,6 +214,8 @@ func newDashboardProxyHandle(dial string) caddyHandle {
 // is last with a known @id. This makes every subsequent AddRoute call safe to
 // use simple appending — we just move the catch-all to the end afterwards.
 func (c *Client) InitCatchAll(ctx context.Context) {
+	c.srvMu.Lock()
+	defer c.srvMu.Unlock()
 	rawRoutes, err := c.fetchRawRoutes(ctx)
 	if err != nil {
 		slog.Warn("caddy: InitCatchAll failed to fetch routes", "error", err)
@@ -400,11 +402,18 @@ func pathSlug(path string) string {
 	return strings.Trim(nonSlugChars.ReplaceAllString(path, "-"), "-")
 }
 
-func (c *Client) AddRoute(ctx context.Context, cfg proxy.RouteConfig) (err error) {
+func (c *Client) AddRoute(ctx context.Context, cfg proxy.RouteConfig) error {
+	c.srvMu.Lock()
+	defer c.srvMu.Unlock()
+	return c.addRoute(ctx, cfg)
+}
+
+// addRoute is AddRoute with srvMu already held.
+func (c *Client) addRoute(ctx context.Context, cfg proxy.RouteConfig) (err error) {
 	defer func() { metrics.RecordCaddyCall("add_route", err) }()
 	// Remove any existing route for this host+path first to prevent duplicates.
 	// Ignore "not found" — normal on fresh routes.
-	if err := c.RemoveRoute(ctx, cfg.Hostname, cfg.Path); err != nil && !errors.Is(err, ErrCaddyUnreachable) {
+	if err := c.removeRoute(ctx, cfg.Hostname, cfg.Path); err != nil && !errors.Is(err, ErrCaddyUnreachable) {
 		slog.Debug("caddy: pre-remove returned non-fatal error", "hostname", cfg.Hostname, "path", cfg.Path, "error", err)
 	}
 
@@ -656,7 +665,14 @@ func parseAdvancedConfig(raw []byte) ([]caddyHandle, error) {
 	return handlers, nil
 }
 
-func (c *Client) RemoveRoute(ctx context.Context, hostname, path string) (err error) {
+func (c *Client) RemoveRoute(ctx context.Context, hostname, path string) error {
+	c.srvMu.Lock()
+	defer c.srvMu.Unlock()
+	return c.removeRoute(ctx, hostname, path)
+}
+
+// removeRoute is RemoveRoute with srvMu already held.
+func (c *Client) removeRoute(ctx context.Context, hostname, path string) (err error) {
 	defer func() { metrics.RecordCaddyCall("remove_route", err) }()
 	// routeIDFor, not a second hand-built "route-%s". The id scheme now depends on
 	// the path, and a delete that computes it differently from the write would
@@ -1064,6 +1080,8 @@ func (c *Client) fetchServer(ctx context.Context) (map[string]any, error) {
 // :443 listener and the exclusion lists after Caddy restarts back to its
 // Caddyfile-only config.
 func (c *Client) SyncAutoHTTPS(ctx context.Context, skip, skipCertificates []string) error {
+	c.srvMu.Lock()
+	defer c.srvMu.Unlock()
 	c.skipMu.Lock()
 	c.autoHTTPSSkip = toSet(skip)
 	c.autoHTTPSSkipCerts = toSet(skipCertificates)
@@ -1157,6 +1175,10 @@ func targetToDial(target string) string {
 // does not churn a reload every pass.
 func (c *Client) EnsureRoute(ctx context.Context, cfg proxy.RouteConfig) (changed bool, err error) {
 	defer func() { metrics.RecordCaddyCall("ensure_route", err) }()
+	// Held across the compare too: a route read as missing must still be
+	// missing when it is written.
+	c.srvMu.Lock()
+	defer c.srvMu.Unlock()
 
 	desired, err := buildRoute(cfg)
 	if err != nil {
@@ -1177,7 +1199,7 @@ func (c *Client) EnsureRoute(ctx context.Context, cfg proxy.RouteConfig) (change
 		}
 	}
 
-	if err := c.AddRoute(ctx, cfg); err != nil {
+	if err := c.addRoute(ctx, cfg); err != nil {
 		return false, err
 	}
 	return true, nil

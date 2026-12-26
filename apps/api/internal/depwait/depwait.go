@@ -8,6 +8,7 @@ package depwait
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"strings"
 	"time"
@@ -18,6 +19,9 @@ const (
 	KindApplication = "application"
 	KindDatabase    = "database"
 )
+
+// MaxDependencies bounds one application's dependency list.
+const MaxDependencies = 20
 
 // Edge conditions, as stored.
 const (
@@ -46,6 +50,40 @@ func ConditionFor(kind, targetRunMode string) string {
 func JobRefusal(what string) string {
 	return "this application is a job, and a job cannot have " + what + "; switch it back to a service first"
 }
+
+// The wording of why a service cannot become a job, shared by SetRunMode and the
+// Compose importer so the two cannot drift.
+
+// JobBlockedMessage is the refusal that lists every reason at once.
+func JobBlockedMessage(reasons []string) string {
+	return "cannot become a job: " + strings.Join(reasons, "; ")
+}
+
+// JobBlockedByDomains and the functions below are the individual reasons.
+func JobBlockedByDomains(n int) string {
+	return fmt.Sprintf("it has %d domain(s); remove them first", n)
+}
+
+func JobBlockedByPorts(n int) string {
+	return fmt.Sprintf("it publishes %d TCP/UDP port(s); remove them first", n)
+}
+
+func JobBlockedByProcessType(name string) string {
+	return fmt.Sprintf("it has an extra process type %q; delete it first", name)
+}
+
+func JobBlockedByReplicas(name string, n int) string {
+	return fmt.Sprintf("its %q process type runs %d replicas; set it to 1 first", name, n)
+}
+
+func JobBlockedByScheduledTasks(n int) string {
+	return fmt.Sprintf("it has %d scheduled task(s), which run inside a running container; delete them first", n)
+}
+
+const (
+	JobBlockedByPreviews      = "previews are enabled; turn them off first"
+	JobBlockedBySharedNetwork = "it shares its network with another application; clear the network parent first"
+)
 
 // Verdict is the outcome of one evaluation.
 type Verdict int

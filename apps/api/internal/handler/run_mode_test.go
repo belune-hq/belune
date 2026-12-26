@@ -188,3 +188,15 @@ func TestRunMode_MCPCreateDomainIsRefusedForAJob(t *testing.T) {
 	require.NoError(t, env.Pool.QueryRow(context.Background(), `SELECT count(*) FROM domains`).Scan(&n))
 	require.Zero(t, n)
 }
+
+// The Compose import plan quotes this refusal, so its wording is pinned whole.
+func TestRunMode_JobRefusalBody(t *testing.T) {
+	f := newDepsFixture(t)
+	a := f.app(t, "served")
+	_, err := env.Pool.Exec(context.Background(), `INSERT INTO domains (application_id, hostname, ssl_enabled, force_https, ssl_mode, path) VALUES ($1, 'served.example.com', false, false, 'off', '/')`, a)
+	require.NoError(t, err)
+
+	code, body := f.runMode(t, f.member, a, map[string]any{"run_mode": "job"})
+	require.Equal(t, http.StatusBadRequest, code)
+	require.Equal(t, map[string]any{"error": "cannot become a job: it has 1 domain(s); remove them first"}, body)
+}

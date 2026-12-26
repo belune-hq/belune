@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/belune-hq/belune/internal/appvalidate"
 	"github.com/belune-hq/belune/internal/naming"
 	"github.com/belune-hq/belune/internal/service"
 	"github.com/belune-hq/belune/internal/store/generated"
@@ -115,7 +116,7 @@ func (h *Handler) CreateApplicationVolume(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusBadRequest, "name is required and must contain alphanumeric characters")
 		return
 	}
-	if len(nameSlug) > 40 {
+	if len(nameSlug) > appvalidate.MaxVolumeNameLength {
 		writeError(w, http.StatusBadRequest, "name is too long")
 		return
 	}

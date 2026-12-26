@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/belune-hq/belune/internal/appvalidate"
 	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/store"
 	"github.com/belune-hq/belune/internal/store/generated"
@@ -106,9 +107,8 @@ type ScalePlan struct {
 func (p ScalePlan) Empty() bool { return len(p.RemoveContainers) == 0 && !p.CreateContainers }
 
 const (
-	maxReplicas = 20 // the CHECK in migration 000079
-	// minMemoryLimit is Docker's floor; below it container create fails far from here.
-	minMemoryLimit = 6 << 20
+	maxReplicas    = appvalidate.MaxReplicas
+	minMemoryLimit = appvalidate.MinMemoryLimit
 )
 
 // validateScale holds the rules for how many instances a type may have.
@@ -155,7 +155,7 @@ func (s *ApplicationService) validateScale(ctx context.Context, appID pgtype.UUI
 }
 
 func validateLimits(cpu *float64, memory *int64) error {
-	if cpu != nil && (*cpu < 0 || *cpu > 1024) {
+	if cpu != nil && (*cpu < 0 || *cpu > appvalidate.MaxCPULimit) {
 		return invalid("cpu_limit must be between 0 and 1024 cores (0 inherits the application's)")
 	}
 	if memory != nil && *memory != 0 && *memory < minMemoryLimit {

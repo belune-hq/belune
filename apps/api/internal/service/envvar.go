@@ -3,11 +3,11 @@ package service
 import (
 	"context"
 	"fmt"
-	"regexp"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/belune-hq/belune/internal/appvalidate"
 	"github.com/belune-hq/belune/internal/pkg/crypto"
 	"github.com/belune-hq/belune/internal/store"
 	"github.com/belune-hq/belune/internal/store/generated"
@@ -15,7 +15,7 @@ import (
 
 // EnvKeyRegex is the shape of a valid variable name, shared by the REST
 // replace endpoint and the merge below so the two cannot disagree.
-var EnvKeyRegex = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+var EnvKeyRegex = appvalidate.EnvKeyRegex
 
 // MaxEnvVarsPerMerge bounds one call. The caller of a merge may be an LLM
 // composing the list itself; a runaway list is a mistake worth refusing rather

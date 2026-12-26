@@ -3,74 +3,22 @@ package handler
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
-	"path"
-	"strconv"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/belune-hq/belune/internal/appvalidate"
 	"github.com/belune-hq/belune/internal/store/generated"
 )
 
 // fileMountReservedPrefixes reject a mount under a kernel/pseudo filesystem.
-var fileMountReservedPrefixes = []string{"/proc/", "/sys/", "/dev/"}
+// validateFilePath and validateFileMode are appvalidate's: the rules live there so
+// the Compose importer asks the same question.
+func validateFilePath(p string) error { return appvalidate.FilePath(p) }
 
-// validateFilePath enforces that a file-mount path is an absolute, clean,
-// in-container FILE path. Unlike validateMountPath (volumes), it deliberately
-// ALLOWS deep paths under system directories — a config file legitimately lands
-// at e.g. /etc/nginx/nginx.conf — but it must look like a file (have a
-// non-empty basename), never be a bare top-level path, and never sit under a
-// kernel/pseudo filesystem. Pure + package-level for unit testing.
-func validateFilePath(p string) error {
-	if p == "" {
-		return errors.New("mount_path is required")
-	}
-	if !strings.HasPrefix(p, "/") {
-		return errors.New("mount_path must be an absolute path (start with /)")
-	}
-	if path.Clean(p) != p {
-		return errors.New("mount_path must be a clean path (no '.', '..', '//', or trailing slash)")
-	}
-	// Must point at a file: a real basename and at least one directory segment
-	// (i.e. not a bare "/foo" top-level entry, and not "/").
-	dir, base := path.Split(p)
-	if base == "" {
-		return errors.New("mount_path must be a file path, not a directory")
-	}
-	if dir == "/" {
-		return errors.New("mount_path must be nested under a directory, e.g. /etc/app/config.yaml")
-	}
-	for _, prefix := range fileMountReservedPrefixes {
-		if strings.HasPrefix(p, prefix) {
-			return fmt.Errorf("mount_path %q is under a reserved path", p)
-		}
-	}
-	if len(p) > 500 {
-		return errors.New("mount_path is too long")
-	}
-	return nil
-}
-
-// validateFileMode checks a 3-4 digit octal mode string (e.g. "0644", "600").
-// setuid/setgid/sticky bits are rejected: a user-supplied config file must never
-// carry them.
-func validateFileMode(mode string) (string, error) {
-	if mode == "" {
-		return "0644", nil
-	}
-	v, err := strconv.ParseUint(mode, 8, 32)
-	if err != nil {
-		return "", fmt.Errorf("invalid file_mode %q: must be octal like 0644", mode)
-	}
-	if v > 0o777 {
-		return "", fmt.Errorf("invalid file_mode %q: setuid/setgid/sticky bits are not allowed", mode)
-	}
-	return mode, nil
-}
+func validateFileMode(mode string) (string, error) { return appvalidate.FileMode(mode) }
 
 type fileMountResponse struct {
 	ID        string `json:"id"`

@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/belune-hq/belune/internal/appvalidate"
 	"github.com/belune-hq/belune/internal/depwait"
 	"github.com/belune-hq/belune/internal/instances"
 	"github.com/belune-hq/belune/internal/netshare"
@@ -27,7 +28,7 @@ import (
 
 // hostnameRegex validates RFC 1123 hostnames. Each label is 1–63 alphanumeric characters
 // or internal hyphens; the full name must have at least one dot (or be "localhost").
-var hostnameRegex = regexp.MustCompile(`^(([a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}|localhost)$`)
+var hostnameRegex = appvalidate.HostnameRegex
 
 // uuidToString converts a pgtype.UUID to its string representation.
 func uuidToString(u pgtype.UUID) string {

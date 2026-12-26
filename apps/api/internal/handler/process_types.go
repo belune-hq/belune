@@ -29,9 +29,12 @@ type processInstanceResponse struct {
 // processTypeResponse carries replicas and the type's own limits. CPULimit and
 // MemoryLimit are null when the type inherits the application's.
 type processTypeResponse struct {
-	ID                 string   `json:"id"`
-	Name               string   `json:"name"`
-	Command            string   `json:"command"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Command string `json:"command"`
+	// The exec form. null keeps the image's value; an empty entrypoint clears it.
+	ExecEntrypoint     []string `json:"exec_entrypoint"`
+	ExecArgs           []string `json:"exec_args"`
 	Routable           bool     `json:"routable"`
 	Replicas           int32    `json:"replicas"`
 	CPULimit           *float64 `json:"cpu_limit"`
@@ -65,6 +68,8 @@ func toProcessTypeResponse(app generated.Application, pt generated.ApplicationPr
 		ID:             uuidToString(pt.ID),
 		Name:           pt.Name,
 		Command:        pt.Command,
+		ExecEntrypoint: pt.ExecEntrypoint,
+		ExecArgs:       pt.ExecArgs,
 		Routable:       pt.Routable,
 		Replicas:       pt.Replicas,
 		Instances:      make([]processInstanceResponse, 0, len(insts)),
@@ -99,11 +104,13 @@ func toProcessTypeResponse(app generated.Application, pt generated.ApplicationPr
 }
 
 type createProcessTypeRequest struct {
-	Name               string `json:"name"`
-	Command            string `json:"command"`
-	Routable           bool   `json:"routable"`
-	HealthCheckType    string `json:"health_check_type"`
-	HealthCheckCommand string `json:"health_check_command"`
+	Name               string   `json:"name"`
+	Command            string   `json:"command"`
+	ExecEntrypoint     []string `json:"exec_entrypoint"`
+	ExecArgs           []string `json:"exec_args"`
+	Routable           bool     `json:"routable"`
+	HealthCheckType    string   `json:"health_check_type"`
+	HealthCheckCommand string   `json:"health_check_command"`
 	// Replicas absent = 1. CPULimit / MemoryLimit absent or 0 = inherit.
 	Replicas    *int32   `json:"replicas"`
 	CPULimit    *float64 `json:"cpu_limit"`
@@ -114,14 +121,30 @@ type createProcessTypeRequest struct {
 // moving the routable flag moves the proxy's upstream. Sent, they are 400s via
 // DisallowUnknownFields. Absent fields keep their stored value.
 type updateProcessTypeRequest struct {
-	Command            *string `json:"command"`
-	HealthCheckType    *string `json:"health_check_type"`
-	HealthCheckCommand *string `json:"health_check_command"`
+	Command *string `json:"command"`
+	// Absent keeps the stored list; null goes back to the image's own.
+	ExecEntrypoint     json.RawMessage `json:"exec_entrypoint"`
+	ExecArgs           json.RawMessage `json:"exec_args"`
+	HealthCheckType    *string         `json:"health_check_type"`
+	HealthCheckCommand *string         `json:"health_check_command"`
 	// Replicas absent keeps the stored count. For the limits, absent keeps and an
 	// explicit 0 clears back to inheriting the application's.
 	Replicas    *int32   `json:"replicas"`
 	CPULimit    *float64 `json:"cpu_limit"`
 	MemoryLimit *int64   `json:"memory_limit"`
+}
+
+// optionalList reads a list field of a partial update: nil when absent, a nil
+// list for null.
+func optionalList(raw json.RawMessage) (*[]string, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	var list []string
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return nil, err
+	}
+	return &list, nil
 }
 
 func decodeStrict(r *http.Request, v any) error {
@@ -211,6 +234,7 @@ func (h *Handler) CreateProcessType(w http.ResponseWriter, r *http.Request) {
 
 	pt, insts, plan, err := h.appService.CreateProcessType(r.Context(), appUUID, service.ProcessTypeInput{
 		Name: req.Name, Command: req.Command, Routable: req.Routable,
+		ExecEntrypoint: req.ExecEntrypoint, ExecArgs: req.ExecArgs,
 		HealthCheckType: req.HealthCheckType, HealthCheckCommand: req.HealthCheckCommand,
 		Replicas: req.Replicas, CPULimit: req.CPULimit, MemoryLimit: req.MemoryLimit,
 	})
@@ -252,7 +276,18 @@ func (h *Handler) UpdateProcessType(w http.ResponseWriter, r *http.Request) {
 		(h.refuseJob(w, r, appUUID, "more or fewer than one replica") || h.refuseShared(w, r, appUUID, "more or fewer than one replica")) {
 		return
 	}
+	execEntrypoint, err := optionalList(req.ExecEntrypoint)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body: exec_entrypoint must be a list of strings or null")
+		return
+	}
+	execArgs, err := optionalList(req.ExecArgs)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body: exec_args must be a list of strings or null")
+		return
+	}
 	pt, insts, plan, err := h.appService.UpdateProcessType(r.Context(), appUUID, typeUUID, service.ProcessTypePatch{
+		ExecEntrypoint: execEntrypoint, ExecArgs: execArgs,
 		Command: req.Command, HealthCheckType: req.HealthCheckType, HealthCheckCommand: req.HealthCheckCommand,
 		Replicas: req.Replicas, CPULimit: req.CPULimit, MemoryLimit: req.MemoryLimit,
 	})

@@ -12,6 +12,9 @@ export function listProcessTypes(projectId: string, applicationId: string) {
 export interface CreateProcessType {
   name: string;
   command?: string;
+  // The other form of the command; null keeps the image's own.
+  exec_entrypoint?: string[] | null;
+  exec_args?: string[] | null;
   // "" = resolve by the rule.
   health_check_type?: string;
   health_check_command?: string;
@@ -33,6 +36,9 @@ export function createProcessType(
 // that always sends all three says exactly what it means.
 export interface UpdateProcessType {
   command?: string;
+  // Omitted keeps the stored list; null returns to the image's own.
+  exec_entrypoint?: string[] | null;
+  exec_args?: string[] | null;
   health_check_type?: string;
   health_check_command?: string;
   // Omitted keeps the stored value. For the limits, 0 clears back to inheriting.

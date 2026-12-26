@@ -69,10 +69,14 @@ type MockContainerRuntime struct {
 	// ListContainersErr, when set, fails every container listing (ListContainers,
 	// ListAllContainers, ListSystemContainers) — the runtime being unreachable, as
 	// distinct from the container simply not existing.
-	ListContainersErr error
-	ListImages_       []runtime.ImageInfo
-	ListVolumes_      []runtime.VolumeInfo
-	ListNetworks_     []runtime.NetworkInfo
+	ListContainersErr  error
+	ListImages_        []runtime.ImageInfo
+	ListVolumes_       []runtime.VolumeInfo
+	ListNetworks_      []runtime.NetworkInfo
+	NetworkAttachCalls []string
+	ConnectNetworkErr  error
+	SetAliasCalls      []string
+	PeerNames          []string
 	// DaemonAPIVersion_ is what DaemonAPIVersion reports; empty means current.
 	DaemonAPIVersion_ string
 	// InspectVolumeErr, when set, fails every InspectVolume.
@@ -335,8 +339,24 @@ func (m *MockContainerRuntime) LoadImage(_ context.Context, tarball io.Reader, _
 }
 func (m *MockContainerRuntime) CreateNetwork(_ context.Context, _ string) error { return nil }
 func (m *MockContainerRuntime) RemoveNetwork(_ context.Context, _ string) error { return nil }
-func (m *MockContainerRuntime) ConnectContainerToNetwork(_ context.Context, _, _ string) error {
+func (m *MockContainerRuntime) ConnectContainerToNetwork(_ context.Context, container, network string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.NetworkAttachCalls = append(m.NetworkAttachCalls, container+" "+network)
+	return m.ConnectNetworkErr
+}
+
+// SetNetworkAliases records the call.
+func (m *MockContainerRuntime) SetNetworkAliases(_ context.Context, container, network string, aliases []string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.SetAliasCalls = append(m.SetAliasCalls, container+" "+network+" "+strings.Join(aliases, ","))
 	return nil
+}
+
+// NetworkPeerNames reports PeerNames.
+func (m *MockContainerRuntime) NetworkPeerNames(_ context.Context, _ string, _ func(string) bool) ([]string, error) {
+	return m.PeerNames, nil
 }
 func (m *MockContainerRuntime) CreateVolume(_ context.Context, _ string) error      { return nil }
 func (m *MockContainerRuntime) CreateCacheVolume(_ context.Context, _ string) error { return nil }

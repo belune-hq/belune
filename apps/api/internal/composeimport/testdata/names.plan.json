@@ -94,7 +94,7 @@
       "field": "name",
       "status": "choice",
       "admin_only": false,
-      "message": "the project already has an application named \"api\"; services that reach this one as \"api\" would reach the old one; no other service's settings mention the old name",
+      "message": "the project already has an application reached as \"api\"; services that reach this one by that name would reach the old one; no other service's settings mention the old name",
       "options": [
         {
           "id": "rename",
@@ -137,7 +137,7 @@
       "field": "name",
       "status": "choice",
       "admin_only": false,
-      "message": "the project already has a database named \"db\"; services that reach this one as \"db\" would reach the old one; no other service's settings mention the old name",
+      "message": "the project already has a database reached as \"db\"; services that reach this one by that name would reach the old one; no other service's settings mention the old name",
       "options": [
         {
           "id": "rename",

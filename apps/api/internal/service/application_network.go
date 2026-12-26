@@ -2,10 +2,12 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/belune-hq/belune/internal/depwait"
@@ -86,6 +88,11 @@ func (s *ApplicationService) SetNetworkParent(ctx context.Context, q *generated.
 func (s *ApplicationService) networkParentBlockers(ctx context.Context, q *generated.Queries, app, parent generated.Application) ([]string, error) {
 	var reasons []string
 
+	if alias, err := q.GetApplicationNetworkAlias(ctx, app.ID); err == nil {
+		reasons = append(reasons, fmt.Sprintf("it has the network alias `%s`, which an application with no address of its own cannot have; remove it first", alias))
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
 	// One level only.
 	if parent.NetworkParentID.Valid {
 		reasons = append(reasons, fmt.Sprintf("%s itself runs inside another application's network", parent.Name))

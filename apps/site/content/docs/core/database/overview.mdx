@@ -47,6 +47,10 @@ Once running, the Overview tab shows the internal host and port, access credenti
 
 This is how any application or database in the **same project** reaches it, over the project's private network by container name; see [Architecture](/docs/core/architecture#networking).
 
+## Network Alias
+
+A database can also answer to a short name such as `db` inside its project. Set it on the database's **Settings** tab; see [Network Alias](/docs/core/application/settings#network-alias) for the rules.
+
 ## External Access
 
 <Screenshot name="db-external-access" alt="External access for a database: a loopback-bound port reached over an SSH tunnel." />

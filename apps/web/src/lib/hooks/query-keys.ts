@@ -203,6 +203,8 @@ export const queryKeys = {
   hostMetricsRange: (from: string, to: string) =>
     ["metrics", "host", "range", from, to] as const,
   settings: ["settings"] as const,
+  networkAlias: (projectId: string, owner: string, id: string) =>
+    ["projects", projectId, owner, id, "network-alias"] as const,
   databases: {
     all: (projectId: string) => ["projects", projectId, "databases"] as const,
     detail: (projectId: string, databaseId: string) =>

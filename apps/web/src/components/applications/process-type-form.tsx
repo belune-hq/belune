@@ -10,6 +10,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { CommandFields } from "@/components/applications/command-fields";
+import {
+  commandChanged,
+  commandPayload,
+  hasMultilineArgument,
+  toCommandValue,
+  validateCommandValue,
+} from "@/lib/utils/command";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -19,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { useApplication } from "@/lib/hooks/use-applications";
 import { useDialogBody } from "@/lib/hooks/use-dialog-body";
 import { useVolumes } from "@/lib/hooks/use-volumes";
@@ -110,7 +117,7 @@ function TypeForm({
   const form = useForm({
     defaultValues: {
       name: processType?.name ?? "",
-      command: processType?.command ?? "",
+      run: toCommandValue(processType),
       replicas: String(processType?.replicas ?? 1),
       // Blank = inherit the application's (a stored NULL), not zero.
       cpu: processType?.cpu_limit != null ? String(processType.cpu_limit) : "",
@@ -132,16 +139,23 @@ function TypeForm({
           value.memoryMb.trim() === ""
             ? 0
             : Math.round(Number(value.memoryMb) * 1024 * 1024),
-        command: value.command.trim(),
         health_check_type: healthType,
         // Only meaningful for a command check; cleared otherwise so a stale
         // command is not left behind a type that no longer uses it.
         health_check_command:
           healthType === "command" ? value.healthCommand.trim() : "",
       };
+      // An untouched command is left out, so saving anything else never rewrites
+      // arguments this editor cannot show exactly.
+      const run = commandPayload(value.run);
       const action = processType
-        ? update.mutateAsync({ processTypeId: processType.id, data })
-        : create.mutateAsync({ name: value.name.trim(), ...data });
+        ? update.mutateAsync({
+            processTypeId: processType.id,
+            data: commandChanged(value.run, processType)
+              ? { ...data, ...run }
+              : data,
+          })
+        : create.mutateAsync({ name: value.name.trim(), ...data, ...run });
       toast.promise(action, {
         loading: editing ? "Saving process type…" : "Creating process type…",
         success: () => {
@@ -224,28 +238,22 @@ function TypeForm({
           }}
         </form.Field>
 
-        <form.Field name="command">
+        <form.Field
+          name="run"
+          validators={{
+            onChange: ({ value }) => validateCommandValue(value),
+          }}
+        >
           {(field) => (
-            <Field>
-              <FieldLabel htmlFor="process-type-command">Command</FieldLabel>
-              <Textarea
-                id="process-type-command"
-                rows={3}
-                spellCheck={false}
-                className="field-sizing-fixed resize-y font-mono text-xs"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
-                placeholder="bundle exec sidekiq"
-              />
-              <p className="text-muted-foreground text-xs">
-                Leave empty to run the image&apos;s own command. Otherwise it
-                runs as <code>sh -c</code> with the image&apos;s entrypoint
-                cleared, so the image needs a <code>/bin/sh</code>. A pipeline
-                or <code>&amp;&amp;</code> chain will not stop gracefully: it is
-                killed after the grace period, not asked to finish.
-              </p>
-            </Field>
+            <CommandFields
+              id="process-type-command"
+              value={field.state.value}
+              onChange={field.handleChange}
+              onBlur={field.handleBlur}
+              error={fieldError(field.state.meta.errors)}
+              placeholder="bundle exec sidekiq"
+              multiline={hasMultilineArgument(processType)}
+            />
           )}
         </form.Field>
 

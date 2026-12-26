@@ -110,6 +110,7 @@ type Handler struct {
 	auth               *service.AuthService
 	rdb                *redis.Client
 	appService         *service.ApplicationService
+	aliasPolicy        *service.AliasPolicy
 	projService        *service.ProjectService
 	dbService          *service.DatabaseService
 	gitProviderSvc     *service.GitProviderConfigService
@@ -178,6 +179,9 @@ func New(
 	emailSvc *email.Service,
 	tokenSvc *service.TokenService,
 ) *Handler {
+	aliasPolicy := service.NewAliasPolicy(queries, cfg.Keyring, cfg)
+	appSvc.SetAliasPolicy(aliasPolicy)
+	dbSvc.SetAliasPolicy(aliasPolicy)
 	// Shared with the MCP tools so a deploy started by either takes the same
 	// TaskID guard, retry policy and stale-task reclaim.
 	deployQueue := service.NewDeployQueue(queries, asynqClient, inspector, cfg.TaskTimeoutMinutes)
@@ -195,6 +199,7 @@ func New(
 		reconciler:        reconciler,
 		auth:              auth,
 		rdb:               rdb,
+		aliasPolicy:       aliasPolicy,
 		appService:        appSvc,
 		projService:       projSvc,
 		dbService:         dbSvc,

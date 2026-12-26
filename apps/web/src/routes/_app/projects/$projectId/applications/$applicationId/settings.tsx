@@ -18,6 +18,7 @@ import { DependenciesSection } from "@/components/applications/dependencies-sect
 import { PrivilegesSection } from "@/components/applications/privileges-section";
 import { NetworkSection } from "@/components/applications/network-section";
 import { RunModeSection } from "@/components/applications/run-mode-section";
+import { NetworkAliasCard } from "@/components/network-alias-card";
 import { JobCommandSection } from "@/components/applications/job-command-section";
 import { DeleteApplicationDialog } from "@/components/applications/delete-application-dialog";
 
@@ -120,6 +121,17 @@ function ApplicationSettingsPage() {
           application={application}
         />
       )}
+
+      {/* A preview gets none, and a network child has no address to alias. */}
+      {application.run_mode !== "job" &&
+        !application.parent_application_id &&
+        !application.network_parent_id && (
+          <NetworkAliasCard
+            projectId={projectId}
+            owner="applications"
+            id={applicationId}
+          />
+        )}
 
       <Separator />
 

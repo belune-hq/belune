@@ -173,6 +173,8 @@ type ApplicationProcessType struct {
 	HealthCheckCommand pgtype.Text        `json:"health_check_command"`
 	CreatedAt          pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+	ExecEntrypoint     []string           `json:"exec_entrypoint"`
+	ExecArgs           []string           `json:"exec_args"`
 }
 
 type ApplicationScheduledTask struct {
@@ -626,6 +628,15 @@ type ProjectEnvVar struct {
 	IsSecret       bool               `json:"is_secret"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type ProjectNetworkAlias struct {
+	ID            pgtype.UUID        `json:"id"`
+	ProjectID     pgtype.UUID        `json:"project_id"`
+	Alias         string             `json:"alias"`
+	ApplicationID pgtype.UUID        `json:"application_id"`
+	DatabaseID    pgtype.UUID        `json:"database_id"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 }
 
 type Quota struct {

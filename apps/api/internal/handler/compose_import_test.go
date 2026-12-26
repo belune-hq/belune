@@ -88,7 +88,10 @@ func composeVolume(t *testing.T) {
 
 func TestComposePlan_RoleChangesThePlanAndNothingIsWritten(t *testing.T) {
 	f := newDepsFixture(t)
-	f.app(t, "web")
+	// The collision that matters is a network name, not a display name.
+	resp := env.DoRequest(t, "PUT", "/api/projects/"+f.projectID+"/applications/"+f.app(t, "other")+"/network-alias",
+		map[string]any{"alias": "web"}, testutil.AuthHeader(f.admin))
+	require.Equal(t, http.StatusOK, resp.StatusCode, "%v", readJSONClose(t, resp))
 	composeVolume(t)
 	// Audit rows are written asynchronously; let the setup's land first.
 	before := settledRowCounts(t)

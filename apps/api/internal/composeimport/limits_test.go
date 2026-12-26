@@ -208,3 +208,19 @@ func TestOversizedMappings(t *testing.T) {
 	// An anchor that merges itself must not loop.
 	_, _ = Load(context.Background(), Input{Compose: "x-a: &a\n  <<: *a\n" + service})
 }
+
+// Keys a mapping brings in through `<<` count towards its cap.
+func TestMergedKeysCount(t *testing.T) {
+	var b strings.Builder
+	var all []string
+	for i := range 40 {
+		b.WriteString("x-" + itoa(i) + ": &a" + itoa(i) + "\n")
+		for j := range 100 {
+			b.WriteString("  k" + itoa(i) + "_" + itoa(j) + ": 1\n")
+		}
+		all = append(all, "*a"+itoa(i))
+	}
+	b.WriteString("x-all:\n  <<: [" + strings.Join(all, ",") + "]\nservices:\n  x: {image: a/b:1}\n")
+	_, err := Load(context.Background(), Input{Compose: b.String()})
+	assert.ErrorContains(t, err, "too large")
+}

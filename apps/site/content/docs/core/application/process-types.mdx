@@ -14,7 +14,7 @@ Every application starts with exactly one process type, **web**. It is the **rou
 **Add Process Type** opens a form with these fields:
 
 - **Name** — lowercase letters, digits and hyphens, starting with a letter, up to 20 characters. It becomes part of the container name (`<application>-<name>-1`) and cannot be changed afterwards.
-- **Command** — what the container runs. Leave it empty to run the image's own command.
+- **Command** — what the container runs, as a shell command or as a list of arguments. See [Commands](#commands). Leave it empty to run the image's own command.
 - **Health check** — `None` or `Command` for a worker (`HTTP` is offered only on the routable type). See [Health Checks](#health-checks).
 - **Health check command** — only for a command check.
 
@@ -28,7 +28,11 @@ You cannot add a second routable type, and a worker is never an upstream of the 
 
 ## Commands
 
-A command is run as `sh -c <command>`, so pipes, `&&`, environment expansion and `FOO=bar cmd` all work as you would type them in a shell.
+A command has two forms. Pick one with **Shell command** or **Arguments**.
+
+### Shell Command
+
+A shell command is run as `sh -c <command>`, so pipes, `&&`, environment expansion and `FOO=bar cmd` all work as you would type them in a shell.
 
 Two things follow from that:
 
@@ -36,6 +40,24 @@ Two things follow from that:
 - **The image's `ENTRYPOINT` is cleared when a command is set**, so your command runs exactly as written whichever way the image was built. This matters more than it sounds: Railpack images declare an entrypoint, and without clearing it the command would be handed to the entrypoint as arguments and silently run nothing.
 
 A type with an **empty command** is left alone — the container runs whatever the image does by default, including its entrypoint.
+
+### Arguments
+
+Enter one argument per line. They are passed to the image as they are, with no shell, and the image's `ENTRYPOINT` is **kept**. This is what `command:` means in Docker Compose, and it is the form to use for stock images whose entrypoint does setup work, and for images with no `/bin/sh`.
+
+For example, to raise the connection limit of the `postgres` image while its own startup script still runs:
+
+```
+postgres
+-c
+max_connections=200
+```
+
+**Replace the image's entrypoint** swaps the `ENTRYPOINT` for your own list. Leave that list empty to clear it, so the first argument is the program to run. Replacing or clearing the entrypoint with no arguments also changes whether the image's own `CMD` is used, as it does in Docker.
+
+Nothing is expanded in this form: `$HOME`, `|` and `&&` reach the program as plain text.
+
+In the API, send `exec_entrypoint` and `exec_args` instead of `command`; setting both forms is refused. A field you leave out of an update keeps its value, and `null` returns to the image's own.
 
 ## Stopping Gracefully
 

@@ -12,6 +12,8 @@
     "get-application-dependencies",
     "update-application-dependencies",
     "update-application-run-mode",
-    "update-application-network-parent"
+    "update-application-network-parent",
+    "get-application-network-alias",
+    "update-application-network-alias"
   ]
 }

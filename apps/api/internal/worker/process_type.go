@@ -31,6 +31,11 @@ import (
 // interprets Cmd on its own terms. Clearing it makes the command behave the same
 // whatever built the image. This is a mechanism, not a configurable field.
 //
+// A process type may instead carry the exec form, whose two lists go to Docker
+// as they are: nil keeps the image's value, an empty entrypoint clears it, and
+// there is no shell. That is what Compose's `command:` means, and the only form
+// that keeps an ENTRYPOINT such as postgres's working.
+//
 // ⚠️ Remaining costs, different from a scheduled task's because this is a
 // long-running container rather than a one-shot exec:
 //   - Signals. For a simple command most shells (dash, busybox) exec it, so it
@@ -39,9 +44,9 @@ import (
 //     out its grace period and SIGKILLs: a queue worker is killed mid-job. There
 //     is deliberately no signal-forwarding wrapper here.
 //   - The image needs a /bin/sh. A distroless or scratch image has none.
-func commandOverride(command string) (entrypoint, cmd []string) {
+func commandOverride(command string, execEntrypoint, execArgs []string) (entrypoint, cmd []string) {
 	if strings.TrimSpace(command) == "" {
-		return nil, nil
+		return execEntrypoint, execArgs
 	}
 	return []string{}, []string{"sh", "-c", command}
 }

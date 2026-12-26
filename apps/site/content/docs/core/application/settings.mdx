@@ -199,6 +199,28 @@ tunnel. The server needs to have it; a deploy fails if it does not.
 **Run inside the network of** places this application's containers in another
 application's network. See [Network Sharing](/docs/core/application/network-sharing).
 
+## Network Alias
+
+Inside a project, an application is reached by its slug. A **network alias** gives it a second, short name, so that other applications and databases in the project can reach it as `api` or `db`, the way services do in a Compose file.
+
+Set it under **Network Alias** on an application's or a database's settings. An application's alias applies from its next deploy, and only its routable containers answer to it. A database's applies straight away, which drops its open connections once.
+
+An alias:
+
+- is 1 to 63 lowercase letters, digits, `-` or `_`, starting and ending with a letter or digit;
+- is unique within its project, across applications and databases;
+- cannot contain an 8-character hexadecimal segment, which Belune's own container names use;
+- cannot be `localhost`, or a single-word hostname that Belune itself is configured to connect to, such as `minio` in a backup destination at `http://minio:9000`.
+
+Preview deployments and applications running [inside another's network](/docs/core/application/network-sharing) have none.
+
+<Callout type="warn">
+  Network aliases need Docker 28 or later. On an older Docker they cannot be set,
+  and stored ones are not applied.
+</Callout>
+
+In Belune's own settings, such as a backup destination or a webhook, reach an application by its domain or slug, never by its alias.
+
 ## Run Mode and Dependencies
 
 **Run Mode** switches an application between a service, which runs continuously, and a

@@ -445,6 +445,8 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 				r.Put("/api/projects/{projectId}/applications/{applicationId}/dependencies", h.UpdateApplicationDependencies)
 				r.Put("/api/projects/{projectId}/applications/{applicationId}/run-mode", h.UpdateApplicationRunMode)
 				r.Put("/api/projects/{projectId}/applications/{applicationId}/network-parent", h.UpdateApplicationNetworkParent)
+				r.Get("/api/projects/{projectId}/applications/{applicationId}/network-alias", h.GetApplicationNetworkAlias)
+				r.Put("/api/projects/{projectId}/applications/{applicationId}/network-alias", h.UpdateApplicationNetworkAlias)
 				r.With(middleware.RequireSession()).Delete("/api/projects/{projectId}/applications/{applicationId}", h.DeleteApplication)
 				r.Put("/api/projects/{projectId}/applications/{applicationId}/webhook", h.UpdateApplicationWebhook)
 				// Reveal endpoints decrypt a real secret and return it in plaintext
@@ -611,6 +613,7 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 				r.Post("/api/projects/{projectId}/databases/{databaseId}/start", h.StartDatabase)
 				r.Post("/api/projects/{projectId}/databases/{databaseId}/restart", h.RestartDatabase)
 				r.Post("/api/projects/{projectId}/databases/{databaseId}/reload", h.ReloadDatabase)
+				r.Put("/api/projects/{projectId}/databases/{databaseId}/network-alias", h.UpdateDatabaseNetworkAlias)
 			})
 
 			// Read-only MCP server (0.1.x #4): a stateless JSON-RPC POST, not
@@ -879,6 +882,7 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 			// session, not just read scope.
 			r.With(middleware.RequireSession()).Get("/api/projects/{projectId}/databases/{databaseId}/credentials/reveal", h.RevealDatabaseCredentials)
 			r.Get("/api/projects/{projectId}/databases/{databaseId}/volume", h.GetDatabaseVolume)
+			r.Get("/api/projects/{projectId}/databases/{databaseId}/network-alias", h.GetDatabaseNetworkAlias)
 			// ⚠️ BREAKING (v0.1.20): moved from PUT .../databases/{databaseId},
 			// which is a published path. It only ever set cpu_limit and
 			// memory_limit, so it now says so and matches the application

@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/belune-hq/belune/internal/naming"
+	"github.com/belune-hq/belune/internal/service"
+	"github.com/jackc/pgx/v5"
 	"log/slog"
 	"time"
 
@@ -67,6 +70,45 @@ func routableAliases(dc *deployContext, t *deployTarget) []string {
 		return nil
 	}
 	return []string{dc.appRow.Slug}
+}
+
+// withNetworkAlias adds the application's own alias to a routable container's
+// names. Only routable containers get one; previews and network children have
+// none stored or none to give. Resolved once per deploy.
+func (h *TaskHandler) withNetworkAlias(ctx context.Context, dc *deployContext, t *deployTarget, names []string) []string {
+	if !t.routable || dc.app.NetworkParentID.Valid || dc.app.ParentApplicationID.Valid {
+		return names
+	}
+	if dc.networkAlias == nil {
+		alias := h.usableAlias(ctx, dc.runtime, naming.ProjectNetworkName(dc.appRow.ProjectSlug), func() (string, error) {
+			return h.Queries.GetApplicationNetworkAlias(ctx, dc.applicationID)
+		})
+		if alias != "" {
+			dc.log.Logf("Network alias: %s", alias)
+		}
+		dc.networkAlias = &alias
+	}
+	if *dc.networkAlias != "" {
+		names = append(names, *dc.networkAlias)
+	}
+	return names
+}
+
+// usableAlias is the stored alias if it may be applied now, else "". A deploy or
+// a database recreate goes ahead without it rather than failing.
+func (h *TaskHandler) usableAlias(ctx context.Context, rt runtime.ContainerRuntime, network string, stored func() (string, error)) string {
+	alias, err := stored()
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ""
+	}
+	if err == nil {
+		err = service.NewAliasPolicy(h.Queries, h.Keyring, h.Config).Usable(ctx, rt, network, alias)
+	}
+	if err != nil {
+		slog.Warn("network alias not applied", "alias", alias, "network", network, "error", err)
+		return ""
+	}
+	return alias
 }
 
 // rollName mints the new generation's container name. Unlike a row minted by the API

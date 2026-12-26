@@ -7,8 +7,9 @@
 -- name: CreateProcessType :one
 INSERT INTO application_process_types (
     application_id, name, command, replicas, routable,
-    cpu_limit, memory_limit, health_check_type, health_check_command
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    cpu_limit, memory_limit, health_check_type, health_check_command,
+    exec_entrypoint, exec_args
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING *;
 
 -- name: GetProcessType :one
@@ -34,6 +35,8 @@ SET command              = $2,
     memory_limit         = $6,
     health_check_type    = $7,
     health_check_command = $8,
+    exec_entrypoint      = $9,
+    exec_args            = $10,
     updated_at           = NOW()
 WHERE id = $1
 RETURNING *;

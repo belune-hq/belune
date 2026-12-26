@@ -88,7 +88,7 @@ func (pl *planner) assignNames() {
 			}
 			pl.renamed = append(pl.renamed, rename{name, "services." + name + ".name"})
 			pl.choice(name, "name",
-				fmt.Sprintf("the project already has %s named %q; services that reach this one as %q would reach the old one", holder, name, name),
+				fmt.Sprintf("the project already has %s reached as %q; services that reach this one by that name would reach the old one", holder, name),
 				PlanOption{ID: "rename", Label: "Import as " + next, Default: true})
 		case st.parent == "":
 			next := pl.suggestAlias(name)

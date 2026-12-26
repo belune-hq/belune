@@ -223,6 +223,9 @@ export interface ProcessType {
   id: string;
   name: string;
   command: string;
+  // The exec form; null keeps the image's value, [] clears the entrypoint.
+  exec_entrypoint: string[] | null;
+  exec_args: string[] | null;
   routable: boolean;
   replicas: number;
   cpu_limit: number | null;

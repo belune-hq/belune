@@ -2,11 +2,14 @@ package docker
 
 import (
 	dockerclient "github.com/docker/docker/client"
+	"sync/atomic"
 )
 
 // Client wraps the Docker SDK client.
 type Client struct {
 	cli *dockerclient.Client
+	// apiVersion caches DaemonAPIVersion.
+	apiVersion atomic.Pointer[string]
 }
 
 // New creates a new Docker runtime client.

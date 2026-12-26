@@ -32,7 +32,7 @@ func TestBackfilledWebType_ChangesNothing(t *testing.T) {
 	// An empty command leaves the image alone: nil for BOTH, never []string{""} and
 	// never an empty non-nil entrypoint (which would CLEAR the image's).
 	for _, c := range []string{backfilledWeb().Command, "   \t"} {
-		ep, cmd := commandOverride(c)
+		ep, cmd := commandOverride(c, nil, nil)
 		assert.Nil(t, ep, "a nil entrypoint inherits the image's; an empty one would clear it")
 		assert.Nil(t, cmd)
 	}
@@ -65,7 +65,7 @@ func TestResolveHealthCheck_TheThreeBranches(t *testing.T) {
 }
 
 func TestCommandOverride(t *testing.T) {
-	ep, cmd := commandOverride("bundle exec sidekiq -q default")
+	ep, cmd := commandOverride("bundle exec sidekiq -q default", nil, nil)
 	assert.Equal(t, []string{"sh", "-c", "bundle exec sidekiq -q default"}, cmd)
 	// Cleared, not inherited: EMPTY and NON-NIL. Inherited, a Railpack image's
 	// ENTRYPOINT ["/bin/bash","-c"] swallows the command and runs nothing.
@@ -73,6 +73,23 @@ func TestCommandOverride(t *testing.T) {
 	assert.Empty(t, ep)
 
 	// Passed through whole: quoting, pipes and FOO=bar are the shell's business.
-	_, cmd = commandOverride(`FOO=bar run --name "a b" | tee out`)
+	_, cmd = commandOverride(`FOO=bar run --name "a b" | tee out`, nil, nil)
 	assert.Equal(t, []string{"sh", "-c", `FOO=bar run --name "a b" | tee out`}, cmd)
+}
+
+// The exec form reaches Docker as stored: nil and empty are different, and there
+// is never a shell.
+func TestCommandOverrideExecForm(t *testing.T) {
+	args := []string{"postgres", "-c", "max_connections=37"}
+	for name, tc := range map[string]struct{ entrypoint, args []string }{
+		"keep the entrypoint":    {nil, args},
+		"clear the entrypoint":   {[]string{}, args},
+		"replace the entrypoint": {[]string{"/bin/tini", "--"}, args},
+		"entrypoint only":        {[]string{"/app"}, nil},
+		"neither":                {nil, nil},
+	} {
+		ep, cmd := commandOverride("", tc.entrypoint, tc.args)
+		assert.Equal(t, tc.entrypoint, ep, name) // Equal tells nil from empty
+		assert.Equal(t, tc.args, cmd, name)
+	}
 }

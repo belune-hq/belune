@@ -247,6 +247,11 @@ func TestNetworkAlias_LaterAddressIsRefused(t *testing.T) {
 	refused("POST", "/api/settings/smtp/test", map[string]any{"host": "minio", "port": 25, "tls_mode": "none", "to": "a@b.co"})
 	refused("POST", "/api/notification-channels/test", map[string]any{"type": "webhook", "config": map[string]any{"url": "http://minio/hook"}})
 	refused("POST", destinations+"/test", destination("t", "minio:9000"))
+	refused("PUT", "/api/backups/remote", map[string]any{"enabled": true, "endpoint": "minio:9000", "bucket": "b"})
+	refused("POST", "/api/backups/remote/test", map[string]any{"endpoint": "minio:9000", "bucket": "b"})
+	// Field names are matched as the senders decode them: ignoring case.
+	refused("POST", "/api/notification-channels", map[string]any{"name": "mail", "type": "email",
+		"events": []string{}, "config": map[string]any{"HOST": "minio", "Port": 25, "from": "a@b.co", "to": []string{"c@d.co"}}})
 
 	status, created := call("POST", destinations, destination("two", "http://garage:3900"))
 	require.Equal(t, http.StatusCreated, status, "%v", created)
@@ -331,4 +336,16 @@ func TestNetworkAlias_ApplicationAppliesImmediately(t *testing.T) {
 	code, body = f.setAlias(t, "applications", app, nil)
 	require.Equal(t, http.StatusOK, code, "%v", body)
 	assert.Contains(t, env.Runtime.SetAliasCalls, "web-1 belune-deps "+slug, "clearing keeps the slug")
+}
+
+// The platform's remote backup storage is dialed with the database dump.
+func TestNetworkAlias_RemoteBackupEndpointIsReserved(t *testing.T) {
+	f := newDepsFixture(t)
+	resetAliasMock(t)
+	app := f.app(t, "web")
+	saved := *env.Config
+	t.Cleanup(func() { *env.Config = saved })
+	env.Config.BackupRemoteConfigPath, env.Config.BackupS3Endpoint = "", "http://garage:3900"
+	code, body := f.setAlias(t, "applications", app, "garage")
+	assert.Equal(t, http.StatusBadRequest, code, "%v", body)
 }

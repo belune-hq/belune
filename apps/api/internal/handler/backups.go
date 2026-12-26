@@ -297,6 +297,9 @@ func (h *Handler) TestBackupRemoteParams(w http.ResponseWriter, r *http.Request)
 		dest.SecretKey = req.SecretKey
 	}
 
+	if !h.addressAllowed(w, r, []string{current.Endpoint}, dest.Endpoint) {
+		return
+	}
 	client, err := backup.NewDestinationClient(dest)
 	if err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
@@ -325,6 +328,10 @@ func (h *Handler) UpdateBackupRemote(w http.ResponseWriter, r *http.Request) {
 	var req updateBackupRemoteRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	if !h.addressAllowed(w, r, []string{backup.LoadRemoteConfig(h.cfg).Endpoint}, strings.TrimSpace(req.Endpoint)) {
 		return
 	}
 

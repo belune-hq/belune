@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -21,6 +22,7 @@ import (
 	"github.com/belune-hq/belune/internal/netalias"
 	"github.com/belune-hq/belune/internal/pkg/crypto"
 	"github.com/belune-hq/belune/internal/runtime"
+	"github.com/belune-hq/belune/internal/service/backup"
 	"github.com/belune-hq/belune/internal/store/generated"
 )
 
@@ -132,6 +134,13 @@ func (p *AliasPolicy) dialed(ctx context.Context) ([]string, error) {
 		c.RedisURL, buildkit.Host(), c.CaddyAdminURL, c.CaddyTLSProbeAddr, c.DashboardUpstream,
 		crowdsec.APIURL, c.OTLPEndpoint, c.SMTPHost, c.PublicBaseURL, c.WebhookPublicURL,
 	}
+	// The platform's remote backup storage, which the Remote Storage card can
+	// set after startup.
+	out = append(out, backup.LoadRemoteConfig(c).Endpoint)
+	// Read by the Docker and HTTP clients themselves.
+	for _, name := range []string{"DOCKER_HOST", "HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
+		out = append(out, os.Getenv(name))
+	}
 	// Parsed by the driver: a DSN may be `host=… port=…` and name fallbacks.
 	if db, err := pgx.ParseConfig(c.DatabaseURL); err == nil {
 		out = append(out, db.Host)
@@ -168,7 +177,9 @@ func ChannelAddresses(config []byte) []string {
 	}
 	var out []string
 	for key, value := range fields {
-		if s, ok := value.(string); ok && (strings.Contains(key, "url") || strings.Contains(key, "host")) {
+		// The senders' decoding ignores case, so this must too.
+		lower := strings.ToLower(key)
+		if s, ok := value.(string); ok && (strings.Contains(lower, "url") || strings.Contains(lower, "host")) {
 			out = append(out, s)
 		}
 	}

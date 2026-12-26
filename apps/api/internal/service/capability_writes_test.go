@@ -14,6 +14,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/belune-hq/belune/internal/appports"
+	"github.com/belune-hq/belune/internal/portproxy"
 	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/runtimesettings"
 	"github.com/belune-hq/belune/internal/service"
@@ -161,4 +163,43 @@ func TestSetRuntimeSettings(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, string(doc), stored())
 	assert.Contains(t, stored(), "1000")
+}
+
+func TestSetPorts(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx := context.Background()
+	queue := &testutil.MockTaskEnqueuer{}
+	f.svc.SetTaskEnqueuer(queue)
+	stored := func() []generated.ApplicationPort {
+		rows, err := testQueries.ListApplicationPorts(ctx, f.app.ID)
+		require.NoError(t, err)
+		return rows
+	}
+	list := []appports.Port{{Protocol: "tcp", HostPort: 25565, ContainerPort: 25565, Access: "local"}}
+
+	rolledBack(t, func(q *generated.Queries) {
+		_, rows, err := f.svc.SetPorts(ctx, q, f.app.ID, list, service.PortsOptions{})
+		require.NoError(t, err)
+		require.Len(t, rows, 1)
+	})
+	assert.Empty(t, stored())
+	assert.Empty(t, queue.Tasks, "SetPorts must not queue anything: the transaction may still roll back")
+
+	err := store.WithTx(ctx, testPool, func(q *generated.Queries) error {
+		_, _, err := f.svc.SetPorts(ctx, q, f.app.ID,
+			[]appports.Port{{Protocol: "tcp", HostPort: 22, ContainerPort: 22, Access: "local"}}, service.PortsOptions{})
+		return err
+	})
+	requireRefusal(t, err, http.StatusBadRequest, "22")
+	assert.Empty(t, stored())
+
+	require.NoError(t, store.WithTx(ctx, testPool, func(q *generated.Queries) error {
+		_, _, err := f.svc.SetPorts(ctx, q, f.app.ID, list, service.PortsOptions{})
+		return err
+	}))
+	assert.Len(t, stored(), 1)
+	assert.Empty(t, queue.Tasks)
+	f.svc.SyncPortProxy(f.app.ID)
+	require.Len(t, queue.Tasks, 1)
+	assert.Equal(t, portproxy.TaskReconcile, queue.Tasks[0].TypeName)
 }

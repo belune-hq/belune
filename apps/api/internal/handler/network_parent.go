@@ -253,21 +253,6 @@ func (h *Handler) refuseShared(w http.ResponseWriter, r *http.Request, id pgtype
 	return true
 }
 
-// refuseChild writes a 400 and returns true when the application runs inside
-// another's network.
-func (h *Handler) refuseChild(w http.ResponseWriter, r *http.Request, app generated.Application, what, instead string) bool {
-	if !app.NetworkParentID.Valid && !app.NetworkJoinedID.Valid {
-		return false
-	}
-	parent, _, err := h.sharedNetwork(r.Context(), app)
-	if err != nil || parent == nil {
-		writeServerError(w, r, "failed to check the shared network", err)
-		return true
-	}
-	writeError(w, http.StatusBadRequest, netshare.ChildRefusal(parent.Name, what, fmt.Sprintf(instead, parent.Name)))
-	return true
-}
-
 // writePortRefusal writes a netshare refusal as a 400, anything else as a 500, and
 // reports whether it wrote.
 func writePortRefusal(w http.ResponseWriter, r *http.Request, err error) bool {

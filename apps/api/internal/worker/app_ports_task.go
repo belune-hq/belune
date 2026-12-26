@@ -23,7 +23,7 @@ import (
 const (
 	// TypeReconcileAppPorts makes one application's port-proxy container match its
 	// application_ports rows.
-	TypeReconcileAppPorts = "app_ports:reconcile"
+	TypeReconcileAppPorts = portproxy.TaskReconcile
 	// TypeAppPortsSweep reconciles every application that has ports, so a proxy removed
 	// by hand, or one left on an old Caddy image, converges without anyone touching the
 	// application.
@@ -34,19 +34,11 @@ const (
 )
 
 // ReconcileAppPortsPayload is the task's JSON.
-type ReconcileAppPortsPayload struct {
-	ApplicationID string `json:"application_id"`
-}
+type ReconcileAppPortsPayload = portproxy.ReconcilePayload
 
-// NewReconcileAppPortsTask builds the per-application task. Retried a few times: a
-// Docker hiccup or a Caddy container that is mid-restart should not leave a port down
-// until the next sweep.
+// NewReconcileAppPortsTask is portproxy.NewReconcileTask.
 func NewReconcileAppPortsTask(appID pgtype.UUID) (*asynq.Task, []asynq.Option, error) {
-	body, err := json.Marshal(ReconcileAppPortsPayload{ApplicationID: appID.String()})
-	if err != nil {
-		return nil, nil, fmt.Errorf("marshal reconcile payload: %w", err)
-	}
-	return asynq.NewTask(TypeReconcileAppPorts, body), []asynq.Option{asynq.MaxRetry(3)}, nil
+	return portproxy.NewReconcileTask(appID)
 }
 
 // appPortsLocks serialises reconciles of one application: a PUT and a sweep running

@@ -49,6 +49,7 @@ func New(cfg *config.Config, db *pgxpool.Pool, queries *generated.Queries, asynq
 	// appSvc needs backupDestSvc to erase volume-backup objects on delete, so it
 	// is built after it.
 	appSvc := service.NewApplicationService(db, queries, rts, cfg.Keyring, cfg.FileMountsDir, backupDestSvc)
+	appSvc.SetTaskEnqueuer(asynqClient)
 	dbSvc := service.NewDatabaseService(db, queries, rts, backup.New(cfg), backupDestSvc)
 	// projSvc delegates project deletion to appSvc/dbSvc, so it is built after them.
 	projSvc := service.NewProjectService(queries, rts, appSvc, dbSvc)

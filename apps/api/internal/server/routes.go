@@ -445,6 +445,8 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 				r.Put("/api/projects/{projectId}/applications/{applicationId}/dependencies", h.UpdateApplicationDependencies)
 				r.Put("/api/projects/{projectId}/applications/{applicationId}/run-mode", h.UpdateApplicationRunMode)
 				r.Put("/api/projects/{projectId}/applications/{applicationId}/network-parent", h.UpdateApplicationNetworkParent)
+				r.Get("/api/projects/{projectId}/applications/{applicationId}/network-alias", h.GetApplicationNetworkAlias)
+				r.Put("/api/projects/{projectId}/applications/{applicationId}/network-alias", h.UpdateApplicationNetworkAlias)
 				r.With(middleware.RequireSession()).Delete("/api/projects/{projectId}/applications/{applicationId}", h.DeleteApplication)
 				r.Put("/api/projects/{projectId}/applications/{applicationId}/webhook", h.UpdateApplicationWebhook)
 				// Reveal endpoints decrypt a real secret and return it in plaintext
@@ -879,12 +881,15 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 			// session, not just read scope.
 			r.With(middleware.RequireSession()).Get("/api/projects/{projectId}/databases/{databaseId}/credentials/reveal", h.RevealDatabaseCredentials)
 			r.Get("/api/projects/{projectId}/databases/{databaseId}/volume", h.GetDatabaseVolume)
+			r.Get("/api/projects/{projectId}/databases/{databaseId}/network-alias", h.GetDatabaseNetworkAlias)
 			// ⚠️ BREAKING (v0.1.20): moved from PUT .../databases/{databaseId},
 			// which is a published path. It only ever set cpu_limit and
 			// memory_limit, so it now says so and matches the application
 			// endpoint (.../applications/{applicationId}/resources). No alias
 			// is kept — a deliberate clean break, listed in the changelog.
 			r.Put("/api/projects/{projectId}/databases/{databaseId}/resources", h.SetDatabaseResources)
+			// Configuration, so "write", not the deploy group's "deploy".
+			r.Put("/api/projects/{projectId}/databases/{databaseId}/network-alias", h.UpdateDatabaseNetworkAlias)
 			r.Post("/api/projects/{projectId}/databases/{databaseId}/external-access", h.SetDatabaseExternalAccess)
 			r.Get("/api/projects/{projectId}/databases/{databaseId}/backups", h.ListDatabaseBackups)
 			r.Post("/api/projects/{projectId}/databases/{databaseId}/backups", h.BackupDatabase)

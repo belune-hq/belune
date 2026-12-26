@@ -60,6 +60,14 @@ func (h *Handler) UpdateSMTPSettings(w http.ResponseWriter, r *http.Request) {
 		params.Password = &pw
 	}
 
+	var old []string
+	if current, err := h.smtpSettingsSvc.ResolveSMTP(r.Context()); err == nil {
+		old = []string{current.Host}
+	}
+	if !h.addressAllowed(w, r, old, strings.TrimSpace(req.Host)) {
+		return
+	}
+
 	if err := h.smtpSettingsSvc.Save(r.Context(), params); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -105,6 +113,14 @@ func (h *Handler) TestSMTPSettings(w http.ResponseWriter, r *http.Request) {
 		FromEmail: strings.TrimSpace(req.FromEmail),
 		FromName:  strings.TrimSpace(req.FromName),
 		TLSMode:   strings.TrimSpace(req.TLSMode),
+	}
+	// The test dials the host with the stored password, saved or not.
+	var old []string
+	if current, err := h.smtpSettingsSvc.ResolveSMTP(r.Context()); err == nil {
+		old = []string{current.Host}
+	}
+	if !h.addressAllowed(w, r, old, cfg.Host) {
+		return
 	}
 	if cfg.Password == "" {
 		if stored, err := h.smtpSettingsSvc.ResolveSMTP(r.Context()); err == nil {

@@ -7,6 +7,8 @@
     "get-database-deletion-impact",
     "upgrade-database",
     "set-database-external-access",
+    "get-database-network-alias",
+    "update-database-network-alias",
     "set-database-resources",
     "actions",
     "logs",

@@ -68,6 +68,8 @@ const (
 type ProcessTypeInput struct {
 	Name               string
 	Command            string
+	ExecEntrypoint     []string // nil = keep the image's; empty = clear it
+	ExecArgs           []string // nil = keep the image's CMD
 	Routable           bool
 	HealthCheckType    string // "" = resolve by the rule: routable inherits, else none
 	HealthCheckCommand string // "" = inherit the application's
@@ -84,6 +86,8 @@ type ProcessTypeInput struct {
 // identity, and moving the routable flag moves the proxy's upstream.
 type ProcessTypePatch struct {
 	Command            *string
+	ExecEntrypoint     *[]string // absent keeps; a pointed-to nil clears to NULL
+	ExecArgs           *[]string
 	HealthCheckType    *string
 	HealthCheckCommand *string
 	Replicas           *int32
@@ -253,6 +257,28 @@ func validateCommand(command string) error {
 	return nil
 }
 
+// commandForms checks a process type's two command forms, returning them as
+// they are stored.
+func commandForms(command string, entrypoint, args []string) (string, []string, []string, error) {
+	// An empty argument list cannot clear an image's CMD: Docker reads it as unset.
+	if len(args) == 0 {
+		args = nil
+	}
+	if entrypoint == nil && args == nil {
+		return command, nil, nil, validateCommand(command)
+	}
+	if strings.TrimSpace(command) != "" {
+		return "", nil, nil, invalid("set either `command` (a shell command) or `exec_entrypoint` and `exec_args` (arguments), not both")
+	}
+	if err := appvalidate.ExecList("exec_entrypoint", entrypoint, true); err != nil {
+		return "", nil, nil, invalid("%s", err.Error())
+	}
+	if err := appvalidate.ExecList("exec_args", args, false); err != nil {
+		return "", nil, nil, invalid("%s", err.Error())
+	}
+	return "", entrypoint, args, nil
+}
+
 // ListProcessTypes returns an application's process types with the instance each owns.
 func (s *ApplicationService) ListProcessTypes(ctx context.Context, appID pgtype.UUID) ([]generated.ApplicationProcessType, map[pgtype.UUID][]generated.ApplicationInstance, error) {
 	types, err := s.queries.ListProcessTypesByApplication(ctx, appID)
@@ -284,7 +310,8 @@ func (s *ApplicationService) CreateProcessType(ctx context.Context, appID pgtype
 	if !processTypeNameRe.MatchString(in.Name) {
 		return generated.ApplicationProcessType{}, nil, ScalePlan{}, invalid("name must start with a lowercase letter and contain only lowercase letters, digits and '-' (at most 20 characters)")
 	}
-	if err := validateCommand(in.Command); err != nil {
+	command, execEntrypoint, execArgs, err := commandForms(in.Command, in.ExecEntrypoint, in.ExecArgs)
+	if err != nil {
 		return generated.ApplicationProcessType{}, nil, ScalePlan{}, err
 	}
 	app, err := s.queries.GetApplication(ctx, appID)
@@ -323,7 +350,9 @@ func (s *ApplicationService) CreateProcessType(ctx context.Context, appID pgtype
 		pt, err = q.CreateProcessType(ctx, generated.CreateProcessTypeParams{
 			ApplicationID:      appID,
 			Name:               in.Name,
-			Command:            in.Command,
+			Command:            command,
+			ExecEntrypoint:     execEntrypoint,
+			ExecArgs:           execArgs,
 			Replicas:           replicas,
 			Routable:           in.Routable,
 			CpuLimit:           optFloat(in.CPULimit),
@@ -380,6 +409,13 @@ func (s *ApplicationService) UpdateProcessType(ctx context.Context, appID, typeI
 	if p.Command != nil {
 		command = *p.Command
 	}
+	execEntrypoint, execArgs := cur.ExecEntrypoint, cur.ExecArgs
+	if p.ExecEntrypoint != nil {
+		execEntrypoint = *p.ExecEntrypoint
+	}
+	if p.ExecArgs != nil {
+		execArgs = *p.ExecArgs
+	}
 	healthType, healthCommand := cur.HealthCheckType, cur.HealthCheckCommand
 	if p.HealthCheckType != nil {
 		healthType = optText(*p.HealthCheckType)
@@ -399,7 +435,8 @@ func (s *ApplicationService) UpdateProcessType(ctx context.Context, appID, typeI
 		mem = optInt(p.MemoryLimit)
 	}
 
-	if err := validateCommand(command); err != nil {
+	command, execEntrypoint, execArgs, err = commandForms(command, execEntrypoint, execArgs)
+	if err != nil {
 		return generated.ApplicationProcessType{}, nil, none, err
 	}
 	if err := validateHealth(app, cur.Routable, healthType.String, healthCommand.String); err != nil {
@@ -421,6 +458,8 @@ func (s *ApplicationService) UpdateProcessType(ctx context.Context, appID, typeI
 		pt, err = q.UpdateProcessType(ctx, generated.UpdateProcessTypeParams{
 			ID:                 typeID,
 			Command:            command,
+			ExecEntrypoint:     execEntrypoint,
+			ExecArgs:           execArgs,
 			Replicas:           replicas,
 			Routable:           cur.Routable,
 			CpuLimit:           cpu,

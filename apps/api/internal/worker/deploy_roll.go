@@ -7,11 +7,14 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/belune-hq/belune/internal/naming"
 	"github.com/belune-hq/belune/internal/proxy"
 	"github.com/belune-hq/belune/internal/runtime"
+	"github.com/belune-hq/belune/internal/service"
 	"github.com/belune-hq/belune/internal/status"
 	"github.com/belune-hq/belune/internal/store/generated"
 )
@@ -67,6 +70,48 @@ func routableAliases(dc *deployContext, t *deployTarget) []string {
 		return nil
 	}
 	return []string{dc.appRow.Slug}
+}
+
+// withNetworkAlias adds the application's own alias to a routable container's
+// names. Only routable containers get one; previews and network children have
+// none stored or none to give. Resolved once per deploy.
+func (h *TaskHandler) withNetworkAlias(ctx context.Context, dc *deployContext, t *deployTarget, names []string) []string {
+	if !t.routable || dc.app.NetworkParentID.Valid || dc.app.ParentApplicationID.Valid {
+		return names
+	}
+	if dc.networkAlias == nil {
+		alias, err := h.usableAlias(ctx, dc.runtime, naming.ProjectNetworkName(dc.appRow.ProjectSlug), func() (string, error) {
+			return h.Queries.GetApplicationNetworkAlias(ctx, dc.applicationID)
+		})
+		switch {
+		case err != nil:
+			dc.log.Logf("Network alias not applied: %v", err)
+		case alias != "":
+			dc.log.Logf("Network alias: %s", alias)
+		}
+		dc.networkAlias = &alias
+	}
+	if *dc.networkAlias != "" {
+		names = append(names, *dc.networkAlias)
+	}
+	return names
+}
+
+// usableAlias is the stored alias if it may be applied now, else "" and why. A
+// deploy or a database recreate goes ahead without it rather than failing.
+func (h *TaskHandler) usableAlias(ctx context.Context, rt runtime.ContainerRuntime, network string, stored func() (string, error)) (string, error) {
+	alias, err := stored()
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err == nil {
+		err = service.NewAliasPolicy(h.Queries, h.Keyring, h.Config).Usable(ctx, rt, network, alias)
+	}
+	if err != nil {
+		slog.Warn("network alias not applied", "alias", alias, "network", network, "error", err)
+		return "", err
+	}
+	return alias, nil
 }
 
 // rollName mints the new generation's container name. Unlike a row minted by the API

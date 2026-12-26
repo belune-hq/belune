@@ -368,17 +368,26 @@ func (h *TaskHandler) provisionDBContainer(ctx context.Context, rt runtime.Conta
 	// upgrade recreate) won't fail with "name in use".
 	h.removeDBContainer(ctx, rt, containerName)
 
+	var aliases []string
+	// Why one was left off is in the server log, from usableAlias.
+	if alias, _ := h.usableAlias(ctx, rt, projectNetwork, func() (string, error) {
+		return h.Queries.GetDatabaseNetworkAlias(ctx, db.ID)
+	}); alias != "" {
+		aliases = []string{alias}
+	}
+
 	containerID, err := rt.CreateContainer(ctx, runtime.ContainerConfig{
-		Name:        containerName,
-		Image:       image,
-		Env:         env,
-		Cmd:         cmd,
-		Ports:       ports,
-		HostBindIP:  hostBindIP,
-		Volumes:     map[string]string{volumeName: dataDir},
-		Network:     projectNetwork,
-		CPULimit:    db.CpuLimit,
-		MemoryLimit: db.MemoryLimit,
+		NetworkAliases: aliases,
+		Name:           containerName,
+		Image:          image,
+		Env:            env,
+		Cmd:            cmd,
+		Ports:          ports,
+		HostBindIP:     hostBindIP,
+		Volumes:        map[string]string{volumeName: dataDir},
+		Network:        projectNetwork,
+		CPULimit:       db.CpuLimit,
+		MemoryLimit:    db.MemoryLimit,
 		// Lets the event watcher map Docker container events back to this
 		// database so its status reflects actual container state.
 		Labels: map[string]string{runtime.LabelDatabaseID: db.ID.String()},

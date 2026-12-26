@@ -60,6 +60,7 @@ const (
 	ChangeDependencies
 	ChangeRunMode
 	ChangeNetworkParent
+	ChangeNetworkAlias
 )
 
 var previewRefusals = map[CapabilityChange]string{
@@ -69,6 +70,7 @@ var previewRefusals = map[CapabilityChange]string{
 	ChangeDependencies:  "preview deployments cannot have dependencies; add them to the parent application",
 	ChangeRunMode:       "a preview deployment is always a service",
 	ChangeNetworkParent: "preview deployments cannot share a network",
+	ChangeNetworkAlias:  "preview deployments cannot have a network alias",
 }
 
 // TargetApplication loads the application a change is aimed at, refusing a missing one

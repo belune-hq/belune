@@ -23,6 +23,7 @@ type DatabaseService struct {
 	runtimes     runtime.Runtimes
 	backups      *backup.Service           // optional; nil disables global remote backup cleanup
 	destinations *BackupDestinationService // optional; routes config-backup remote cleanup
+	aliases      *AliasPolicy              // set by SetAliasPolicy
 }
 
 func NewDatabaseService(db *pgxpool.Pool, queries *generated.Queries, rts runtime.Runtimes, backups *backup.Service, destinations *BackupDestinationService) *DatabaseService {

@@ -104,11 +104,12 @@ func (h *Handler) ChangeApplicationSource(w http.ResponseWriter, r *http.Request
 	}
 
 	if err := validateSource(sourceFields{
-		Type:           params.Type,
-		BuildType:      params.BuildType,
-		DockerfilePath: params.DockerfilePath.String,
-		SourceRepo:     params.SourceRepo.String,
-		SourceImage:    params.SourceImage.String,
+		PreviousSourceRepo: current.SourceRepo.String,
+		Type:               params.Type,
+		BuildType:          params.BuildType,
+		DockerfilePath:     params.DockerfilePath.String,
+		SourceRepo:         params.SourceRepo.String,
+		SourceImage:        params.SourceImage.String,
 	}); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

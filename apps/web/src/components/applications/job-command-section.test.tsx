@@ -49,7 +49,11 @@ describe("JobCommandSection", () => {
     return vi.waitFor(() =>
       expect(mocks.mutate).toHaveBeenCalledWith({
         processTypeId: "pt-1",
-        data: { command: "./migrate up" },
+        data: {
+          command: "./migrate up",
+          exec_entrypoint: null,
+          exec_args: null,
+        },
       }),
     );
   });

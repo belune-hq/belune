@@ -35,6 +35,8 @@ type ApplicationService struct {
 	// tasks queues the work that follows a committed write. Set by SetTaskEnqueuer;
 	// nil leaves it to the periodic sweeps.
 	tasks TaskEnqueuer
+	// aliases rules on network aliases. Set by SetAliasPolicy.
+	aliases *AliasPolicy
 }
 
 // SetTaskEnqueuer wires the queue used by SyncPortProxy.

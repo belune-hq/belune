@@ -6,10 +6,17 @@ import {
 } from "@/lib/hooks/use-process-types";
 import type { ProcessType } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { CommandFields } from "@/components/applications/command-fields";
+import {
+  commandChanged,
+  commandPayload,
+  hasMultilineArgument,
+  toCommandValue,
+  validateCommandValue,
+} from "@/lib/utils/command";
+import { fieldError } from "@/lib/utils/field-error";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 
 interface Props {
   projectId: string;
@@ -43,7 +50,7 @@ export function JobCommandSection({ projectId, applicationId }: Props) {
         ) : routable ? (
           <JobCommandForm
             // Remounted when the stored command changes, so the field follows it.
-            key={`${routable.id}:${routable.command}`}
+            key={`${routable.id}:${JSON.stringify(commandPayload(toCommandValue(routable)))}`}
             processType={routable}
             update={update}
           />
@@ -64,14 +71,12 @@ function JobCommandForm({
   processType: ProcessType;
   update: ReturnType<typeof useUpdateProcessType>;
 }) {
-  const stored = processType.command ?? "";
-
   const form = useForm({
-    defaultValues: { command: stored },
+    defaultValues: { run: toCommandValue(processType) },
     onSubmit: ({ value }) => {
       update.mutate({
         processTypeId: processType.id,
-        data: { command: value.command.trim() },
+        data: commandPayload(value.run),
       });
     },
   });
@@ -85,31 +90,28 @@ function JobCommandForm({
         form.handleSubmit();
       }}
     >
-      <form.Field name="command">
+      <form.Field
+        name="run"
+        validators={{ onChange: ({ value }) => validateCommandValue(value) }}
+      >
         {(field) => (
-          <Field>
-            <FieldLabel htmlFor="job-command">Command</FieldLabel>
-            <Textarea
-              id="job-command"
-              rows={3}
-              spellCheck={false}
-              className="field-sizing-fixed resize-y font-mono text-xs"
-              value={field.state.value}
-              onBlur={field.handleBlur}
-              onChange={(e) => {
-                field.handleChange(e.target.value);
-                update.reset();
-              }}
-              placeholder="./migrate up"
-            />
-            <p className="text-muted-foreground text-xs">
-              Leave empty to run the image&apos;s own command. Otherwise it runs
-              as <code>sh -c</code> with the image&apos;s entrypoint cleared.
-              The run succeeds when it exits 0. Takes effect on the next run.
-            </p>
-          </Field>
+          <CommandFields
+            id="job-command"
+            value={field.state.value}
+            onChange={(next) => {
+              field.handleChange(next);
+              update.reset();
+            }}
+            onBlur={field.handleBlur}
+            error={fieldError(field.state.meta.errors)}
+            placeholder="./migrate up"
+            multiline={hasMultilineArgument(processType)}
+          />
         )}
       </form.Field>
+      <p className="text-muted-foreground text-xs">
+        The run succeeds when it exits 0. Takes effect on the next run.
+      </p>
 
       {update.isError && (
         <p role="alert" className="text-destructive text-sm">
@@ -123,11 +125,11 @@ function JobCommandForm({
       )}
 
       <form.Subscribe
-        selector={(s) => s.values.command}
-        children={(command) => (
+        selector={(s) => s.values.run}
+        children={(run) => (
           <Button
             type="submit"
-            disabled={update.isPending || command.trim() === stored.trim()}
+            disabled={update.isPending || !commandChanged(run, processType)}
           >
             <SaveIcon aria-hidden="true" />
             Save Command

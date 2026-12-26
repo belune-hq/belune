@@ -48,14 +48,17 @@ type deployPayload struct {
 // instance. Everything that varies per type lives here, so no stage reads a shared
 // field that the next container's create would overwrite (the compensator bug).
 type deployTarget struct {
-	typeName      string
-	command       string         // "" leaves the image's CMD alone
-	health        resolvedHealth // resolved by resolveHealthCheck; nothing reads app.HealthCheckType
-	instanceID    pgtype.UUID
-	instanceIdx   int32
-	containerName string // read from the instance row, never minted
-	containerID   string // set once the container is created
-	routable      bool   // an instance of the routable type
+	typeName string
+	command  string // "" leaves the image's CMD alone
+	// The exec form, when command is "": nil keeps the image's value.
+	execEntrypoint []string
+	execArgs       []string
+	health         resolvedHealth // resolved by resolveHealthCheck; nothing reads app.HealthCheckType
+	instanceID     pgtype.UUID
+	instanceIdx    int32
+	containerName  string // read from the instance row, never minted
+	containerID    string // set once the container is created
+	routable       bool   // an instance of the routable type
 	// prevName is the container this one REPLACES during a roll, and "" when the
 	// target is created in place (workers, stateful apps, a first deploy). While
 	// rolling, containerName is already the NEW container's name and the instance
@@ -108,6 +111,8 @@ type deployContext struct {
 	deploymentID  pgtype.UUID
 	appRow        generated.GetApplicationWithProjectSlugRow
 	app           generated.Application
+	// networkAlias is resolved on first use by withNetworkAlias; nil until then.
+	networkAlias *string
 	// runtime is the host this application is placed on, resolved once in
 	// loadApplication so no stage can re-resolve to a different host midway.
 	// ⚠️ It does NOT yet cover the build: h.Chain is still wired to the local
@@ -517,14 +522,16 @@ func (h *TaskHandler) loadApplication(ctx context.Context, dc *deployContext) er
 	cpu, mem := limitsFor(dc.app, pt)
 	target := func(t generated.ApplicationProcessType, in generated.ApplicationInstance, cpu float64, mem int64) *deployTarget {
 		return &deployTarget{
-			typeName:      t.Name,
-			command:       t.Command,
-			health:        resolveHealthCheck(dc.app, t),
-			instanceID:    in.ID,
-			instanceIdx:   in.Idx,
-			containerName: in.ContainerName,
-			cpuLimit:      cpu,
-			memoryLimit:   mem,
+			typeName:       t.Name,
+			command:        t.Command,
+			execEntrypoint: t.ExecEntrypoint,
+			execArgs:       t.ExecArgs,
+			health:         resolveHealthCheck(dc.app, t),
+			instanceID:     in.ID,
+			instanceIdx:    in.Idx,
+			containerName:  in.ContainerName,
+			cpuLimit:       cpu,
+			memoryLimit:    mem,
 		}
 	}
 	dc.routable = target(pt, routableRows[0], cpu, mem)
@@ -1017,7 +1024,7 @@ func (h *TaskHandler) createAndStart(ctx context.Context, dc *deployContext, t *
 
 	hc := healthCheckRuntimeConfig(dc.app, t.health)
 
-	entrypoint, cmd := commandOverride(t.command)
+	entrypoint, cmd := commandOverride(t.command, t.execEntrypoint, t.execArgs)
 	cfg := runtime.ContainerConfig{
 		Name:       t.containerName,
 		Image:      dc.imageName,
@@ -1032,7 +1039,7 @@ func (h *TaskHandler) createAndStart(ctx context.Context, dc *deployContext, t *
 		// the slug the alias is a no-op. While two generations overlap they share it
 		// and DNS returns both: a sibling reaching either is correct, and the overlap
 		// lasts only until the old one is drained.
-		NetworkAliases: routableAliases(dc, t),
+		NetworkAliases: h.withNetworkAlias(ctx, dc, t, routableAliases(dc, t)),
 		// application-id groups all of an app's logs; deployment-id further
 		// separates them into per-run sessions so the viewer can isolate one
 		// redeploy/rebuild/rollback from the next.

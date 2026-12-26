@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -297,6 +298,9 @@ func (h *Handler) TestBackupRemoteParams(w http.ResponseWriter, r *http.Request)
 		dest.SecretKey = req.SecretKey
 	}
 
+	if !h.addressAllowed(w, r, []string{current.Endpoint}, dest.Endpoint) {
+		return
+	}
 	client, err := backup.NewDestinationClient(dest)
 	if err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
@@ -325,6 +329,12 @@ func (h *Handler) UpdateBackupRemote(w http.ResponseWriter, r *http.Request) {
 	var req updateBackupRemoteRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	// A blank endpoint falls back to .env, so that is what would be dialed.
+	saved := cmp.Or(strings.TrimSpace(req.Endpoint), h.cfg.BackupS3Endpoint)
+	if !h.addressAllowed(w, r, []string{backup.LoadRemoteConfig(h.cfg).Endpoint}, saved) {
 		return
 	}
 

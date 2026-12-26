@@ -220,6 +220,9 @@ func (h *Handler) CreateBackupDestination(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	if !h.addressAllowed(w, r, nil, params.Endpoint) {
+		return
+	}
 	dest, err := h.backupDestSvc.Create(r.Context(), params)
 	if err != nil {
 		writeServerError(w, r, "failed to create destination", err)
@@ -251,6 +254,9 @@ func (h *Handler) UpdateBackupDestination(w http.ResponseWriter, r *http.Request
 	params, msg := req.toSaveParams(projectUUID, false)
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if !h.addressAllowed(w, r, []string{dest.Endpoint}, params.Endpoint) {
 		return
 	}
 	updated, err := h.backupDestSvc.Update(r.Context(), dest.ID, params)
@@ -377,6 +383,15 @@ func (h *Handler) TestBackupDestinationParams(w http.ResponseWriter, r *http.Req
 		}
 	}
 
+	var old []string
+	if fallbackID.Valid {
+		if existing, err := h.backupDestSvc.Get(r.Context(), fallbackID); err == nil {
+			old = []string{existing.Endpoint}
+		}
+	}
+	if !h.addressAllowed(w, r, old, params.Endpoint) {
+		return
+	}
 	if err := h.backupDestSvc.TestConnection(r.Context(), params, fallbackID); err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
 		return

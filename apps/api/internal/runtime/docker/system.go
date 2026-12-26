@@ -11,14 +11,19 @@ import (
 )
 
 // DaemonAPIVersion is the Docker API version the daemon speaks, not the one this
-// client negotiated.
+// client negotiated. Read once: it changes only with a daemon restart, which
+// restarts Belune too.
 func (c *Client) DaemonAPIVersion(ctx context.Context) (_ string, err error) {
+	if v := c.apiVersion.Load(); v != nil {
+		return *v, nil
+	}
 	defer func() { metrics.RecordDockerOp("server_version", err) }()
 
 	v, err := c.cli.ServerVersion(ctx)
 	if err != nil {
 		return "", fmt.Errorf("docker server version: %w", err)
 	}
+	c.apiVersion.Store(&v.APIVersion)
 	return v.APIVersion, nil
 }
 

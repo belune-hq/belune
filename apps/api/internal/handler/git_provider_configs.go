@@ -94,6 +94,14 @@ func (h *Handler) SaveGitProviderConfig(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	var old []string
+	if _, _, err := h.gitProviderSvc.Get(r.Context(), req.Provider, req.BaseURL); err == nil {
+		old = []string{req.BaseURL}
+	}
+	if !h.addressAllowed(w, r, old, req.BaseURL) {
+		return
+	}
+
 	secret := h.mergeProviderSecret(r.Context(), req)
 
 	var owner pgtype.UUID

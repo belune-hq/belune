@@ -160,6 +160,15 @@ func (h *Handler) StartGitIntegrationConnect(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// A provider configured for this URL is already dialed.
+	var known []string
+	if _, _, err := h.gitProviderSvc.Get(r.Context(), provider, baseURL); err == nil {
+		known = []string{baseURL}
+	}
+	if !h.addressAllowed(w, r, known, baseURL) {
+		return
+	}
+
 	state, err := crypto.GenerateWebhookSecret()
 	if err != nil {
 		writeServerError(w, r, "failed to generate state", err)

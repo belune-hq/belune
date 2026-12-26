@@ -87,6 +87,15 @@ func (h *Handler) saveRegistryCredential(w http.ResponseWriter, r *http.Request,
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return registryCredentialResponse{}, false
 	}
+	if request.RegistryHost != nil {
+		var old []string
+		if stored, err := h.queries.GetRegistryCredential(r.Context(), id); update && err == nil {
+			old = []string{stored.RegistryHost}
+		}
+		if !h.addressAllowed(w, r, old, *request.RegistryHost) {
+			return registryCredentialResponse{}, false
+		}
+	}
 	row, err := service.NewRegistryCredentialService(h.queries, h.cfg.Keyring).Save(r.Context(), id, request.RegistryHost, request.Username, request.Password)
 	if err != nil {
 		var duplicate *pgconn.PgError

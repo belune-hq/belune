@@ -58,9 +58,10 @@ const createProcessType = `-- name: CreateProcessType :one
 
 INSERT INTO application_process_types (
     application_id, name, command, replicas, routable,
-    cpu_limit, memory_limit, health_check_type, health_check_command
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, application_id, name, command, replicas, routable, cpu_limit, memory_limit, health_check_type, health_check_command, created_at, updated_at
+    cpu_limit, memory_limit, health_check_type, health_check_command,
+    exec_entrypoint, exec_args
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING id, application_id, name, command, replicas, routable, cpu_limit, memory_limit, health_check_type, health_check_command, created_at, updated_at, exec_entrypoint, exec_args
 `
 
 type CreateProcessTypeParams struct {
@@ -73,6 +74,8 @@ type CreateProcessTypeParams struct {
 	MemoryLimit        pgtype.Int8   `json:"memory_limit"`
 	HealthCheckType    pgtype.Text   `json:"health_check_type"`
 	HealthCheckCommand pgtype.Text   `json:"health_check_command"`
+	ExecEntrypoint     []string      `json:"exec_entrypoint"`
+	ExecArgs           []string      `json:"exec_args"`
 }
 
 // ORDER BY idx lives HERE, not in Go: the proxy reconciler hands Caddy an upstream
@@ -91,6 +94,8 @@ func (q *Queries) CreateProcessType(ctx context.Context, arg CreateProcessTypePa
 		arg.MemoryLimit,
 		arg.HealthCheckType,
 		arg.HealthCheckCommand,
+		arg.ExecEntrypoint,
+		arg.ExecArgs,
 	)
 	var i ApplicationProcessType
 	err := row.Scan(
@@ -106,6 +111,8 @@ func (q *Queries) CreateProcessType(ctx context.Context, arg CreateProcessTypePa
 		&i.HealthCheckCommand,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ExecEntrypoint,
+		&i.ExecArgs,
 	)
 	return i, err
 }
@@ -250,7 +257,7 @@ func (q *Queries) GetInstanceByProcessTypeAndIdx(ctx context.Context, arg GetIns
 }
 
 const getProcessType = `-- name: GetProcessType :one
-SELECT id, application_id, name, command, replicas, routable, cpu_limit, memory_limit, health_check_type, health_check_command, created_at, updated_at FROM application_process_types WHERE id = $1
+SELECT id, application_id, name, command, replicas, routable, cpu_limit, memory_limit, health_check_type, health_check_command, created_at, updated_at, exec_entrypoint, exec_args FROM application_process_types WHERE id = $1
 `
 
 func (q *Queries) GetProcessType(ctx context.Context, id pgtype.UUID) (ApplicationProcessType, error) {
@@ -269,12 +276,14 @@ func (q *Queries) GetProcessType(ctx context.Context, id pgtype.UUID) (Applicati
 		&i.HealthCheckCommand,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ExecEntrypoint,
+		&i.ExecArgs,
 	)
 	return i, err
 }
 
 const getProcessTypeByName = `-- name: GetProcessTypeByName :one
-SELECT id, application_id, name, command, replicas, routable, cpu_limit, memory_limit, health_check_type, health_check_command, created_at, updated_at FROM application_process_types
+SELECT id, application_id, name, command, replicas, routable, cpu_limit, memory_limit, health_check_type, health_check_command, created_at, updated_at, exec_entrypoint, exec_args FROM application_process_types
 WHERE application_id = $1 AND name = $2
 `
 
@@ -299,6 +308,8 @@ func (q *Queries) GetProcessTypeByName(ctx context.Context, arg GetProcessTypeBy
 		&i.HealthCheckCommand,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ExecEntrypoint,
+		&i.ExecArgs,
 	)
 	return i, err
 }
@@ -597,7 +608,7 @@ func (q *Queries) ListInstancesWithProcessTypeByProject(ctx context.Context, pro
 }
 
 const listProcessTypesByApplication = `-- name: ListProcessTypesByApplication :many
-SELECT id, application_id, name, command, replicas, routable, cpu_limit, memory_limit, health_check_type, health_check_command, created_at, updated_at FROM application_process_types
+SELECT id, application_id, name, command, replicas, routable, cpu_limit, memory_limit, health_check_type, health_check_command, created_at, updated_at, exec_entrypoint, exec_args FROM application_process_types
 WHERE application_id = $1
 ORDER BY routable DESC, name
 `
@@ -624,6 +635,8 @@ func (q *Queries) ListProcessTypesByApplication(ctx context.Context, application
 			&i.HealthCheckCommand,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ExecEntrypoint,
+			&i.ExecArgs,
 		); err != nil {
 			return nil, err
 		}
@@ -774,9 +787,11 @@ SET command              = $2,
     memory_limit         = $6,
     health_check_type    = $7,
     health_check_command = $8,
+    exec_entrypoint      = $9,
+    exec_args            = $10,
     updated_at           = NOW()
 WHERE id = $1
-RETURNING id, application_id, name, command, replicas, routable, cpu_limit, memory_limit, health_check_type, health_check_command, created_at, updated_at
+RETURNING id, application_id, name, command, replicas, routable, cpu_limit, memory_limit, health_check_type, health_check_command, created_at, updated_at, exec_entrypoint, exec_args
 `
 
 type UpdateProcessTypeParams struct {
@@ -788,6 +803,8 @@ type UpdateProcessTypeParams struct {
 	MemoryLimit        pgtype.Int8   `json:"memory_limit"`
 	HealthCheckType    pgtype.Text   `json:"health_check_type"`
 	HealthCheckCommand pgtype.Text   `json:"health_check_command"`
+	ExecEntrypoint     []string      `json:"exec_entrypoint"`
+	ExecArgs           []string      `json:"exec_args"`
 }
 
 // Full-row update: the handler must Get first and fall back to the stored value
@@ -802,6 +819,8 @@ func (q *Queries) UpdateProcessType(ctx context.Context, arg UpdateProcessTypePa
 		arg.MemoryLimit,
 		arg.HealthCheckType,
 		arg.HealthCheckCommand,
+		arg.ExecEntrypoint,
+		arg.ExecArgs,
 	)
 	var i ApplicationProcessType
 	err := row.Scan(
@@ -817,6 +836,8 @@ func (q *Queries) UpdateProcessType(ctx context.Context, arg UpdateProcessTypePa
 		&i.HealthCheckCommand,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ExecEntrypoint,
+		&i.ExecArgs,
 	)
 	return i, err
 }

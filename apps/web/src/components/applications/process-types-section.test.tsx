@@ -76,6 +76,8 @@ const pt = (over: Partial<ProcessType>): ProcessType => ({
   id: "id",
   name: "web",
   command: "",
+  exec_entrypoint: null,
+  exec_args: null,
   routable: false,
   replicas: 1,
   cpu_limit: null,

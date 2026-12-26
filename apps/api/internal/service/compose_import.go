@@ -8,12 +8,10 @@ import (
 	"slices"
 
 	"github.com/compose-spec/compose-go/v2/types"
-	"github.com/docker/docker/api/types/versions"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/belune-hq/belune/internal/appvalidate"
 	"github.com/belune-hq/belune/internal/composeimport"
-	"github.com/belune-hq/belune/internal/netalias"
 	"github.com/belune-hq/belune/internal/runtime"
 )
 
@@ -31,19 +29,16 @@ func (s *ApplicationService) ComposeFacts(ctx context.Context, projectID pgtype.
 	}
 
 	if projectID.Valid {
-		apps, err := s.queries.ListApplicationsByProject(ctx, projectID)
+		// The names the project network already answers to, not the display names.
+		aliases, err := s.queries.ListProjectNetworkAliases(ctx, projectID)
 		if err != nil {
-			return f, fmt.Errorf("listing applications: %w", err)
+			return f, fmt.Errorf("listing network aliases: %w", err)
 		}
-		for _, a := range apps {
-			f.ProjectAliases[a.Name] = "an application"
-		}
-		databases, err := s.queries.ListDatabasesByProject(ctx, projectID)
-		if err != nil {
-			return f, fmt.Errorf("listing databases: %w", err)
-		}
-		for _, d := range databases {
-			f.ProjectAliases[d.Name] = "a database"
+		for _, a := range aliases {
+			f.ProjectAliases[a.Alias] = "a database"
+			if a.ApplicationID.Valid {
+				f.ProjectAliases[a.Alias] = "an application"
+			}
 		}
 	}
 
@@ -79,11 +74,12 @@ func (s *ApplicationService) ComposeFacts(ctx context.Context, projectID pgtype.
 	if err != nil {
 		return f, fmt.Errorf("%w: %w", ErrDockerProbe, err)
 	}
-	version, err := rt.DaemonAPIVersion(ctx)
-	if err != nil {
+	if f.AliasesSupported, err = s.aliases.Supported(ctx, rt); err != nil {
 		return f, fmt.Errorf("%w: %w", ErrDockerProbe, err)
 	}
-	f.AliasesSupported = !versions.LessThan(version, netalias.MinDockerAPI)
+	if f.ReservedAliases, err = s.aliases.Reserved(ctx); err != nil {
+		return f, fmt.Errorf("%w: %w", ErrDockerProbe, err)
+	}
 
 	names := map[string]bool{}
 	for _, svc := range p.Services {

@@ -1,3 +1,4 @@
+import { NetworkAliasCard } from "@/components/network-alias-card";
 import { ScheduleText } from "@/components/ui/schedule-text";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
@@ -540,6 +541,11 @@ function DatabaseDetailPage() {
       {activeTab === "settings" && (
         <div className="space-y-6">
           {db.status === "running" && <AdvancedCard db={db} />}
+          <NetworkAliasCard
+            projectId={projectId}
+            owner="databases"
+            id={databaseId}
+          />
 
           {canDelete && (
             <>

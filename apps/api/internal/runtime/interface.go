@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"errors"
 	"io"
 	"time"
 
@@ -69,6 +70,9 @@ type ContainerState struct {
 	// StartedAt is when the current (or last) run started; zero if never started.
 	StartedAt time.Time
 }
+
+// ErrContainerNotFound means the named container does not exist.
+var ErrContainerNotFound = errors.New("no such container")
 
 type ContainerConfig struct {
 	AutoRemove bool // One-shot helpers clean themselves up if their caller exits.
@@ -342,7 +346,15 @@ type ContainerRuntime interface {
 	LoadImage(ctx context.Context, tarball io.Reader, tag string, output io.Writer) error
 	CreateNetwork(ctx context.Context, name string) error
 	RemoveNetwork(ctx context.Context, name string) error
+	// ConnectContainerToNetwork attaches one of Belune's own containers to a
+	// project network, below its own networks in priority. It returns
+	// ErrContainerNotFound when there is no such container.
 	ConnectContainerToNetwork(ctx context.Context, containerID, networkName string) error
+	// SetNetworkAliases replaces a container's extra DNS names on a network.
+	SetNetworkAliases(ctx context.Context, containerID, networkName string, aliases []string) error
+	// NetworkAliasHolders names the containers on a network, running or not,
+	// that carry alias as an extra name there.
+	NetworkAliasHolders(ctx context.Context, networkName, alias string) ([]string, error)
 	CreateVolume(ctx context.Context, name string) error
 	// CreateCacheVolume creates (or no-ops on) a Docker volume labelled as a
 	// build cache. The cache label opts the volume out of PruneVolumes so the

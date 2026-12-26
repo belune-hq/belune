@@ -712,12 +712,13 @@ func (h *Handler) UpdateApplication(w http.ResponseWriter, r *http.Request) {
 	// the request only ever moves the fields that have to stay coherent with
 	// them.
 	if err := validateSource(sourceFields{
-		Type:              current.Type,
-		BuildType:         current.BuildType,
-		BuildTypeOverride: buildTypeOverride,
-		DockerfilePath:    dockerfilePath,
-		SourceRepo:        sourceRepo,
-		SourceImage:       sourceImage,
+		PreviousSourceRepo: current.SourceRepo.String,
+		Type:               current.Type,
+		BuildType:          current.BuildType,
+		BuildTypeOverride:  buildTypeOverride,
+		DockerfilePath:     dockerfilePath,
+		SourceRepo:         sourceRepo,
+		SourceImage:        sourceImage,
 	}); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

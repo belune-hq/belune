@@ -216,17 +216,16 @@ func (pl *planner) filesUnder(dir string) []string {
 }
 
 func (pl *planner) fileMount(name string, st *state, field, target, content string, secret bool, mode string, used mountSet) bool {
+	// Charged before any check, since a refused mount costs as much to report.
+	if !pl.charge(len(content) + len(target) + mountOverhead) {
+		return false
+	}
 	if !pl.claimPath(name, st, field, target, used, appvalidate.FilePath) {
 		return false
 	}
 	mode, err := appvalidate.FileMode(mode)
 	if err != nil {
 		pl.refuse(name, field, "%s", err).When = whenFor(st)
-		return false
-	}
-	pl.content += len(content) + len(target) + mountOverhead
-	if pl.content > maxExpandedBytes {
-		pl.failed = inputErrorf("%s", errTooLarge)
 		return false
 	}
 	st.app.FileMounts = append(st.app.FileMounts, PlannedFileMount{MountPath: target, Content: content, IsSecret: secret, FileMode: mode})

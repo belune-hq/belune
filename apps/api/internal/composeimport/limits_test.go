@@ -69,6 +69,27 @@ func TestExpansionLimits(t *testing.T) {
 			}
 			return out
 		}(), ""), Files: map[string]string{"d/big": long}},
+		"extends a variable":       {Compose: "services:\n  base: {image: a/b:1}\n  x: {extends: '${B}'}\n", Env: "B=base"},
+		"extends a variable, long": {Compose: "services:\n  base: {image: a/b:1}\n  x: {extends: {service: '${B}'}}\n", Env: "B=base"},
+		"non-string key":           {Compose: service + "  1: {image: a/b:1}\n"},
+		"project name as ports":    {Compose: service + "    ports: ['${COMPOSE_PROJECT_NAME}']\n", ProjectName: "1-65535"},
+		"file name as ports":       {Compose: "name: 1-65535\n" + service + "    ports: ['${COMPOSE_PROJECT_NAME}']\n"},
+		"refused mounts": {Compose: "services:\n" + strings.Join(func() (out []string) {
+			for i := range 10 {
+				var v []string
+				for j := range 200 {
+					v = append(v, "./d:/proc/a"+itoa(j))
+				}
+				out = append(out, "  s"+itoa(i)+": {image: a/b:1, volumes: ["+strings.Join(v, ",")+"]}\n")
+			}
+			return out
+		}(), ""), Files: func() map[string]string {
+			files := map[string]string{}
+			for i := range 500 {
+				files["d/f"+itoa(i)] = "x"
+			}
+			return files
+		}()},
 		"port range":             {Compose: service + "    ports: [\"1-65535:1-65535\"]\n"},
 		"port range variable":    {Compose: service + "    ports: [\"${R}\"]\n", Env: "R=1-65535"},
 		"many ranges":            {Compose: service + "    ports:\n" + strings.Repeat("      - 3000-3999\n", 50)},

@@ -151,6 +151,15 @@ func newApp(name string) *PlannedApp {
 	}
 }
 
+// charge counts what the plan is growing by and reports whether to go on.
+func (pl *planner) charge(n int) bool {
+	pl.content += n
+	if pl.content > maxExpandedBytes && pl.failed == nil {
+		pl.failed = inputErrorf("%s", errTooLarge)
+	}
+	return pl.failed == nil
+}
+
 func itoa(n int) string { return strconv.Itoa(n) }
 
 // add appends an item for a service; field is also the tail of the id.
@@ -163,7 +172,12 @@ func (pl *planner) add(service, field, status, message string) *PlanItem {
 	if i := strings.IndexAny(name, ".["); i > 0 {
 		name = name[:i]
 	}
-	pl.plan.Items = append(pl.plan.Items, PlanItem{ID: id, Service: service, Field: name, Status: status, Message: message})
+	item := PlanItem{ID: id, Service: service, Field: name, Status: status, Message: message}
+	// Every path to a large plan ends in items, so they are charged here too.
+	if !pl.charge(len(id) + len(message) + mountOverhead) {
+		return &item // planning is abandoned; do not keep it
+	}
+	pl.plan.Items = append(pl.plan.Items, item)
 	return &pl.plan.Items[len(pl.plan.Items)-1]
 }
 

@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/compose-spec/compose-go/v2/loader"
+	"github.com/compose-spec/compose-go/v2/template"
 	"github.com/compose-spec/compose-go/v2/types"
 	"go.yaml.in/yaml/v4"
 )
@@ -94,9 +95,6 @@ func Load(ctx context.Context, in Input) (project *types.Project, err error) {
 		return nil, inputErrorf("env: %v", err)
 	}
 	env := types.Mapping(vars)
-	if err := checkExpansion(docs, env); err != nil {
-		return nil, err
-	}
 
 	name, explicit := defaultName, false
 	if n := loader.NormalizeProjectName(in.ProjectName); n != "" {
@@ -106,6 +104,23 @@ func Load(ctx context.Context, in Input) (project *types.Project, err error) {
 	// decides volume names, and a wrong one would find no existing volume.
 	if n := loader.NormalizeProjectName(env[projectNameE]); n != "" {
 		name, explicit = n, true
+	}
+
+	// The loader adds this variable itself, so the checks must see the same value:
+	// a project name such as `1-65535` is also a port range.
+	effective := env.Clone()
+	effective[projectNameE] = name
+	if !explicit {
+		for _, doc := range docs {
+			if s, ok := doc["name"].(string); ok {
+				if expanded, err := b.substitute(s, template.Mapping(env.Resolve)); err == nil && expanded != "" {
+					effective[projectNameE] = expanded
+				}
+			}
+		}
+	}
+	if err := checkExpansion(docs, effective); err != nil {
+		return nil, err
 	}
 
 	defer func() {
@@ -168,6 +183,26 @@ func rawDocuments(compose string) ([]map[string]any, error) {
 	}
 }
 
+func stringKeys(node any) bool {
+	switch v := node.(type) {
+	case []any:
+		for _, item := range v {
+			if !stringKeys(item) {
+				return false
+			}
+		}
+	case map[string]any:
+		for _, item := range v {
+			if !stringKeys(item) {
+				return false
+			}
+		}
+	case map[any]any:
+		return false
+	}
+	return true
+}
+
 // refuseOtherFiles refuses include and extends.file by name, before the loader
 // runs. refuseLoader is the backstop; this is the readable message.
 func refuseOtherFiles(compose string) ([]map[string]any, error) {
@@ -176,13 +211,26 @@ func refuseOtherFiles(compose string) ([]map[string]any, error) {
 		return nil, inputErrorf("failed to parse %s: %v", composeFile, err)
 	}
 	for _, doc := range docs {
+		// The checks below read string-keyed maps, and would see nothing else.
+		if !stringKeys(doc) {
+			return nil, inputErrorf("every key in the compose file must be a string")
+		}
 		if _, ok := doc["include"]; ok {
 			return nil, inputErrorf("`include` is not supported: paste one file that holds every service")
 		}
 		services, _ := doc["services"].(map[string]any)
 		for _, name := range slices.Sorted(maps.Keys(services)) {
 			svc, _ := services[name].(map[string]any)
+			// A variable here would make the service extended differ from the one
+			// the limits are counted against.
+			target, _ := svc["extends"].(string)
 			ext, _ := svc["extends"].(map[string]any)
+			if s, ok := ext["service"].(string); ok {
+				target = s
+			}
+			if strings.Contains(target, "$") {
+				return nil, inputErrorf("service %q: `extends` cannot use a variable", name)
+			}
 			if _, ok := ext["file"]; ok {
 				return nil, inputErrorf("service %q: `extends` from another file is not supported; only services in the same file can be extended", name)
 			}

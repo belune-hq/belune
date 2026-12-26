@@ -125,6 +125,14 @@
   "volumes": [],
   "items": [
     {
+      "id": "services.labelled.network_alias",
+      "service": "labelled",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"labelled\", as they do in Compose"
+    },
+    {
       "id": "services.labelled.include",
       "service": "labelled",
       "field": "include",
@@ -143,14 +151,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.labelled.network_alias",
-      "service": "labelled",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"labelled\", as they do in Compose"
     },
     {
       "id": "services.labelled.image",
@@ -220,6 +220,14 @@
       ]
     },
     {
+      "id": "services.several.network_alias",
+      "service": "several",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"several\", as they do in Compose"
+    },
+    {
       "id": "services.several.include",
       "service": "several",
       "field": "include",
@@ -238,14 +246,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.several.network_alias",
-      "service": "several",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"several\", as they do in Compose"
     },
     {
       "id": "services.several.image",
@@ -320,6 +320,14 @@
       ]
     },
     {
+      "id": "services.single.network_alias",
+      "service": "single",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"single\", as they do in Compose"
+    },
+    {
       "id": "services.single.include",
       "service": "single",
       "field": "include",
@@ -338,14 +346,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.single.network_alias",
-      "service": "single",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"single\", as they do in Compose"
     },
     {
       "id": "services.single.image",

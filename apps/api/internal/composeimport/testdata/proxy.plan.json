@@ -181,6 +181,14 @@
   "volumes": [],
   "items": [
     {
+      "id": "services.caddy_app.network_alias",
+      "service": "caddy_app",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"caddy_app\", as they do in Compose"
+    },
+    {
       "id": "services.caddy_app.include",
       "service": "caddy_app",
       "field": "include",
@@ -199,14 +207,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.caddy_app.network_alias",
-      "service": "caddy_app",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"caddy_app\", as they do in Compose"
     },
     {
       "id": "services.caddy_app.image",
@@ -249,6 +249,14 @@
       ]
     },
     {
+      "id": "services.caddy_front.network_alias",
+      "service": "caddy_front",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"caddy_front\", as they do in Compose"
+    },
+    {
       "id": "services.caddy_front.include",
       "service": "caddy_front",
       "field": "include",
@@ -275,14 +283,6 @@
       "status": "warning",
       "admin_only": false,
       "message": "Belune is the reverse proxy; its domains replace this service"
-    },
-    {
-      "id": "services.caddy_front.network_alias",
-      "service": "caddy_front",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"caddy_front\", as they do in Compose"
     },
     {
       "id": "services.caddy_front.image",
@@ -325,6 +325,14 @@
       ]
     },
     {
+      "id": "services.nginx.network_alias",
+      "service": "nginx",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"nginx\", as they do in Compose"
+    },
+    {
       "id": "services.nginx.include",
       "service": "nginx",
       "field": "include",
@@ -343,14 +351,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.nginx.network_alias",
-      "service": "nginx",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"nginx\", as they do in Compose"
     },
     {
       "id": "services.nginx.image",
@@ -393,6 +393,14 @@
       ]
     },
     {
+      "id": "services.traefik.network_alias",
+      "service": "traefik",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"traefik\", as they do in Compose"
+    },
+    {
       "id": "services.traefik.include",
       "service": "traefik",
       "field": "include",
@@ -419,14 +427,6 @@
       "status": "warning",
       "admin_only": false,
       "message": "Belune is the reverse proxy; its domains replace this service"
-    },
-    {
-      "id": "services.traefik.network_alias",
-      "service": "traefik",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"traefik\", as they do in Compose"
     },
     {
       "id": "services.traefik.image",
@@ -509,6 +509,14 @@
       ]
     },
     {
+      "id": "services.web.network_alias",
+      "service": "web",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"web\", as they do in Compose"
+    },
+    {
       "id": "services.web.include",
       "service": "web",
       "field": "include",
@@ -527,14 +535,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.web.network_alias",
-      "service": "web",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"web\", as they do in Compose"
     },
     {
       "id": "services.web.image",

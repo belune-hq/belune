@@ -30,6 +30,7 @@ func plan(t *testing.T, in Input, role string, f Facts) *Plan {
 	t.Helper()
 	p, err := Load(context.Background(), in)
 	require.NoError(t, err)
+	f.AliasesSupported = true
 	out, err := BuildPlan(p, in, role, f)
 	require.NoError(t, err)
 	return out
@@ -229,6 +230,55 @@ func TestDatabaseOfferBlocking(t *testing.T) {
 	assert.False(t, p.Blocking, encode(t, p.Items))
 	kinds["db"] = KindApplication
 	assert.False(t, Blocked(p.Items, included, kinds), "its one port can be the HTTP port")
+}
+
+func TestNetworkAliases(t *testing.T) {
+	in := Input{Compose: `
+services:
+  Web:
+    image: a/b:1
+  app-0123abcd:
+    image: a/b:1
+  minio:
+    image: a/b:1
+  db:
+    image: a/b:1
+  client:
+    image: a/b:1
+    command: ["--store", "http://MINIO:9000"]
+    environment: {URL: "app-0123abcd.local", OTHER: "example.db"}
+    volumes: ["./c.conf:/etc/c/c.conf", "/srv/x:/x"]
+`, Files: map[string]string{"c.conf": "upstream minio;"}}
+	facts := Facts{ReservedAliases: []string{"minio"}, ProjectAliases: map[string]string{"db": "a database"}}
+	p := plan(t, in, roleAdmin, facts)
+
+	alias := map[string]string{}
+	for _, s := range p.Services {
+		alias[s.Name] = s.App.NetworkAlias
+	}
+	assert.Equal(t, map[string]string{"Web": "web", "app-0123abcd": "app_0123abcd", "minio": "minio-2", "db": "db-2", "client": "client"}, alias)
+
+	it, _ := item(p, "services.minio.network_alias")
+	assert.Equal(t, StatusChoice, it.Status)
+	assert.Contains(t, it.Message, "client.command, client:/etc/c/c.conf")
+	it, _ = item(p, "services.app-0123abcd.network_alias")
+	assert.Contains(t, it.Message, "client.URL")
+	it, _ = item(p, "services.db.name")
+	assert.Contains(t, it.Message, "no other service", "example.db is not a mention of db")
+	_, ok := item(p, "services.minio.network_alias.unsearched")
+	assert.True(t, ok, "a host path cannot be searched")
+
+	// Below Docker 28 nothing about names is promised, and nothing blocks.
+	loaded, err := Load(context.Background(), in)
+	require.NoError(t, err)
+	old, err := BuildPlan(loaded, in, roleAdmin, facts)
+	require.NoError(t, err)
+	for _, i := range old.Items {
+		if i.Field == "network_alias" && !strings.HasSuffix(i.ID, ".unsearched") {
+			assert.Equal(t, StatusWarning, i.Status, i.ID)
+			assert.Contains(t, i.Message, "older than 28", i.ID)
+		}
+	}
 }
 
 // Every field compose-go can give a service is either read or warned about, so an

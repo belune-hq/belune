@@ -145,6 +145,14 @@
   ],
   "items": [
     {
+      "id": "services.always.network_alias",
+      "service": "always",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"always\", as they do in Compose"
+    },
+    {
       "id": "services.always.include",
       "service": "always",
       "field": "include",
@@ -165,14 +173,6 @@
       ]
     },
     {
-      "id": "services.always.network_alias",
-      "service": "always",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"always\", as they do in Compose"
-    },
-    {
       "id": "services.always.image",
       "service": "always",
       "field": "image",
@@ -187,6 +187,14 @@
       "status": "mapped",
       "admin_only": false,
       "message": "restarted when it stops"
+    },
+    {
+      "id": "services.app.network_alias",
+      "service": "app",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"app\", as they do in Compose"
     },
     {
       "id": "services.app.include",
@@ -207,14 +215,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.app.network_alias",
-      "service": "app",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"app\", as they do in Compose"
     },
     {
       "id": "services.app.image",
@@ -257,6 +257,14 @@
       "message": "`restart: on-failure` is ignored: Belune restarts services"
     },
     {
+      "id": "services.heavy.network_alias",
+      "service": "heavy",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"heavy\", as they do in Compose"
+    },
+    {
       "id": "services.heavy.include",
       "service": "heavy",
       "field": "include",
@@ -275,14 +283,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.heavy.network_alias",
-      "service": "heavy",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"heavy\", as they do in Compose"
     },
     {
       "id": "services.heavy.image",
@@ -309,6 +309,14 @@
       "message": "this service has persistent volumes, so more than one container would write the same volume; keep replicas at 1"
     },
     {
+      "id": "services.legacy.network_alias",
+      "service": "legacy",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"legacy\", as they do in Compose"
+    },
+    {
       "id": "services.legacy.include",
       "service": "legacy",
       "field": "include",
@@ -327,14 +335,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.legacy.network_alias",
-      "service": "legacy",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"legacy\", as they do in Compose"
     },
     {
       "id": "services.legacy.image",

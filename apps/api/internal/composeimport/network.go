@@ -86,8 +86,8 @@ func (pl *planner) network(name string, st *state) {
 		switch {
 		case alias == "" || alias == target:
 			pl.warn(name, field, "`links` is not needed: services already reach each other by name")
-		case t != nil && t.app.NetworkAlias == target && len(pl.referencedBy(target)) == 0:
-			t.app.NetworkAlias = alias
+		case t != nil && t.app.NetworkAlias == strings.ToLower(target) && len(pl.referencedBy(target)) == 0 && pl.aliasFree(alias):
+			pl.setAlias(target, t, alias)
 			pl.warn(name, field, "`links` is not supported; %s is reachable as %q instead of its own name", target, alias)
 		default:
 			pl.warn(name, field, "the link alias %q is ignored: %s has one network name", alias, target)

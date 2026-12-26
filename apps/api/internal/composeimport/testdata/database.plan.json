@@ -595,6 +595,14 @@
   ],
   "items": [
     {
+      "id": "services.app.network_alias",
+      "service": "app",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"app\", as they do in Compose"
+    },
+    {
       "id": "services.app.include",
       "service": "app",
       "field": "include",
@@ -613,14 +621,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.app.network_alias",
-      "service": "app",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"app\", as they do in Compose"
     },
     {
       "id": "services.app.image",
@@ -671,6 +671,14 @@
       "message": "its deploy waits for redis to be ready"
     },
     {
+      "id": "services.configured.network_alias",
+      "service": "configured",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"configured\", as they do in Compose"
+    },
+    {
       "id": "services.configured.include",
       "service": "configured",
       "field": "include",
@@ -689,14 +697,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.configured.network_alias",
-      "service": "configured",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"configured\", as they do in Compose"
     },
     {
       "id": "services.configured.image",
@@ -764,6 +764,14 @@
       ]
     },
     {
+      "id": "services.db.network_alias",
+      "service": "db",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"db\", as they do in Compose"
+    },
+    {
       "id": "services.db.include",
       "service": "db",
       "field": "include",
@@ -782,14 +790,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.db.network_alias",
-      "service": "db",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"db\", as they do in Compose"
     },
     {
       "id": "services.db.image",
@@ -903,6 +903,14 @@
       "message": "the health check now runs through `sh`, which the image must have"
     },
     {
+      "id": "services.existing.network_alias",
+      "service": "existing",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"existing\", as they do in Compose"
+    },
+    {
       "id": "services.existing.include",
       "service": "existing",
       "field": "include",
@@ -921,14 +929,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.existing.network_alias",
-      "service": "existing",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"existing\", as they do in Compose"
     },
     {
       "id": "services.existing.image",
@@ -987,6 +987,14 @@
       ]
     },
     {
+      "id": "services.maria.network_alias",
+      "service": "maria",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"maria\", as they do in Compose"
+    },
+    {
       "id": "services.maria.include",
       "service": "maria",
       "field": "include",
@@ -1007,14 +1015,6 @@
       ]
     },
     {
-      "id": "services.maria.network_alias",
-      "service": "maria",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"maria\", as they do in Compose"
-    },
-    {
       "id": "services.maria.image",
       "service": "maria",
       "field": "image",
@@ -1029,6 +1029,14 @@
       "status": "warning",
       "admin_only": false,
       "message": "no managed database offer: mariadb:11 is not one of the official postgres, mysql, redis or mongo images"
+    },
+    {
+      "id": "services.mongo.network_alias",
+      "service": "mongo",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"mongo\", as they do in Compose"
     },
     {
       "id": "services.mongo.include",
@@ -1049,14 +1057,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.mongo.network_alias",
-      "service": "mongo",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"mongo\", as they do in Compose"
     },
     {
       "id": "services.mongo.image",
@@ -1087,6 +1087,14 @@
       ]
     },
     {
+      "id": "services.mysql.network_alias",
+      "service": "mysql",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"mysql\", as they do in Compose"
+    },
+    {
       "id": "services.mysql.include",
       "service": "mysql",
       "field": "include",
@@ -1105,14 +1113,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.mysql.network_alias",
-      "service": "mysql",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"mysql\", as they do in Compose"
     },
     {
       "id": "services.mysql.image",
@@ -1167,6 +1167,14 @@
       "message": "2 environment variable(s) are imported"
     },
     {
+      "id": "services.redis.network_alias",
+      "service": "redis",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"redis\", as they do in Compose"
+    },
+    {
       "id": "services.redis.include",
       "service": "redis",
       "field": "include",
@@ -1185,14 +1193,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.redis.network_alias",
-      "service": "redis",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"redis\", as they do in Compose"
     },
     {
       "id": "services.redis.image",
@@ -1223,6 +1223,14 @@
       ]
     },
     {
+      "id": "services.seeded.network_alias",
+      "service": "seeded",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"seeded\", as they do in Compose"
+    },
+    {
       "id": "services.seeded.include",
       "service": "seeded",
       "field": "include",
@@ -1241,14 +1249,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.seeded.network_alias",
-      "service": "seeded",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"seeded\", as they do in Compose"
     },
     {
       "id": "services.seeded.image",
@@ -1295,6 +1295,14 @@
       "message": "`./init.sql` is written to /docker-entrypoint-initdb.d/init.sql"
     },
     {
+      "id": "services.tuned.network_alias",
+      "service": "tuned",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"tuned\", as they do in Compose"
+    },
+    {
       "id": "services.tuned.include",
       "service": "tuned",
       "field": "include",
@@ -1313,14 +1321,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.tuned.network_alias",
-      "service": "tuned",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"tuned\", as they do in Compose"
     },
     {
       "id": "services.tuned.image",
@@ -1367,6 +1367,14 @@
       "message": "1 environment variable(s) are imported"
     },
     {
+      "id": "services.vector.network_alias",
+      "service": "vector",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"vector\", as they do in Compose"
+    },
+    {
       "id": "services.vector.include",
       "service": "vector",
       "field": "include",
@@ -1385,14 +1393,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.vector.network_alias",
-      "service": "vector",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"vector\", as they do in Compose"
     },
     {
       "id": "services.vector.image",

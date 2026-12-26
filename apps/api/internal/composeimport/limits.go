@@ -16,21 +16,39 @@ import (
 // A 1 MiB request can describe gigabytes: variables that repeat each other, YAML
 // aliases, port ranges. These bound what it may turn into.
 const (
-	maxExpandedBytes     = 8 << 20
-	maxPortEntries       = 1000 // every service together, ranges counted out
-	maxVolumesPerService = 200
+	maxExpandedBytes = 8 << 20
+	maxPortEntries   = 1000 // every service together, ranges counted out
+	// compose-go's template engine slows down with the square of an unterminated
+	// `${`: 64 KiB of them takes 20 seconds. This bounds references x length.
+	maxTemplateWork = 64 << 20
+	// Lists a service carries, counting what it inherits through `extends`.
+	maxEntries     = 200
+	maxEnvFiles    = 20
+	maxVariables   = 2000 // environment, labels, annotations
+	maxEntryTotals = 10   // times the per-service limit, for the whole file
+	maxFiles       = 500
 	// compose-go splits a command written as one string in quadratic time, so a
 	// 1 MiB one would hold a CPU for minutes.
 	maxCommandBytes = 32 << 10
 	maxCommandTotal = 256 << 10
 )
 
-var errTooLarge = "the compose file expands to more than " + strconv.Itoa(maxExpandedBytes>>20) + " MiB"
+var errTooLarge = "the request is too large once expanded: more than " + strconv.Itoa(maxExpandedBytes>>20) + " MiB, or too many `${...}` references"
 
 // budget counts the bytes variable lookups hand back.
 type budget struct {
 	left     int
+	work     int
 	exceeded bool
+}
+
+// template charges for running the template engine over text.
+func (b *budget) template(text string) bool {
+	b.work += strings.Count(text, "${") * len(text)
+	if b.work > maxTemplateWork {
+		b.exceeded = true
+	}
+	return !b.exceeded
 }
 
 func newBudget() *budget { return &budget{left: maxExpandedBytes} }
@@ -49,6 +67,9 @@ func (b *budget) spend(n int) bool {
 // substitute is compose interpolation under the budget, and without compose-go's
 // log line per unset variable.
 func (b *budget) substitute(value string, mapping template.Mapping) (string, error) {
+	if !b.template(value) {
+		return "", nil // the caller refuses the whole request
+	}
 	return template.SubstituteWithOptions(value, func(k string) (string, bool) {
 		v, ok := mapping(k)
 		if !b.spend(len(v)) {
@@ -74,6 +95,9 @@ func parseEnv(content, filename, format string, outer types.Mapping, b *budget) 
 			return "", true
 		}
 		return "", false // the parser then reads vars itself
+	}
+	if !b.spend(len(content)) || !b.template(content) {
+		return nil, inputErrorf("%s", errTooLarge)
 	}
 	err := dotenv.ParseWithFormat(bytes.NewReader([]byte(content)), filename, vars, lookup, format)
 	if b.exceeded {
@@ -139,82 +163,146 @@ func portCount(spec string) int {
 	return z - a + 1
 }
 
-// checkExpansion refuses, before compose-go builds anything, a file that would
-// expand out of proportion to its size.
-func checkExpansion(docs []map[string]any, env types.Mapping) error {
-	size := 0
-	for _, doc := range docs {
-		expandedSize(doc, &size)
+// chain is a service followed by everything it extends, nearest first.
+func chain(services map[string]any, name string) []map[string]any {
+	var out []map[string]any
+	seen := map[string]bool{}
+	for name != "" && !seen[name] {
+		seen[name] = true
+		svc, _ := services[name].(map[string]any)
+		out = append(out, svc)
+		switch ext := svc["extends"].(type) {
+		case string:
+			name = ext
+		case map[string]any:
+			name, _ = ext["service"].(string)
+		default:
+			name = ""
+		}
 	}
-	if size > maxExpandedBytes {
-		return inputErrorf("%s", errTooLarge)
-	}
+	return out
+}
 
-	b := newBudget()
-	commands := 0
-	for _, doc := range docs {
-		err := commandStrings(doc, func(s string) error {
-			if len(s) <= maxCommandBytes {
-				expanded, err := b.substitute(s, template.Mapping(env.Resolve))
-				if b.exceeded {
-					return inputErrorf("%s", errTooLarge)
-				}
-				if err == nil {
-					s = expanded
-				}
-			}
-			commands += len(s)
-			if len(s) > maxCommandBytes || commands > maxCommandTotal {
-				return inputErrorf("a `command` or `entrypoint` written as one string may be at most %d KiB, and %d KiB together; write it as a list", maxCommandBytes>>10, maxCommandTotal>>10)
-			}
-			return nil
-		})
+func entryLimit(key string) int {
+	switch key {
+	case "env_file":
+		return maxEnvFiles
+	case "environment", "labels", "annotations":
+		return maxVariables
+	}
+	return maxEntries
+}
+
+func length(node any) int {
+	switch v := node.(type) {
+	case []any:
+		return len(v)
+	case map[string]any:
+		return len(v)
+	case nil:
+		return 0
+	}
+	return 1
+}
+
+// expansion adds up what a file turns into, before compose-go builds any of it.
+type expansion struct {
+	env      types.Mapping
+	budget   *budget
+	size     int
+	commands int
+	ports    int
+	entries  map[string]int
+}
+
+func (x *expansion) substitute(s string) (string, error) {
+	out, err := x.budget.substitute(s, template.Mapping(x.env.Resolve))
+	if x.budget.exceeded {
+		return "", inputErrorf("%s", errTooLarge)
+	}
+	if err != nil {
+		return s, nil // the loader reports it
+	}
+	return out, nil
+}
+
+func (x *expansion) command(s string) error {
+	if len(s) <= maxCommandBytes {
+		expanded, err := x.substitute(s)
 		if err != nil {
 			return err
 		}
+		s = expanded
 	}
-	ports := 0
+	x.commands += len(s)
+	if len(s) > maxCommandBytes || x.commands > maxCommandTotal {
+		return inputErrorf("a `command` or `entrypoint` written as one string may be at most %d KiB, and %d KiB together; write it as a list", maxCommandBytes>>10, maxCommandTotal>>10)
+	}
+	return nil
+}
+
+// service charges one service for everything it defines or inherits.
+func (x *expansion) service(services map[string]any, name string) error {
+	own := map[string]int{}
+	for depth, svc := range chain(services, name) {
+		if depth > 0 {
+			expandedSize(svc, &x.size)
+			if x.size > maxExpandedBytes {
+				return inputErrorf("%s", errTooLarge)
+			}
+		}
+		if err := commandStrings(svc, x.command); err != nil {
+			return err
+		}
+		for _, key := range slices.Sorted(maps.Keys(svc)) {
+			n, limit := length(svc[key]), entryLimit(key)
+			own[key] += n
+			x.entries[key] += n
+			if own[key] > limit || x.entries[key] > limit*maxEntryTotals {
+				return inputErrorf("service %q: `%s` has too many entries (at most %d per service, %d in the file)", name, key, limit, limit*maxEntryTotals)
+			}
+		}
+		list, _ := svc["ports"].([]any)
+		for _, entry := range list {
+			spec, isString := entry.(string)
+			if !isString {
+				x.ports++
+				continue
+			}
+			spec, err := x.substitute(spec)
+			if err != nil {
+				return err
+			}
+			x.ports += portCount(spec)
+		}
+		if x.ports > maxPortEntries {
+			return inputErrorf("the compose file publishes more than %d ports", maxPortEntries)
+		}
+	}
+	return nil
+}
+
+// checkExpansion refuses a file that would expand out of proportion to its size.
+func checkExpansion(docs []map[string]any, env types.Mapping) error {
+	x := &expansion{env: env, budget: newBudget(), entries: map[string]int{}}
 	for _, doc := range docs {
+		expandedSize(doc, &x.size)
+		if x.size > maxExpandedBytes {
+			return inputErrorf("%s", errTooLarge)
+		}
 		services, _ := doc["services"].(map[string]any)
 		if len(services) > MaxServices {
 			return inputErrorf("the compose file has %d services; at most %d can be imported", len(services), MaxServices)
 		}
+		// Anything outside `services` is walked once; services one by one below.
+		rest := maps.Clone(doc)
+		delete(rest, "services")
+		if err := commandStrings(rest, x.command); err != nil {
+			return err
+		}
 		for _, name := range slices.Sorted(maps.Keys(services)) {
-			// A service that extends another carries its ports too.
-			seen := map[string]bool{}
-			for current := name; current != "" && !seen[current]; {
-				seen[current] = true
-				svc, _ := services[current].(map[string]any)
-				list, _ := svc["ports"].([]any)
-				for _, entry := range list {
-					spec, isString := entry.(string)
-					if !isString {
-						ports++
-						continue
-					}
-					spec, err := b.substitute(spec, template.Mapping(env.Resolve))
-					if b.exceeded {
-						return inputErrorf("%s", errTooLarge)
-					}
-					if err != nil {
-						spec = "" // the loader reports it
-					}
-					ports += portCount(spec)
-				}
-				if volumes, _ := svc["volumes"].([]any); len(volumes) > maxVolumesPerService {
-					return inputErrorf("service %q has more than %d volumes", current, maxVolumesPerService)
-				}
-				if ports > maxPortEntries {
-					return inputErrorf("the compose file publishes more than %d ports", maxPortEntries)
-				}
-				switch ext := svc["extends"].(type) {
-				case string:
-					current = ext
-				case map[string]any:
-					current, _ = ext["service"].(string)
-				default:
-					current = ""
-				}
+			if err := x.service(services, name); err != nil {
+				return err
 			}
 		}
 	}

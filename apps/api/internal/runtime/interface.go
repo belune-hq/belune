@@ -321,6 +321,9 @@ type ContainerRuntime interface {
 	ListVolumes(ctx context.Context) ([]VolumeInfo, error)
 	// InspectVolume looks one volume up by name, without the disk-usage scan
 	// ListVolumes pays. It returns (nil, nil) when no such volume exists; Size and
+	// DaemonAPIVersion is the Docker API version the daemon speaks.
+	DaemonAPIVersion(ctx context.Context) (string, error)
+
 	// RefCount are not measured.
 	InspectVolume(ctx context.Context, name string) (*VolumeInfo, error)
 	// ListNetworks lists all networks on the host with attached containers (read-only).

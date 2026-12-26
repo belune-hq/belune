@@ -87,6 +87,14 @@
   "volumes": [],
   "items": [
     {
+      "id": "services.base.network_alias",
+      "service": "base",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"base\", as they do in Compose"
+    },
+    {
       "id": "services.base.include",
       "service": "base",
       "field": "include",
@@ -105,14 +113,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.base.network_alias",
-      "service": "base",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"base\", as they do in Compose"
     },
     {
       "id": "services.base.image",
@@ -139,6 +139,14 @@
       "message": "restarted when it stops"
     },
     {
+      "id": "services.child.network_alias",
+      "service": "child",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"child\", as they do in Compose"
+    },
+    {
       "id": "services.child.include",
       "service": "child",
       "field": "include",
@@ -157,14 +165,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.child.network_alias",
-      "service": "child",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"child\", as they do in Compose"
     },
     {
       "id": "services.child.image",

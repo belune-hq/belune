@@ -81,6 +81,14 @@
       "message": "service \"debug\" is left out: it belongs to the profile debug, which is not selected"
     },
     {
+      "id": "services.ml.network_alias",
+      "service": "ml",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"ml\", as they do in Compose"
+    },
+    {
       "id": "services.ml.include",
       "service": "ml",
       "field": "include",
@@ -101,20 +109,20 @@
       ]
     },
     {
-      "id": "services.ml.network_alias",
-      "service": "ml",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"ml\", as they do in Compose"
-    },
-    {
       "id": "services.ml.image",
       "service": "ml",
       "field": "image",
       "status": "mapped",
       "admin_only": false,
       "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.web.network_alias",
+      "service": "web",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"web\", as they do in Compose"
     },
     {
       "id": "services.web.include",
@@ -135,14 +143,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.web.network_alias",
-      "service": "web",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"web\", as they do in Compose"
     },
     {
       "id": "services.web.image",

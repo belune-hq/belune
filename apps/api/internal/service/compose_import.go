@@ -8,15 +8,17 @@ import (
 	"slices"
 
 	"github.com/compose-spec/compose-go/v2/types"
+	"github.com/docker/docker/api/types/versions"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/belune-hq/belune/internal/composeimport"
+	"github.com/belune-hq/belune/internal/netalias"
 	"github.com/belune-hq/belune/internal/runtime"
 )
 
-// ErrVolumeProbe means Docker could not say whether a volume exists. Guessing
-// "new" would plan an empty volume beside the user's data, so planning fails.
-var ErrVolumeProbe = errors.New("could not check which volumes already exist; is Docker reachable?")
+// ErrDockerProbe means Docker could not be asked. Guessing that a volume is new
+// would plan an empty one beside the user's data, so planning fails.
+var ErrDockerProbe = errors.New("could not ask Docker about volumes and version; is it reachable?")
 
 // ComposeFacts gathers what planning an import needs to know about this server.
 // It reads only. projectID is not valid when the import is into a new project.
@@ -67,6 +69,21 @@ func (s *ApplicationService) ComposeFacts(ctx context.Context, projectID pgtype.
 		}
 	}
 
+	var rt runtime.ContainerRuntime
+	if projectID.Valid {
+		rt, err = RuntimeForProject(ctx, s.queries, s.runtimes, projectID)
+	} else {
+		rt, err = s.runtimes.Local(ctx)
+	}
+	if err != nil {
+		return f, fmt.Errorf("%w: %w", ErrDockerProbe, err)
+	}
+	version, err := rt.DaemonAPIVersion(ctx)
+	if err != nil {
+		return f, fmt.Errorf("%w: %w", ErrDockerProbe, err)
+	}
+	f.AliasesSupported = !versions.LessThan(version, netalias.MinDockerAPI)
+
 	names := map[string]bool{}
 	for _, svc := range p.Services {
 		for _, v := range svc.Volumes {
@@ -97,19 +114,10 @@ func (s *ApplicationService) ComposeFacts(ctx context.Context, projectID pgtype.
 		}
 	}
 
-	var rt runtime.ContainerRuntime
-	if projectID.Valid {
-		rt, err = RuntimeForProject(ctx, s.queries, s.runtimes, projectID)
-	} else {
-		rt, err = s.runtimes.Local(ctx)
-	}
-	if err != nil {
-		return f, fmt.Errorf("%w: %w", ErrVolumeProbe, err)
-	}
 	for _, name := range slices.Sorted(maps.Keys(names)) {
 		volume, err := rt.InspectVolume(ctx, name)
 		if err != nil {
-			return f, fmt.Errorf("%w: %w", ErrVolumeProbe, err)
+			return f, fmt.Errorf("%w: %w", ErrDockerProbe, err)
 		}
 		fact := owners[name]
 		if volume != nil {

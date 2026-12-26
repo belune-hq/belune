@@ -69,6 +69,14 @@
       "message": "the variable DATA_DIR is not set in your .env, so it was left empty"
     },
     {
+      "id": "services.app.network_alias",
+      "service": "app",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"app\", as they do in Compose"
+    },
+    {
       "id": "services.app.include",
       "service": "app",
       "field": "include",
@@ -87,14 +95,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.app.network_alias",
-      "service": "app",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"app\", as they do in Compose"
     },
     {
       "id": "services.app.image",

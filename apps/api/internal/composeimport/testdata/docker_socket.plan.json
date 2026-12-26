@@ -38,6 +38,14 @@
   "volumes": [],
   "items": [
     {
+      "id": "services.agent.network_alias",
+      "service": "agent",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"agent\", as they do in Compose"
+    },
+    {
       "id": "services.agent.include",
       "service": "agent",
       "field": "include",
@@ -56,14 +64,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.agent.network_alias",
-      "service": "agent",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"agent\", as they do in Compose"
     },
     {
       "id": "services.agent.image",

@@ -76,6 +76,14 @@
   "volumes": [],
   "items": [
     {
+      "id": "services.app.network_alias",
+      "service": "app",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"app\", as they do in Compose"
+    },
+    {
       "id": "services.app.include",
       "service": "app",
       "field": "include",
@@ -94,14 +102,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.app.network_alias",
-      "service": "app",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"app\", as they do in Compose"
     },
     {
       "id": "services.app.image",
@@ -128,6 +128,14 @@
       "message": "passed to the entrypoint as an argument list"
     },
     {
+      "id": "services.cleared.network_alias",
+      "service": "cleared",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"cleared\", as they do in Compose"
+    },
+    {
       "id": "services.cleared.include",
       "service": "cleared",
       "field": "include",
@@ -146,14 +154,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.cleared.network_alias",
-      "service": "cleared",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"cleared\", as they do in Compose"
     },
     {
       "id": "services.cleared.image",

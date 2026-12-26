@@ -71,9 +71,9 @@ func (h *Handler) PlanComposeImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	facts, err := h.appService.ComposeFacts(r.Context(), projectID, project)
-	if errors.Is(err, service.ErrVolumeProbe) {
-		slog.Error("compose plan: volume probe failed", "error", err)
-		writeError(w, http.StatusServiceUnavailable, service.ErrVolumeProbe.Error())
+	if errors.Is(err, service.ErrDockerProbe) {
+		slog.Error("compose plan: Docker probe failed", "error", err)
+		writeError(w, http.StatusServiceUnavailable, service.ErrDockerProbe.Error())
 		return
 	}
 	if err != nil {

@@ -178,6 +178,14 @@
   "volumes": [],
   "items": [
     {
+      "id": "services.disabled.network_alias",
+      "service": "disabled",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"disabled\", as they do in Compose"
+    },
+    {
       "id": "services.disabled.include",
       "service": "disabled",
       "field": "include",
@@ -198,14 +206,6 @@
       ]
     },
     {
-      "id": "services.disabled.network_alias",
-      "service": "disabled",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"disabled\", as they do in Compose"
-    },
-    {
       "id": "services.disabled.image",
       "service": "disabled",
       "field": "image",
@@ -220,6 +220,14 @@
       "status": "mapped",
       "admin_only": false,
       "message": "no health check"
+    },
+    {
+      "id": "services.exec.network_alias",
+      "service": "exec",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"exec\", as they do in Compose"
     },
     {
       "id": "services.exec.include",
@@ -240,14 +248,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.exec.network_alias",
-      "service": "exec",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"exec\", as they do in Compose"
     },
     {
       "id": "services.exec.image",
@@ -274,6 +274,14 @@
       "message": "the health check now runs through `sh`, which the image must have"
     },
     {
+      "id": "services.none.network_alias",
+      "service": "none",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"none\", as they do in Compose"
+    },
+    {
       "id": "services.none.include",
       "service": "none",
       "field": "include",
@@ -294,14 +302,6 @@
       ]
     },
     {
-      "id": "services.none.network_alias",
-      "service": "none",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"none\", as they do in Compose"
-    },
-    {
       "id": "services.none.image",
       "service": "none",
       "field": "image",
@@ -316,6 +316,14 @@
       "status": "mapped",
       "admin_only": false,
       "message": "no health check"
+    },
+    {
+      "id": "services.shell.network_alias",
+      "service": "shell",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"shell\", as they do in Compose"
     },
     {
       "id": "services.shell.include",
@@ -336,14 +344,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.shell.network_alias",
-      "service": "shell",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"shell\", as they do in Compose"
     },
     {
       "id": "services.shell.image",
@@ -370,6 +370,14 @@
       "message": "`start_interval` is ignored"
     },
     {
+      "id": "services.timings.network_alias",
+      "service": "timings",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"timings\", as they do in Compose"
+    },
+    {
       "id": "services.timings.include",
       "service": "timings",
       "field": "include",
@@ -388,14 +396,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.timings.network_alias",
-      "service": "timings",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"timings\", as they do in Compose"
     },
     {
       "id": "services.timings.image",

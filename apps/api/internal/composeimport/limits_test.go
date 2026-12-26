@@ -30,14 +30,27 @@ func TestExpansionLimits(t *testing.T) {
 	many.WriteString("secrets: {s: {file: f}}\n")
 
 	for name, in := range map[string]Input{
-		".env doubling":          {Compose: service, Env: doubling},
-		"env_file doubling":      {Compose: service + "    env_file: e\n", Files: map[string]string{"e": doubling}},
-		"interpolation":          {Compose: service + "    command: \"" + strings.Repeat("${BIG}", 20_000) + "\"\n", Env: "BIG=" + long},
-		"aliased string":         {Compose: "x-s: &s " + long + "\n" + service + "    command: [" + strings.Repeat("*s,", 500) + "*s]\n"},
-		"shared file":            {Compose: many.String(), Files: map[string]string{"e": "K=1", "f": long}},
-		"long command":           {Compose: service + "    command: " + strings.Repeat("a ", 500_000) + "\n"},
-		"command from variable":  {Compose: service + "    entrypoint: ${BIG}\n", Env: "BIG=" + long},
-		"many commands":          {Compose: "x-c: &c \"" + strings.Repeat("a ", 15_000) + "\"\nservices:\n" + "  a: {image: a/b:1, command: *c}\n" + "  b: {image: a/b:1, command: *c}\n" + "  c: {image: a/b:1, command: *c, entrypoint: *c}\n" + "  d: {image: a/b:1, command: *c, entrypoint: *c}\n" + "  e: {image: a/b:1, command: *c, entrypoint: *c}\n" + "  f: {image: a/b:1, command: *c}\n"},
+		".env doubling":           {Compose: service, Env: doubling},
+		"env_file doubling":       {Compose: service + "    env_file: e\n", Files: map[string]string{"e": doubling}},
+		"interpolation":           {Compose: service + "    command: \"" + strings.Repeat("${BIG}", 20_000) + "\"\n", Env: "BIG=" + long},
+		"aliased string":          {Compose: "x-s: &s " + long + "\n" + service + "    command: [" + strings.Repeat("*s,", 500) + "*s]\n"},
+		"shared file":             {Compose: many.String(), Files: map[string]string{"e": "K=1", "f": long}},
+		"long command":            {Compose: service + "    command: " + strings.Repeat("a ", 500_000) + "\n"},
+		"command from variable":   {Compose: service + "    entrypoint: ${BIG}\n", Env: "BIG=" + long},
+		"many commands":           {Compose: "x-c: &c \"" + strings.Repeat("a ", 15_000) + "\"\nservices:\n" + "  a: {image: a/b:1, command: *c}\n" + "  b: {image: a/b:1, command: *c}\n" + "  c: {image: a/b:1, command: *c, entrypoint: *c}\n" + "  d: {image: a/b:1, command: *c, entrypoint: *c}\n" + "  e: {image: a/b:1, command: *c, entrypoint: *c}\n" + "  f: {image: a/b:1, command: *c}\n"},
+		"unterminated in compose": {Compose: service + "    labels: {k: '" + strings.Repeat("${", 32_000) + "'}\n"},
+		"nested unterminated":     {Compose: service + "    labels: {k: '" + strings.Repeat("${a:-", 13_000) + "'}\n"},
+		"unterminated name":       {Compose: "name: '" + strings.Repeat("${", 32_000) + "'\n" + service},
+		"unterminated in .env":    {Compose: service, Env: "K=" + strings.Repeat("${", 32_000)},
+		"unterminated env_file":   {Compose: service + "    env_file: e\n", Files: map[string]string{"e": "K=" + strings.Repeat("${", 32_000)}},
+		"many env_file entries":   {Compose: service + "    env_file: [" + strings.Repeat("e,", 5000) + "e]\n", Files: map[string]string{"e": "K=" + long}},
+		"volumes through extends": {Compose: "services:\n  base: {image: a/b:1, volumes: [" + strings.Repeat("/d,", 150) + "/e]}\n  x: {extends: base, volumes: [" + strings.Repeat("/f,", 100) + "/g]}\n"},
+		"command through extends": {Compose: "services:\n  base: {image: a/b:1, command: '" + strings.Repeat("a ", 15_000) + "'}\n" + strings.Join(func() (out []string) {
+			for i := range 20 {
+				out = append(out, "  s"+itoa(i)+": {extends: base}\n")
+			}
+			return out
+		}(), "")},
 		"port range":             {Compose: service + "    ports: [\"1-65535:1-65535\"]\n"},
 		"port range variable":    {Compose: service + "    ports: [\"${R}\"]\n", Env: "R=1-65535"},
 		"many ranges":            {Compose: service + "    ports:\n" + strings.Repeat("      - 3000-3999\n", 50)},

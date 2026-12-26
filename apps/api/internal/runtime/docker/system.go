@@ -11,6 +11,16 @@ import (
 )
 
 // SystemInfo returns a trimmed `docker info` for the read-only overview page.
+func (c *Client) DaemonAPIVersion(ctx context.Context) (_ string, err error) {
+	defer func() { metrics.RecordDockerOp("server_version", err) }()
+
+	v, err := c.cli.ServerVersion(ctx)
+	if err != nil {
+		return "", fmt.Errorf("docker server version: %w", err)
+	}
+	return v.APIVersion, nil
+}
+
 func (c *Client) SystemInfo(ctx context.Context) (_ *runtime.DockerSystemInfo, err error) {
 	defer func() { metrics.RecordDockerOp("system_info", err) }()
 

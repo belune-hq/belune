@@ -121,6 +121,14 @@
   "volumes": [],
   "items": [
     {
+      "id": "services.clash.network_alias",
+      "service": "clash",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"clash\", as they do in Compose"
+    },
+    {
       "id": "services.clash.include",
       "service": "clash",
       "field": "include",
@@ -139,14 +147,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.clash.network_alias",
-      "service": "clash",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"clash\", as they do in Compose"
     },
     {
       "id": "services.clash.image",
@@ -216,6 +216,14 @@
       ]
     },
     {
+      "id": "services.game.network_alias",
+      "service": "game",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"game\", as they do in Compose"
+    },
+    {
       "id": "services.game.include",
       "service": "game",
       "field": "include",
@@ -234,14 +242,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.game.network_alias",
-      "service": "game",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"game\", as they do in Compose"
     },
     {
       "id": "services.game.image",

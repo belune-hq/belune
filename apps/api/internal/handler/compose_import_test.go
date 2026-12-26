@@ -199,3 +199,17 @@ func TestComposePlan_PinnedToken(t *testing.T) {
 	code, body = planCompose(t, token, map[string]any{"compose": composeStack})
 	assert.Equal(t, http.StatusForbidden, code, "%v", body)
 }
+
+// Network aliases need Docker 28 (API 1.48); below it they are only a warning.
+func TestComposePlan_OldDockerHasNoAliases(t *testing.T) {
+	f := newDepsFixture(t)
+	composeVolume(t)
+	env.Runtime.DaemonAPIVersion_ = "1.47"
+	t.Cleanup(func() { env.Runtime.DaemonAPIVersion_ = "" })
+
+	code, plan := planCompose(t, f.admin, map[string]any{"compose": composeStack})
+	require.Equal(t, http.StatusOK, code, "%v", plan)
+	status, message := planItem(t, plan, "services.web.network_alias")
+	assert.Equal(t, "warning", status)
+	assert.Contains(t, message, "older than 28")
+}

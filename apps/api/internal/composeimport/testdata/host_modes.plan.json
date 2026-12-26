@@ -262,6 +262,14 @@
   "volumes": [],
   "items": [
     {
+      "id": "services.bridge.network_alias",
+      "service": "bridge",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"bridge\", as they do in Compose"
+    },
+    {
       "id": "services.bridge.include",
       "service": "bridge",
       "field": "include",
@@ -282,14 +290,6 @@
       ]
     },
     {
-      "id": "services.bridge.network_alias",
-      "service": "bridge",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"bridge\", as they do in Compose"
-    },
-    {
       "id": "services.bridge.image",
       "service": "bridge",
       "field": "image",
@@ -304,6 +304,14 @@
       "status": "warning",
       "admin_only": false,
       "message": "`network_mode: bridge` is ignored: every application joins the project network"
+    },
+    {
+      "id": "services.containernet.network_alias",
+      "service": "containernet",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"containernet\", as they do in Compose"
     },
     {
       "id": "services.containernet.include",
@@ -326,14 +334,6 @@
       ]
     },
     {
-      "id": "services.containernet.network_alias",
-      "service": "containernet",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"containernet\", as they do in Compose"
-    },
-    {
       "id": "services.containernet.image",
       "service": "containernet",
       "field": "image",
@@ -348,6 +348,14 @@
       "status": "refused",
       "admin_only": false,
       "message": "`network_mode: container:abc` is not supported"
+    },
+    {
+      "id": "services.hostnet.network_alias",
+      "service": "hostnet",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"hostnet\", as they do in Compose"
     },
     {
       "id": "services.hostnet.include",
@@ -370,14 +378,6 @@
       ]
     },
     {
-      "id": "services.hostnet.network_alias",
-      "service": "hostnet",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"hostnet\", as they do in Compose"
-    },
-    {
       "id": "services.hostnet.image",
       "service": "hostnet",
       "field": "image",
@@ -392,6 +392,14 @@
       "status": "refused",
       "admin_only": false,
       "message": "`network_mode: host` is not supported"
+    },
+    {
+      "id": "services.ipc.network_alias",
+      "service": "ipc",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"ipc\", as they do in Compose"
     },
     {
       "id": "services.ipc.include",
@@ -414,14 +422,6 @@
       ]
     },
     {
-      "id": "services.ipc.network_alias",
-      "service": "ipc",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"ipc\", as they do in Compose"
-    },
-    {
       "id": "services.ipc.image",
       "service": "ipc",
       "field": "image",
@@ -436,6 +436,14 @@
       "status": "refused",
       "admin_only": false,
       "message": "`ipc: host` is not supported"
+    },
+    {
+      "id": "services.nonet.network_alias",
+      "service": "nonet",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"nonet\", as they do in Compose"
     },
     {
       "id": "services.nonet.include",
@@ -458,14 +466,6 @@
       ]
     },
     {
-      "id": "services.nonet.network_alias",
-      "service": "nonet",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"nonet\", as they do in Compose"
-    },
-    {
       "id": "services.nonet.image",
       "service": "nonet",
       "field": "image",
@@ -480,6 +480,14 @@
       "status": "refused",
       "admin_only": false,
       "message": "`network_mode: none` is not supported"
+    },
+    {
+      "id": "services.pid.network_alias",
+      "service": "pid",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"pid\", as they do in Compose"
     },
     {
       "id": "services.pid.include",
@@ -502,14 +510,6 @@
       ]
     },
     {
-      "id": "services.pid.network_alias",
-      "service": "pid",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"pid\", as they do in Compose"
-    },
-    {
       "id": "services.pid.image",
       "service": "pid",
       "field": "image",
@@ -524,6 +524,14 @@
       "status": "refused",
       "admin_only": false,
       "message": "`pid: host` is not supported"
+    },
+    {
+      "id": "services.privileged.network_alias",
+      "service": "privileged",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"privileged\", as they do in Compose"
     },
     {
       "id": "services.privileged.include",
@@ -546,14 +554,6 @@
       ]
     },
     {
-      "id": "services.privileged.network_alias",
-      "service": "privileged",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"privileged\", as they do in Compose"
-    },
-    {
       "id": "services.privileged.image",
       "service": "privileged",
       "field": "image",
@@ -568,6 +568,14 @@
       "status": "refused",
       "admin_only": false,
       "message": "`privileged: true` gives the container the whole host and is not supported"
+    },
+    {
+      "id": "services.userns.network_alias",
+      "service": "userns",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"userns\", as they do in Compose"
     },
     {
       "id": "services.userns.include",
@@ -588,14 +596,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.userns.network_alias",
-      "service": "userns",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"userns\", as they do in Compose"
     },
     {
       "id": "services.userns.image",

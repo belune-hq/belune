@@ -106,6 +106,14 @@
   ],
   "items": [
     {
+      "id": "services.web.network_alias",
+      "service": "web",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"web\", as they do in Compose"
+    },
+    {
       "id": "services.web.include",
       "service": "web",
       "field": "include",
@@ -124,14 +132,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.web.network_alias",
-      "service": "web",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"web\", as they do in Compose"
     },
     {
       "id": "services.web.image",
@@ -225,6 +225,14 @@
       ]
     },
     {
+      "id": "services.worker.network_alias",
+      "service": "worker",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"worker\", as they do in Compose"
+    },
+    {
       "id": "services.worker.include",
       "service": "worker",
       "field": "include",
@@ -243,14 +251,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.worker.network_alias",
-      "service": "worker",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"worker\", as they do in Compose"
     },
     {
       "id": "services.worker.image",

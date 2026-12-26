@@ -73,6 +73,8 @@ type MockContainerRuntime struct {
 	ListImages_       []runtime.ImageInfo
 	ListVolumes_      []runtime.VolumeInfo
 	ListNetworks_     []runtime.NetworkInfo
+	// DaemonAPIVersion_ is what DaemonAPIVersion reports; empty means current.
+	DaemonAPIVersion_ string
 	// InspectVolumeErr, when set, fails every InspectVolume.
 	InspectVolumeErr   error
 	InspectVolumeCalls []string
@@ -250,6 +252,16 @@ func (m *MockContainerRuntime) ListVolumes(_ context.Context) ([]runtime.VolumeI
 		return []runtime.VolumeInfo{}, nil
 	}
 	return m.ListVolumes_, nil
+}
+
+// DaemonAPIVersion reports DaemonAPIVersion_, or a current daemon.
+func (m *MockContainerRuntime) DaemonAPIVersion(_ context.Context) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.DaemonAPIVersion_ == "" {
+		return "1.51", nil
+	}
+	return m.DaemonAPIVersion_, nil
 }
 
 // InspectVolume answers from ListVolumes_, so one fixture drives both.

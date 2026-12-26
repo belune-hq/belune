@@ -76,6 +76,9 @@ func Load(ctx context.Context, in Input) (project *types.Project, err error) {
 	if strings.TrimSpace(in.Compose) == "" {
 		return nil, inputErrorf("the compose file is empty")
 	}
+	if len(in.Files) > maxFiles {
+		return nil, inputErrorf("at most %d files can be sent", maxFiles)
+	}
 	docs, err := refuseOtherFiles(in.Compose)
 	if err != nil {
 		return nil, err

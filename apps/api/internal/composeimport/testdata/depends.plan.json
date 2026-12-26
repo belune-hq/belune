@@ -156,6 +156,14 @@
   "volumes": [],
   "items": [
     {
+      "id": "services.api.network_alias",
+      "service": "api",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"api\", as they do in Compose"
+    },
+    {
       "id": "services.api.include",
       "service": "api",
       "field": "include",
@@ -174,14 +182,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.api.network_alias",
-      "service": "api",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"api\", as they do in Compose"
     },
     {
       "id": "services.api.image",
@@ -248,6 +248,14 @@
       "message": "unchecked has no health check in the file, so this waits only for it to be running"
     },
     {
+      "id": "services.checked.network_alias",
+      "service": "checked",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"checked\", as they do in Compose"
+    },
+    {
       "id": "services.checked.include",
       "service": "checked",
       "field": "include",
@@ -268,14 +276,6 @@
       ]
     },
     {
-      "id": "services.checked.network_alias",
-      "service": "checked",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"checked\", as they do in Compose"
-    },
-    {
       "id": "services.checked.image",
       "service": "checked",
       "field": "image",
@@ -290,6 +290,14 @@
       "status": "mapped",
       "admin_only": false,
       "message": "the health check command runs inside the container"
+    },
+    {
+      "id": "services.short.network_alias",
+      "service": "short",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"short\", as they do in Compose"
     },
     {
       "id": "services.short.include",
@@ -312,20 +320,20 @@
       ]
     },
     {
-      "id": "services.short.network_alias",
-      "service": "short",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"short\", as they do in Compose"
-    },
-    {
       "id": "services.short.image",
       "service": "short",
       "field": "image",
       "status": "mapped",
       "admin_only": false,
       "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.unchecked.network_alias",
+      "service": "unchecked",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"unchecked\", as they do in Compose"
     },
     {
       "id": "services.unchecked.include",
@@ -346,14 +354,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.unchecked.network_alias",
-      "service": "unchecked",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"unchecked\", as they do in Compose"
     },
     {
       "id": "services.unchecked.image",

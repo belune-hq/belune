@@ -199,6 +199,14 @@
   "volumes": [],
   "items": [
     {
+      "id": "services.api.network_alias",
+      "service": "api",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"api\", as they do in Compose"
+    },
+    {
       "id": "services.api.include",
       "service": "api",
       "field": "include",
@@ -219,14 +227,6 @@
       ]
     },
     {
-      "id": "services.api.network_alias",
-      "service": "api",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"api\", as they do in Compose"
-    },
-    {
       "id": "services.api.image",
       "service": "api",
       "field": "image",
@@ -241,6 +241,14 @@
       "status": "mapped",
       "admin_only": false,
       "message": "its deploy waits for migrate to be completed"
+    },
+    {
+      "id": "services.badjob.network_alias",
+      "service": "badjob",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"badjob\", as they do in Compose"
     },
     {
       "id": "services.badjob.include",
@@ -261,14 +269,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.badjob.network_alias",
-      "service": "badjob",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"badjob\", as they do in Compose"
     },
     {
       "id": "services.badjob.image",
@@ -369,6 +369,14 @@
       "message": "cannot become a job: it publishes 2 TCP/UDP port(s); remove them first; its \"web\" process type runs 2 replicas; set it to 1 first"
     },
     {
+      "id": "services.migrate.network_alias",
+      "service": "migrate",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"migrate\", as they do in Compose"
+    },
+    {
       "id": "services.migrate.include",
       "service": "migrate",
       "field": "include",
@@ -387,14 +395,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.migrate.network_alias",
-      "service": "migrate",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"migrate\", as they do in Compose"
     },
     {
       "id": "services.migrate.image",
@@ -421,6 +421,14 @@
       "message": "it runs once on each deploy, as a job"
     },
     {
+      "id": "services.other.network_alias",
+      "service": "other",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"other\", as they do in Compose"
+    },
+    {
       "id": "services.other.include",
       "service": "other",
       "field": "include",
@@ -439,14 +447,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.other.network_alias",
-      "service": "other",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"other\", as they do in Compose"
     },
     {
       "id": "services.other.image",
@@ -473,6 +473,14 @@
       "message": "migrate is a job, so this waits for it to finish, not only to start"
     },
     {
+      "id": "services.waiter.network_alias",
+      "service": "waiter",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"waiter\", as they do in Compose"
+    },
+    {
       "id": "services.waiter.include",
       "service": "waiter",
       "field": "include",
@@ -491,14 +499,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.waiter.network_alias",
-      "service": "waiter",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"waiter\", as they do in Compose"
     },
     {
       "id": "services.waiter.image",

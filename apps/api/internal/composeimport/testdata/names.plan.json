@@ -89,6 +89,21 @@
   "volumes": [],
   "items": [
     {
+      "id": "services.api.name",
+      "service": "api",
+      "field": "name",
+      "status": "choice",
+      "admin_only": false,
+      "message": "the project already has an application named \"api\"; services that reach this one as \"api\" would reach the old one; no other service's settings mention the old name",
+      "options": [
+        {
+          "id": "rename",
+          "label": "Import as api-3",
+          "default": true
+        }
+      ]
+    },
+    {
       "id": "services.api.include",
       "service": "api",
       "field": "include",
@@ -109,27 +124,27 @@
       ]
     },
     {
-      "id": "services.api.name",
-      "service": "api",
-      "field": "name",
-      "status": "choice",
-      "admin_only": false,
-      "message": "the project already has an application named \"api\"; services that reach this one as \"api\" would reach the old one",
-      "options": [
-        {
-          "id": "rename",
-          "label": "Import as api-3",
-          "default": true
-        }
-      ]
-    },
-    {
       "id": "services.api.image",
       "service": "api",
       "field": "image",
       "status": "mapped",
       "admin_only": false,
       "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.db.name",
+      "service": "db",
+      "field": "name",
+      "status": "choice",
+      "admin_only": false,
+      "message": "the project already has a database named \"db\"; services that reach this one as \"db\" would reach the old one; no other service's settings mention the old name",
+      "options": [
+        {
+          "id": "rename",
+          "label": "Import as db-2",
+          "default": true
+        }
+      ]
     },
     {
       "id": "services.db.include",
@@ -148,21 +163,6 @@
           "id": "leave_out",
           "label": "Leave it out",
           "default": false
-        }
-      ]
-    },
-    {
-      "id": "services.db.name",
-      "service": "db",
-      "field": "name",
-      "status": "choice",
-      "admin_only": false,
-      "message": "the project already has a database named \"db\"; services that reach this one as \"db\" would reach the old one",
-      "options": [
-        {
-          "id": "rename",
-          "label": "Import as db-2",
-          "default": true
         }
       ]
     },

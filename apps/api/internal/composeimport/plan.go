@@ -222,7 +222,11 @@ type VolumeFact struct {
 type Facts struct {
 	ExistingVolumes map[string]VolumeFact // by real Docker name
 	ProjectAliases  map[string]string     // name in the target project -> what holds it
-	HostPorts       map[string]string     // "tcp/25565" -> what already publishes it
+	// ReservedAliases are the bare hosts of URLs Belune is configured to dial.
+	ReservedAliases []string
+	// AliasesSupported is false on Docker older than 28.
+	AliasesSupported bool
+	HostPorts        map[string]string // "tcp/25565" -> what already publishes it
 }
 
 // Blocked reports whether any refusal applies to a selection: included says which

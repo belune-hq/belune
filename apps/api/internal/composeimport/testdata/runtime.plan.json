@@ -132,6 +132,14 @@
   "volumes": [],
   "items": [
     {
+      "id": "services.app.network_alias",
+      "service": "app",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"app\", as they do in Compose"
+    },
+    {
       "id": "services.app.include",
       "service": "app",
       "field": "include",
@@ -150,14 +158,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.app.network_alias",
-      "service": "app",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"app\", as they do in Compose"
     },
     {
       "id": "services.app.image",
@@ -240,6 +240,14 @@
       "message": "`extra_hosts` is kept"
     },
     {
+      "id": "services.slow.network_alias",
+      "service": "slow",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"slow\", as they do in Compose"
+    },
+    {
       "id": "services.slow.include",
       "service": "slow",
       "field": "include",
@@ -258,14 +266,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.slow.network_alias",
-      "service": "slow",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"slow\", as they do in Compose"
     },
     {
       "id": "services.slow.image",
@@ -296,6 +296,14 @@
       ]
     },
     {
+      "id": "services.wrong.network_alias",
+      "service": "wrong",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"wrong\", as they do in Compose"
+    },
+    {
       "id": "services.wrong.include",
       "service": "wrong",
       "field": "include",
@@ -314,14 +322,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.wrong.network_alias",
-      "service": "wrong",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"wrong\", as they do in Compose"
     },
     {
       "id": "services.wrong.image",

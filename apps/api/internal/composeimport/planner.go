@@ -34,6 +34,9 @@ type planner struct {
 	// usedHostPorts is every "proto/port" the plan already publishes.
 	usedHostPorts map[string]string
 	budget        *budget
+	aliases       map[string]bool // network aliases already given out
+	renamed       []rename
+	envFiles      map[string]parsedEnv
 }
 
 // state is what the planner learns about one service and needs across services.
@@ -79,6 +82,8 @@ func BuildPlan(p *types.Project, in Input, role string, f Facts) (*Plan, error) 
 		services:      map[string]*state{},
 		usedHostPorts: map[string]string{},
 		budget:        newBudget(),
+		aliases:       map[string]bool{},
+		envFiles:      map[string]parsedEnv{},
 	}
 
 	pl.projectItems()
@@ -89,6 +94,7 @@ func BuildPlan(p *types.Project, in Input, role string, f Facts) (*Plan, error) 
 	}
 	// What a service IS depends on other services, so that is settled first.
 	pl.relations()
+	pl.assignNames()
 	for _, name := range pl.names {
 		pl.service(name, pl.services[name])
 	}
@@ -97,6 +103,7 @@ func BuildPlan(p *types.Project, in Input, role string, f Facts) (*Plan, error) 
 	pl.jobs()
 	pl.sharedNetworks()
 	pl.publishedPorts()
+	pl.aliasReferences()
 
 	for _, name := range pl.names {
 		st := pl.services[name]
@@ -258,7 +265,6 @@ func (pl *planner) service(name string, st *state) {
 		include.Options[0].Default, include.Options[1].Default = false, true
 		pl.warn(name, "proxy", "Belune is the reverse proxy; its domains replace this service")
 	}
-	pl.name(name, st)
 	pl.image(name, st)
 	pl.databaseOffer(name, st)
 	pl.commandItems(name, st)
@@ -275,34 +281,6 @@ func (pl *planner) service(name string, st *state) {
 	pl.replicas(name, st)
 	pl.restart(name, st)
 	pl.ignored(name, st)
-}
-
-// name checks the application name against what the target project already has.
-func (pl *planner) name(name string, st *state) {
-	holder, taken := pl.facts.ProjectAliases[name]
-	if !taken {
-		pl.aliasItems(name)
-		return
-	}
-	next := name + "-2"
-	for i := 3; ; i++ {
-		_, exists := pl.facts.ProjectAliases[next]
-		_, inFile := pl.services[next]
-		if !exists && !inFile {
-			break
-		}
-		next = name + "-" + itoa(i)
-	}
-	st.app.Name, st.app.NetworkAlias = next, next
-	pl.choice(name, "name",
-		fmt.Sprintf("the project already has %s named %q; services that reach this one as %q would reach the old one", holder, name, name),
-		PlanOption{ID: "rename", Label: "Import as " + next, Default: true})
-}
-
-// aliasItems says how other services reach this one. It assumes a network alias
-// per application; without that support this is the one status to change.
-func (pl *planner) aliasItems(name string) {
-	pl.mapped(name, "network_alias", "other services reach it as %q, as they do in Compose", name)
 }
 
 // commandItems carries command and entrypoint as argument lists. It assumes an

@@ -36,6 +36,22 @@ func (pl *planner) file(ref string) (string, bool) {
 	return "", false
 }
 
+type parsedEnv struct {
+	vars map[string]string
+	err  error
+}
+
+// envFile parses each supplied file once, however many services name it.
+func (pl *planner) envFile(filename, content, format string) (map[string]string, error) {
+	key := format + "\x00" + path.Clean(filename)
+	parsed, ok := pl.envFiles[key]
+	if !ok {
+		parsed.vars, parsed.err = parseEnv(content, filename, format, pl.p.Environment, pl.budget)
+		pl.envFiles[key] = parsed
+	}
+	return parsed.vars, parsed.err
+}
+
 // envValues merges env_file and environment, the latter winning, as compose does.
 // It adds no items.
 func (pl *planner) envValues(name string, st *state) map[string]string {
@@ -45,7 +61,7 @@ func (pl *planner) envValues(name string, st *state) map[string]string {
 		if !ok {
 			continue
 		}
-		vars, err := parseEnv(content, f.Path, f.Format, pl.p.Environment, pl.budget)
+		vars, err := pl.envFile(f.Path, content, f.Format)
 		if err != nil {
 			continue
 		}
@@ -70,7 +86,7 @@ func (pl *planner) environment(name string, st *state) {
 				PlanOption{ID: "skip", Label: "Import without it", Default: skipByDefault})
 			continue
 		}
-		if _, err := parseEnv(content, f.Path, f.Format, pl.p.Environment, pl.budget); err != nil {
+		if _, err := pl.envFile(f.Path, content, f.Format); err != nil {
 			pl.refuse(name, field, "`%s` could not be read: %s", f.Path, err)
 			continue
 		}

@@ -120,6 +120,14 @@
   "volumes": [],
   "items": [
     {
+      "id": "services.a.network_alias",
+      "service": "a",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"a\", as they do in Compose"
+    },
+    {
       "id": "services.a.include",
       "service": "a",
       "field": "include",
@@ -138,14 +146,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.a.network_alias",
-      "service": "a",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"a\", as they do in Compose"
     },
     {
       "id": "services.a.image",
@@ -176,6 +176,14 @@
       ]
     },
     {
+      "id": "services.b.network_alias",
+      "service": "b",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"b\", as they do in Compose"
+    },
+    {
       "id": "services.b.include",
       "service": "b",
       "field": "include",
@@ -194,14 +202,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.b.network_alias",
-      "service": "b",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"b\", as they do in Compose"
     },
     {
       "id": "services.b.image",
@@ -232,6 +232,14 @@
       ]
     },
     {
+      "id": "services.c.network_alias",
+      "service": "c",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"c\", as they do in Compose"
+    },
+    {
       "id": "services.c.include",
       "service": "c",
       "field": "include",
@@ -250,14 +258,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.c.network_alias",
-      "service": "c",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"c\", as they do in Compose"
     },
     {
       "id": "services.c.image",

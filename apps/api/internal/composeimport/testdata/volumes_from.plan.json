@@ -76,6 +76,14 @@
   "volumes": [],
   "items": [
     {
+      "id": "services.a.network_alias",
+      "service": "a",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"a\", as they do in Compose"
+    },
+    {
       "id": "services.a.include",
       "service": "a",
       "field": "include",
@@ -96,20 +104,20 @@
       ]
     },
     {
-      "id": "services.a.network_alias",
-      "service": "a",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"a\", as they do in Compose"
-    },
-    {
       "id": "services.a.image",
       "service": "a",
       "field": "image",
       "status": "mapped",
       "admin_only": false,
       "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.b.network_alias",
+      "service": "b",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"b\", as they do in Compose"
     },
     {
       "id": "services.b.include",
@@ -130,14 +138,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.b.network_alias",
-      "service": "b",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"b\", as they do in Compose"
     },
     {
       "id": "services.b.image",

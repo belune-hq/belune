@@ -11,7 +11,7 @@
         "image": "acme/x:1",
         "entrypoint": null,
         "command": null,
-        "network_alias": "chained",
+        "network_alias": "",
         "env": [],
         "container_port": 0,
         "health_check": null,
@@ -43,7 +43,7 @@
         "image": "acme/x:1",
         "entrypoint": null,
         "command": null,
-        "network_alias": "orphan",
+        "network_alias": "",
         "env": [],
         "container_port": 0,
         "health_check": null,
@@ -75,7 +75,7 @@
         "image": "acme/torrent:1",
         "entrypoint": null,
         "command": null,
-        "network_alias": "torrent",
+        "network_alias": "",
         "env": [],
         "container_port": 0,
         "health_check": null,
@@ -162,14 +162,6 @@
       ]
     },
     {
-      "id": "services.chained.network_alias",
-      "service": "chained",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"chained\", as they do in Compose"
-    },
-    {
       "id": "services.chained.image",
       "service": "chained",
       "field": "image",
@@ -217,14 +209,6 @@
       ]
     },
     {
-      "id": "services.orphan.network_alias",
-      "service": "orphan",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"orphan\", as they do in Compose"
-    },
-    {
       "id": "services.orphan.image",
       "service": "orphan",
       "field": "image",
@@ -259,14 +243,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.torrent.network_alias",
-      "service": "torrent",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"torrent\", as they do in Compose"
     },
     {
       "id": "services.torrent.image",
@@ -325,6 +301,14 @@
       "message": "it runs inside vpn's network"
     },
     {
+      "id": "services.vpn.network_alias",
+      "service": "vpn",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"vpn\", as they do in Compose"
+    },
+    {
       "id": "services.vpn.include",
       "service": "vpn",
       "field": "include",
@@ -343,14 +327,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.vpn.network_alias",
-      "service": "vpn",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"vpn\", as they do in Compose"
     },
     {
       "id": "services.vpn.image",
@@ -394,7 +370,7 @@
     }
   ],
   "summary": {
-    "mapped": 11,
+    "mapped": 8,
     "choice": 6,
     "warning": 0,
     "refused": 3

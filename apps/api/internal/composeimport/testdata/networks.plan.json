@@ -108,6 +108,14 @@
   "volumes": [],
   "items": [
     {
+      "id": "services.app.network_alias",
+      "service": "app",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"app\", as they do in Compose"
+    },
+    {
       "id": "services.app.include",
       "service": "app",
       "field": "include",
@@ -126,14 +134,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.app.network_alias",
-      "service": "app",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"app\", as they do in Compose"
     },
     {
       "id": "services.app.image",
@@ -176,6 +176,14 @@
       "message": "its deploy waits for cache to be ready"
     },
     {
+      "id": "services.cache.network_alias",
+      "service": "cache",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"cache\", as they do in Compose"
+    },
+    {
       "id": "services.cache.include",
       "service": "cache",
       "field": "include",
@@ -196,14 +204,6 @@
       ]
     },
     {
-      "id": "services.cache.network_alias",
-      "service": "cache",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"cache\", as they do in Compose"
-    },
-    {
       "id": "services.cache.image",
       "service": "cache",
       "field": "image",
@@ -218,6 +218,14 @@
       "status": "warning",
       "admin_only": false,
       "message": "custom networks are not created: every application joins the one project network"
+    },
+    {
+      "id": "services.outside.network_alias",
+      "service": "outside",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"outside\", as they do in Compose"
     },
     {
       "id": "services.outside.include",
@@ -238,14 +246,6 @@
           "default": false
         }
       ]
-    },
-    {
-      "id": "services.outside.network_alias",
-      "service": "outside",
-      "field": "network_alias",
-      "status": "mapped",
-      "admin_only": false,
-      "message": "other services reach it as \"outside\", as they do in Compose"
     },
     {
       "id": "services.outside.image",

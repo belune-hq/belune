@@ -135,8 +135,8 @@ func (p *AliasPolicy) dialed(ctx context.Context) ([]string, error) {
 		crowdsec.APIURL, c.OTLPEndpoint, c.SMTPHost, c.PublicBaseURL, c.WebhookPublicURL,
 	}
 	// The platform's remote backup storage, which the Remote Storage card can
-	// set after startup.
-	out = append(out, backup.LoadRemoteConfig(c).Endpoint)
+	// set after startup. The .env value too: a blank saved one falls back to it.
+	out = append(out, backup.LoadRemoteConfig(c).Endpoint, c.BackupS3Endpoint)
 	// Read by the Docker and HTTP clients themselves.
 	for _, name := range []string{"DOCKER_HOST", "HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
 		out = append(out, os.Getenv(name))

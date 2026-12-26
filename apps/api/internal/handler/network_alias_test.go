@@ -3,6 +3,8 @@ package handler_test
 import (
 	"context"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"testing"
 
@@ -347,5 +349,11 @@ func TestNetworkAlias_RemoteBackupEndpointIsReserved(t *testing.T) {
 	t.Cleanup(func() { *env.Config = saved })
 	env.Config.BackupRemoteConfigPath, env.Config.BackupS3Endpoint = "", "http://garage:3900"
 	code, body := f.setAlias(t, "applications", app, "garage")
+	assert.Equal(t, http.StatusBadRequest, code, "%v", body)
+
+	// Still reserved while a saved config overrides it: blanking that returns to it.
+	env.Config.BackupRemoteConfigPath = filepath.Join(t.TempDir(), "remote.env")
+	require.NoError(t, os.WriteFile(env.Config.BackupRemoteConfigPath, []byte("BACKUP_S3_ENDPOINT=https://s3.example.com\n"), 0o600))
+	code, body = f.setAlias(t, "applications", app, "garage")
 	assert.Equal(t, http.StatusBadRequest, code, "%v", body)
 }

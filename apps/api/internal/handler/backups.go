@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -331,7 +332,9 @@ func (h *Handler) UpdateBackupRemote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !h.addressAllowed(w, r, []string{backup.LoadRemoteConfig(h.cfg).Endpoint}, strings.TrimSpace(req.Endpoint)) {
+	// A blank endpoint falls back to .env, so that is what would be dialed.
+	saved := cmp.Or(strings.TrimSpace(req.Endpoint), h.cfg.BackupS3Endpoint)
+	if !h.addressAllowed(w, r, []string{backup.LoadRemoteConfig(h.cfg).Endpoint}, saved) {
 		return
 	}
 

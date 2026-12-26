@@ -10,7 +10,8 @@ import (
 	"github.com/belune-hq/belune/internal/runtime"
 )
 
-// SystemInfo returns a trimmed `docker info` for the read-only overview page.
+// DaemonAPIVersion is the Docker API version the daemon speaks, not the one this
+// client negotiated.
 func (c *Client) DaemonAPIVersion(ctx context.Context) (_ string, err error) {
 	defer func() { metrics.RecordDockerOp("server_version", err) }()
 
@@ -21,6 +22,7 @@ func (c *Client) DaemonAPIVersion(ctx context.Context) (_ string, err error) {
 	return v.APIVersion, nil
 }
 
+// SystemInfo returns a trimmed `docker info` for the read-only overview page.
 func (c *Client) SystemInfo(ctx context.Context) (_ *runtime.DockerSystemInfo, err error) {
 	defer func() { metrics.RecordDockerOp("system_info", err) }()
 

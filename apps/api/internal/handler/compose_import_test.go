@@ -3,6 +3,7 @@ package handler_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/belune-hq/belune/internal/handler"
 	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/service"
 	"github.com/belune-hq/belune/internal/testutil"
@@ -212,4 +214,61 @@ func TestComposePlan_OldDockerHasNoAliases(t *testing.T) {
 	status, message := planItem(t, plan, "services.web.network_alias")
 	assert.Equal(t, "warning", status)
 	assert.Contains(t, message, "older than 28")
+}
+
+// A volume name is put into the Docker API path, so a crafted one is never sent.
+func TestComposePlan_BadVolumeNameIsNotProbed(t *testing.T) {
+	f := newDepsFixture(t)
+	composeVolume(t)
+
+	for _, name := range []string{"../version", "x/../../version", "a b", "-x"} {
+		env.Runtime.InspectVolumeCalls = nil
+		code, plan := planCompose(t, f.member, map[string]any{
+			"compose": "services:\n  x:\n    image: a/b:1\n    volumes: [data:/d]\nvolumes:\n  data: {name: '" + name + "'}\n",
+		})
+		require.Equal(t, http.StatusOK, code, "%s: %v", name, plan)
+		assert.Empty(t, env.Runtime.InspectVolumeCalls, name)
+		status, message := planItem(t, plan, "services.x.volumes[0]")
+		assert.Equal(t, "refused", status, name)
+		assert.Contains(t, message, "not a valid Docker volume name", name)
+	}
+}
+
+// The owner of a claimed volume is not named to a member importing elsewhere.
+func TestComposePlan_ClaimInAnotherProjectIsNotNamed(t *testing.T) {
+	f := newDepsFixture(t)
+	composeVolume(t)
+	other := extractID(env.CreateProject(t, f.admin, "Other", "other")["id"])
+	owner := f.appIn(t, other, f.admin, "hidden-owner")
+	ctx := context.Background()
+	_, err := env.Pool.Exec(ctx, `INSERT INTO adopted_volumes (name) VALUES ('existing-data')`)
+	require.NoError(t, err)
+	_, err = env.Pool.Exec(ctx, `INSERT INTO application_volumes (application_id, name, mount_path, external_name) VALUES ($1, 'data', '/data', 'existing-data')`, owner)
+	require.NoError(t, err)
+
+	code, plan := planCompose(t, f.member, map[string]any{"compose": composeStack, "project_id": f.projectID})
+	require.Equal(t, http.StatusOK, code, "%v", plan)
+	status, message := planItem(t, plan, "services.web.volumes[0]")
+	assert.Equal(t, "refused", status)
+	assert.Contains(t, message, "another application")
+	assert.NotContains(t, fmt.Sprint(plan), "hidden-owner")
+}
+
+func TestComposePlan_ConcurrencyLimit(t *testing.T) {
+	f := newDepsFixture(t)
+	composeVolume(t)
+
+	release := handler.FillComposeSlots()
+	code, body := planCompose(t, f.member, map[string]any{"compose": composeStack})
+	release()
+	require.Equal(t, http.StatusTooManyRequests, code, "%v", body)
+	assert.Contains(t, body["error"], "try again")
+
+	code, body = planCompose(t, f.member, map[string]any{"compose": composeStack})
+	require.Equal(t, http.StatusOK, code, "%v", body)
+	// A refused file gives its slot back too.
+	for range 40 {
+		code, _ = planCompose(t, f.member, map[string]any{"compose": "services: {}"})
+		require.Equal(t, http.StatusBadRequest, code)
+	}
 }

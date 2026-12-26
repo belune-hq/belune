@@ -80,6 +80,10 @@ func Load(ctx context.Context, in Input) (project *types.Project, err error) {
 	if len(in.Files) > maxFiles {
 		return nil, inputErrorf("at most %d files can be sent", maxFiles)
 	}
+	// First, so that no oversized mapping is ever decoded into a map.
+	if err := checkMappings(in.Compose); err != nil {
+		return nil, err
+	}
 	docs, err := refuseOtherFiles(in.Compose)
 	if err != nil {
 		return nil, err

@@ -48,7 +48,8 @@ func (h *Handler) PlanComposeImport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// The project arrives in the body, so no route middleware has seen it.
-		if !h.canAccessProject(r, projectID) || !middleware.PinAllows(r.Context(), uuidToString(projectID)) {
+		// canAccessProject also enforces a pinned token's project.
+		if !h.canAccessProject(r, projectID) {
 			writeError(w, http.StatusNotFound, "project not found")
 			return
 		}
@@ -65,6 +66,15 @@ func (h *Handler) PlanComposeImport(w http.ResponseWriter, r *http.Request) {
 		Compose: req.Compose, Env: req.Env, Files: req.Files, Profiles: req.Profiles,
 		ProjectName: req.ProjectName, BeluneDir: h.cfg.BeluneDir,
 	}
+	// Held until this function returns, not until the response is sent: a request
+	// that timed out is still using the CPU.
+	release, ok := acquireComposeSlot()
+	if !ok {
+		writeError(w, http.StatusTooManyRequests, "another Compose import is being planned; try again in a moment")
+		return
+	}
+	defer release()
+
 	project, err := composeimport.Load(r.Context(), in)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())

@@ -192,13 +192,13 @@ volumes: {old: }
 
 // A claimed volume's owner is named to a member only inside the target project.
 func TestClaimedVolumeOwnerIsNotNamedAcrossProjects(t *testing.T) {
-	in := Input{Compose: "services:\n  x:\n    image: a/b:1\n    volumes: [vol:/v]\nvolumes: {vol: {name: v}}\n"}
+	in := Input{Compose: "services:\n  x:\n    image: a/b:1\n    volumes: [vol:/v]\nvolumes: {vol: {name: vv}}\n"}
 	for _, tc := range []struct {
 		role     string
 		inTarget bool
 		named    bool
 	}{{roleAdmin, false, true}, {"member", true, true}, {"member", false, false}} {
-		p := plan(t, in, tc.role, Facts{ExistingVolumes: map[string]VolumeFact{"v": {Exists: true, ClaimedBy: "secretname", ClaimedInTarget: tc.inTarget}}})
+		p := plan(t, in, tc.role, Facts{ExistingVolumes: map[string]VolumeFact{"vv": {Exists: true, ClaimedBy: "secretname", ClaimedInTarget: tc.inTarget}}})
 		it, ok := item(p, "services.x.volumes[0]")
 		require.True(t, ok)
 		assert.Equal(t, StatusRefused, it.Status)

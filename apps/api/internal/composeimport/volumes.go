@@ -16,9 +16,6 @@ import (
 	"github.com/belune-hq/belune/internal/naming"
 )
 
-// ExternalVolumeName is the shape of a Docker volume name that can be adopted.
-var externalVolumeName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
-
 func isDockerSocket(v types.ServiceVolumeConfig) bool {
 	return strings.HasSuffix(path.Clean("/"+v.Source), "/docker.sock") || strings.HasSuffix(v.Target, "/docker.sock")
 }
@@ -167,6 +164,8 @@ func (pl *planner) namedVolume(name string, st *state, field string, v types.Ser
 	foreign := (decl.Driver != "" && decl.Driver != "local") || len(decl.DriverOpts) > 0
 
 	switch {
+	case !appvalidate.DockerVolumeName(decl.Name):
+		deny("%q is not a valid Docker volume name", decl.Name)
 	case fact.ClaimedBy != "":
 		owner := "another application on this server"
 		if pl.admin || fact.ClaimedInTarget {
@@ -177,8 +176,6 @@ func (pl *planner) namedVolume(name string, st *state, field string, v types.Ser
 		deny("volume `%s` belongs to Belune and cannot be adopted", decl.Name)
 	case fact.Exists && !pl.admin:
 		deny("volume `%s` already exists on this server; an admin must adopt it", decl.Name).AdminOnly = true
-	case fact.Exists && (len(decl.Name) > 255 || !externalVolumeName.MatchString(decl.Name)):
-		deny("volume `%s` cannot be adopted: it is not a plain Docker volume name", decl.Name)
 	case fact.Exists:
 		pl.managedVolume(st, v.Source, v.Target, decl.Name)
 		options := []PlanOption{{ID: "adopt", Label: "Use the existing data", Default: true}}

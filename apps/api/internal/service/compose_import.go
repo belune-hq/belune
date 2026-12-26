@@ -11,6 +11,7 @@ import (
 	"github.com/docker/docker/api/types/versions"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/belune-hq/belune/internal/appvalidate"
 	"github.com/belune-hq/belune/internal/composeimport"
 	"github.com/belune-hq/belune/internal/netalias"
 	"github.com/belune-hq/belune/internal/runtime"
@@ -87,7 +88,8 @@ func (s *ApplicationService) ComposeFacts(ctx context.Context, projectID pgtype.
 	names := map[string]bool{}
 	for _, svc := range p.Services {
 		for _, v := range svc.Volumes {
-			if decl, ok := p.Volumes[v.Source]; ok && v.Type == types.VolumeTypeVolume {
+			// A name the daemon would not accept is never sent to it; the plan refuses it.
+			if decl, ok := p.Volumes[v.Source]; ok && v.Type == types.VolumeTypeVolume && appvalidate.DockerVolumeName(decl.Name) {
 				names[decl.Name] = true
 			}
 		}

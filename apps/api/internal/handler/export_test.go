@@ -14,3 +14,19 @@ func SetAppActionWait(d time.Duration) (restore func()) {
 	appActionWait = d
 	return func() { appActionWait = old }
 }
+
+// FillComposeSlots takes every free planning slot and returns how to give them back.
+func FillComposeSlots() (release func()) {
+	var held []func()
+	for {
+		r, ok := acquireComposeSlot()
+		if !ok {
+			return func() {
+				for _, r := range held {
+					r()
+				}
+			}
+		}
+		held = append(held, r)
+	}
+}

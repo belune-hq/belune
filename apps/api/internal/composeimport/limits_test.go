@@ -159,3 +159,52 @@ func TestManyServicesStayFast(t *testing.T) {
 	plan(t, in, roleAdmin, Facts{})
 	assert.Less(t, time.Since(start), 5*time.Second)
 }
+
+// One huge mapping is quadratic to decode, wherever in the file it sits.
+func TestOversizedMappings(t *testing.T) {
+	keys := func(n int, prefix string) string {
+		var b strings.Builder
+		for i := range n {
+			b.WriteString(prefix + "k" + itoa(i) + ": {}\n")
+		}
+		return b.String()
+	}
+	service := "services:\n  x:\n    image: a/b:1\n"
+	var merged strings.Builder
+	var all []string
+	for i := range 20 {
+		merged.WriteString("x-" + itoa(i) + ": &a" + itoa(i) + "\n" + keys(2000, "  m"+itoa(i)))
+		all = append(all, "*a"+itoa(i))
+	}
+	merged.WriteString("x-all:\n  <<: [" + strings.Join(all, ",") + "]\n")
+	for name, compose := range map[string]string{
+		"extension":         "x-ext:\n" + keys(60_000, "  ") + service,
+		"networks":          "networks:\n" + keys(50_000, "  ") + service,
+		"volumes":           "volumes:\n" + keys(60_000, "  ") + service,
+		"merged":            merged.String() + service,
+		"just over the cap": "x-ext:\n" + keys(3000, "  ") + service,
+		// Each map is within the cap; together they are not.
+		"many capped maps": func() string {
+			var b strings.Builder
+			for i := range 30 {
+				b.WriteString("x-" + itoa(i) + ":\n" + keys(2000, "  "))
+			}
+			return b.String() + service
+		}(),
+		"aliased map": "x-a: &a\n" + keys(2000, "  ") + "x-b: [" + strings.Repeat("*a,", 1000) + "*a]\n" + service,
+		"billion laughs": "x-a: &a {" + strings.Repeat("k: 1, ", 1) + "j: 2}\nx-b: &b [" + strings.Repeat("*a,", 3000) +
+			"*a]\nx-c: &c [" + strings.Repeat("*b,", 3000) + "*b]\nx-d: [" + strings.Repeat("*c,", 3000) + "*c]\n" + service,
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.Less(t, len(compose), 1<<20)
+			start := time.Now()
+			_, err := Load(context.Background(), Input{Compose: compose})
+			var inputErr *InputError
+			require.ErrorAs(t, err, &inputErr)
+			assert.ErrorContains(t, err, "too large")
+			assert.Less(t, time.Since(start), time.Second)
+		})
+	}
+	// An anchor that merges itself must not loop.
+	_, _ = Load(context.Background(), Input{Compose: "x-a: &a\n  <<: *a\n" + service})
+}

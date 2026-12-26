@@ -3,16 +3,17 @@ package docker
 import (
 	"context"
 	"fmt"
-	cerrdefs "github.com/containerd/errdefs"
 	"log/slog"
 	"strings"
 	"time"
 
+	cerrdefs "github.com/containerd/errdefs"
 	"github.com/docker/docker/api/types"
 	"github.com/docker/docker/api/types/build"
 	"github.com/docker/docker/api/types/filters"
 	"github.com/docker/docker/api/types/volume"
 
+	"github.com/belune-hq/belune/internal/appvalidate"
 	"github.com/belune-hq/belune/internal/pkg/metrics"
 	"github.com/belune-hq/belune/internal/runtime"
 )
@@ -176,6 +177,10 @@ func (c *Client) ListVolumes(ctx context.Context) (result []runtime.VolumeInfo, 
 
 // InspectVolume looks one volume up by name.
 func (c *Client) InspectVolume(ctx context.Context, name string) (result *runtime.VolumeInfo, err error) {
+	// The client puts the name into the request path unescaped.
+	if !appvalidate.DockerVolumeName(name) {
+		return nil, fmt.Errorf("inspect volume: invalid volume name")
+	}
 	defer func() { metrics.RecordDockerOp("inspect_volume", err) }()
 
 	v, err := c.cli.VolumeInspect(ctx, name)

@@ -96,3 +96,44 @@ func TestSetPrivileges(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"NET_ADMIN"}, f.reload(t).AdditionalCapabilities)
 }
+
+func TestCreateHostMount(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx := context.Background()
+	mounts := func() []generated.ApplicationHostMount {
+		rows, err := testQueries.ListApplicationHostMounts(ctx, f.app.ID)
+		require.NoError(t, err)
+		return rows
+	}
+	in := service.HostMountInput{HostPath: "/srv/media", MountPath: "/media", BeluneDir: "/opt/belune"}
+
+	rolledBack(t, func(q *generated.Queries) {
+		_, err := f.svc.CreateHostMount(ctx, q, f.app.ID, in)
+		require.NoError(t, err)
+	})
+	assert.Empty(t, mounts())
+
+	bad := in
+	bad.HostPath = "/opt/belune/data"
+	_, err := f.svc.CreateHostMount(ctx, testQueries, f.app.ID, bad)
+	requireRefusal(t, err, http.StatusBadRequest, "/opt/belune")
+	assert.Empty(t, mounts())
+
+	m, err := f.svc.CreateHostMount(ctx, testQueries, f.app.ID, in)
+	require.NoError(t, err)
+	assert.True(t, m.ReadOnly, "read-only when the caller says nothing")
+	_, err = f.svc.CreateHostMount(ctx, testQueries, f.app.ID, in)
+	requireRefusal(t, err, http.StatusConflict, "already used")
+	assert.Len(t, mounts(), 1)
+
+	rolledBack(t, func(q *generated.Queries) {
+		_, err := f.svc.DeleteHostMount(ctx, q, f.app.ID, m.ID)
+		require.NoError(t, err)
+	})
+	assert.Len(t, mounts(), 1)
+	_, err = f.svc.DeleteHostMount(ctx, testQueries, f.newApp(t, "other").ID, m.ID)
+	requireRefusal(t, err, http.StatusNotFound, "host mount not found")
+	_, err = f.svc.DeleteHostMount(ctx, testQueries, f.app.ID, m.ID)
+	require.NoError(t, err)
+	assert.Empty(t, mounts())
+}

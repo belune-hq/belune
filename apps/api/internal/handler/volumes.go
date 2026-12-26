@@ -4,79 +4,21 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
-	"path"
-	"regexp"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/belune-hq/belune/internal/naming"
+	"github.com/belune-hq/belune/internal/service"
 	"github.com/belune-hq/belune/internal/store/generated"
 )
 
-// safeMountPathChars restricts mount paths to a conservative character set.
-// Beyond hygiene, this keeps the value safe when it is later interpolated into
-// shell-driven volume operations (e.g. the backup/restore helper): no spaces,
-// quotes, or shell metacharacters can appear.
-var safeMountPathChars = regexp.MustCompile(`^/[A-Za-z0-9_./-]+$`)
-
-// reservedMountPaths are in-container paths a persistent volume must never
-// shadow: "/" would hide the whole rootfs, and the others are either managed
-// by the container hardening (tmpfs at /tmp and /run) or kernel/pseudo
-// filesystems that must not be masked by a data volume.
-var reservedMountPaths = map[string]bool{
-	"/":     true,
-	"/proc": true,
-	"/sys":  true,
-	"/dev":  true,
-	"/tmp":  true,
-	"/run":  true,
-	"/etc":  true,
-	"/boot": true,
-	"/bin":  true,
-	"/sbin": true,
-	"/lib":  true,
-	"/usr":  true,
-}
-
-// reservedMountPrefixes reject any mount nested under a kernel/pseudo
-// filesystem, e.g. "/proc/foo".
-var reservedMountPrefixes = []string{"/proc/", "/sys/", "/dev/"}
-
-// validateMountPath enforces that a volume mount path is an absolute, clean,
-// non-reserved in-container path. It is deliberately package-level and pure so
-// it can be unit-tested without a running handler.
-func validateMountPath(p string) error {
-	if p == "" {
-		return errors.New("mount_path is required")
-	}
-	if !strings.HasPrefix(p, "/") {
-		return errors.New("mount_path must be an absolute path (start with /)")
-	}
-	if path.Clean(p) != p {
-		return errors.New("mount_path must be a clean path (no '.', '..', '//', or trailing slash)")
-	}
-	if !safeMountPathChars.MatchString(p) {
-		return errors.New("mount_path may only contain letters, numbers, '_', '.', '-', and '/'")
-	}
-	if reservedMountPaths[p] {
-		return fmt.Errorf("mount_path %q is reserved", p)
-	}
-	for _, prefix := range reservedMountPrefixes {
-		if strings.HasPrefix(p, prefix) {
-			return fmt.Errorf("mount_path %q is under a reserved path", p)
-		}
-	}
-	if len(p) > 500 {
-		return errors.New("mount_path is too long")
-	}
-	return nil
-}
+// validateMountPath is service.ValidateMountPath: the rules live there so the service's
+// own writers apply them too.
+func validateMountPath(p string) error { return service.ValidateMountPath(p) }
 
 // applicationVolumeResponse is the API shape for a persistent volume, enriched
 // with the live on-disk size of the backing Docker volume (0 until the volume

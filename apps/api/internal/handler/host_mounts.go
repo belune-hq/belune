@@ -2,15 +2,13 @@ package handler
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/belune-hq/belune/internal/hostmount"
 	"github.com/belune-hq/belune/internal/server/middleware"
+	"github.com/belune-hq/belune/internal/service"
 	"github.com/belune-hq/belune/internal/store/generated"
 )
 
@@ -88,16 +86,9 @@ func (h *Handler) CreateApplicationHostMount(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// ⛔ A preview runs untrusted PR code and is redeployed on every push, so it must
-	// never carry a host path. Previews don't inherit the parent's mounts, but this
-	// route takes any application id: refuse a preview here, not just at deploy.
-	app, err := h.queries.GetApplication(r.Context(), applicationUUID)
-	if err != nil {
-		writeError(w, http.StatusNotFound, "application not found")
-		return
-	}
-	if app.ParentApplicationID.Valid {
-		writeError(w, http.StatusBadRequest, "preview deployments cannot mount host paths; add the mount to the parent application")
+	ctx := r.Context()
+	if _, err := h.appService.TargetApplication(ctx, h.queries, applicationUUID, service.ChangeHostMounts); err != nil {
+		writeChangeError(w, r, err, "failed to create host mount")
 		return
 	}
 
@@ -106,65 +97,18 @@ func (h *Handler) CreateApplicationHostMount(w http.ResponseWriter, r *http.Requ
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if err := hostmount.Validate(req.HostPath, h.cfg.BeluneDir); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	if err := validateMountPath(req.MountPath); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	readOnly := true
-	if req.ReadOnly != nil {
-		readOnly = *req.ReadOnly
-	}
-
-	ctx := r.Context()
-	// A container path may be used once across volumes, file mounts and host mounts;
-	// Docker would otherwise fail the deploy with "Duplicate mount point".
-	clash, err := h.mountPathInUse(r, applicationUUID, req.MountPath)
-	if err != nil {
-		writeServerError(w, r, "failed to check mount paths", err)
-		return
-	}
-	if clash {
-		writeError(w, http.StatusConflict, "this container path is already used by a volume, file mount or host path mount on this application")
-		return
-	}
-
-	// A read-write host path is shared by every container, so it cannot coexist with
-	// more than one replica (mirrors validateScale's rule for volumes).
-	if !readOnly {
-		types, err := h.queries.ListProcessTypesByApplication(ctx, applicationUUID)
-		if err != nil {
-			writeServerError(w, r, "failed to check replicas", err)
-			return
-		}
-		for _, pt := range types {
-			if pt.Replicas > 1 {
-				writeError(w, http.StatusConflict, "this application runs more than one replica, and a read-write host path would be written by every container at once; scale to 1 or mount it read-only")
-				return
-			}
-		}
-	}
-
 	var createdBy pgtype.UUID
 	_ = createdBy.Scan(middleware.UserIDFromContext(ctx))
 
-	m, err := h.queries.CreateApplicationHostMount(ctx, generated.CreateApplicationHostMountParams{
-		ApplicationID: applicationUUID,
-		HostPath:      req.HostPath,
-		MountPath:     req.MountPath,
-		ReadOnly:      readOnly,
-		CreatedBy:     createdBy,
+	m, err := h.appService.CreateHostMount(ctx, h.queries, applicationUUID, service.HostMountInput{
+		HostPath:  req.HostPath,
+		MountPath: req.MountPath,
+		ReadOnly:  req.ReadOnly,
+		BeluneDir: h.cfg.BeluneDir,
+		CreatedBy: createdBy,
 	})
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			writeError(w, http.StatusConflict, "this container path is already used by a volume, file mount or host path mount on this application")
-			return
-		}
-		writeServerError(w, r, "failed to create host mount", err)
+		writeChangeError(w, r, err, "failed to create host mount")
 		return
 	}
 
@@ -172,7 +116,7 @@ func (h *Handler) CreateApplicationHostMount(w http.ResponseWriter, r *http.Requ
 	h.audit(r, "application.host_mount.create", "application", applicationID, map[string]any{
 		"host_path":  req.HostPath,
 		"mount_path": req.MountPath,
-		"read_only":  readOnly,
+		"read_only":  m.ReadOnly,
 	})
 	writeJSON(w, http.StatusCreated, toHostMountResponse(m))
 }
@@ -195,15 +139,9 @@ func (h *Handler) DeleteApplicationHostMount(w http.ResponseWriter, r *http.Requ
 		writeError(w, http.StatusForbidden, "access denied")
 		return
 	}
-	m, err := h.queries.GetApplicationHostMount(r.Context(), mountUUID)
-	// The mount must belong to the application in the path.
-	if err != nil || m.ApplicationID != applicationUUID {
-		writeError(w, http.StatusNotFound, "host mount not found")
-		return
-	}
-	// Row only: the host directory is never touched.
-	if err := h.queries.DeleteApplicationHostMount(r.Context(), mountUUID); err != nil {
-		writeServerError(w, r, "failed to delete host mount", err)
+	m, err := h.appService.DeleteHostMount(r.Context(), h.queries, applicationUUID, mountUUID)
+	if err != nil {
+		writeChangeError(w, r, err, "failed to delete host mount")
 		return
 	}
 	h.markConfigChanged(r.Context(), applicationUUID)
@@ -213,38 +151,4 @@ func (h *Handler) DeleteApplicationHostMount(w http.ResponseWriter, r *http.Requ
 		"read_only":  m.ReadOnly,
 	})
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
-}
-
-// mountPathInUse reports whether the container path is taken by any of the
-// application's volumes, file mounts or host mounts.
-func (h *Handler) mountPathInUse(r *http.Request, appID pgtype.UUID, mountPath string) (bool, error) {
-	ctx := r.Context()
-	vols, err := h.queries.ListApplicationVolumes(ctx, appID)
-	if err != nil {
-		return false, err
-	}
-	for _, v := range vols {
-		if v.MountPath == mountPath {
-			return true, nil
-		}
-	}
-	fms, err := h.queries.ListApplicationFileMounts(ctx, appID)
-	if err != nil {
-		return false, err
-	}
-	for _, f := range fms {
-		if f.MountPath == mountPath {
-			return true, nil
-		}
-	}
-	hms, err := h.queries.ListApplicationHostMounts(ctx, appID)
-	if err != nil {
-		return false, err
-	}
-	for _, m := range hms {
-		if m.MountPath == mountPath {
-			return true, nil
-		}
-	}
-	return false, nil
 }

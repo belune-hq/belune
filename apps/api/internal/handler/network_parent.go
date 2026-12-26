@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"sort"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -230,23 +229,9 @@ func (h *Handler) shapeBlockers(ctx context.Context, app generated.Application) 
 	return reasons, nil
 }
 
-// sharedNetwork reports the application's network parent (asked for or still in use)
-// and the applications tied to it as a parent, each sorted by name.
-func (h *Handler) sharedNetwork(ctx context.Context, app generated.Application) (parent *generated.Application, children []generated.Application, err error) {
-	parentID := app.NetworkParentID
-	if !parentID.Valid {
-		parentID = app.NetworkJoinedID
-	}
-	if parentID.Valid {
-		p, err := h.queries.GetApplication(ctx, parentID)
-		if err != nil {
-			return nil, nil, err
-		}
-		parent = &p
-	}
-	children, err = h.queries.ListNetworkChildren(ctx, app.ID)
-	sort.Slice(children, func(i, j int) bool { return children[i].Name < children[j].Name })
-	return parent, children, err
+// sharedNetwork is service.SharedNetwork read outside any transaction.
+func (h *Handler) sharedNetwork(ctx context.Context, app generated.Application) (*generated.Application, []generated.Application, error) {
+	return h.appService.SharedNetwork(ctx, h.queries, app)
 }
 
 // refuseShared writes a 400 and returns true when the application is either end of a

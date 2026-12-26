@@ -15,11 +15,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/belune-hq/belune/internal/runtime"
+	"github.com/belune-hq/belune/internal/runtimesettings"
 	"github.com/belune-hq/belune/internal/service"
 	"github.com/belune-hq/belune/internal/store"
 	"github.com/belune-hq/belune/internal/store/generated"
 	"github.com/belune-hq/belune/internal/testutil"
 )
+
+func ptr[T any](v T) *T { return &v }
 
 type writeFixture struct {
 	svc     *service.ApplicationService
@@ -136,4 +139,26 @@ func TestCreateHostMount(t *testing.T) {
 	_, err = f.svc.DeleteHostMount(ctx, testQueries, f.app.ID, m.ID)
 	require.NoError(t, err)
 	assert.Empty(t, mounts())
+}
+
+func TestSetRuntimeSettings(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx := context.Background()
+	stored := func() string { return string(f.reload(t).RuntimeSettings) }
+	before := stored()
+
+	rolledBack(t, func(q *generated.Queries) {
+		_, err := f.svc.SetRuntimeSettings(ctx, q, f.app.ID, runtimesettings.Settings{User: "1000"})
+		require.NoError(t, err)
+	})
+	assert.JSONEq(t, before, stored())
+
+	_, err := f.svc.SetRuntimeSettings(ctx, testQueries, f.app.ID, runtimesettings.Settings{StopGraceSeconds: ptr(9999)})
+	requireRefusal(t, err, http.StatusBadRequest, "stop")
+	assert.JSONEq(t, before, stored())
+
+	doc, err := f.svc.SetRuntimeSettings(ctx, testQueries, f.app.ID, runtimesettings.Settings{User: "1000"})
+	require.NoError(t, err)
+	assert.JSONEq(t, string(doc), stored())
+	assert.Contains(t, stored(), "1000")
 }

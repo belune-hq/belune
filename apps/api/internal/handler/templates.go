@@ -2,8 +2,6 @@ package handler
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,7 +13,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/hibiken/asynq"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/belune-hq/belune/internal/depwait"
@@ -326,20 +323,9 @@ func (h *Handler) InstantiateTemplate(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusInternalServerError, "failed to resolve template values")
 				return
 			}
-			encrypted, err := h.cfg.Keyring.Encrypt([]byte(val))
-			if err != nil {
+			if err := h.appService.UpsertEnvVar(ctx, h.queries, app.ID, k, val, true); err != nil {
 				rollback()
-				writeServerError(w, r, "failed to encrypt env var", err)
-				return
-			}
-			if _, err := h.queries.UpsertEnvVar(ctx, generated.UpsertEnvVarParams{
-				ApplicationID:  app.ID,
-				Key:            k,
-				ValueEncrypted: encrypted,
-				IsSecret:       true,
-			}); err != nil {
-				rollback()
-				writeServerError(w, r, "failed to save env var", err)
+				writeChangeError(w, r, err, "failed to save env var")
 				return
 			}
 		}
@@ -530,52 +516,20 @@ func (h *Handler) resolveTemplateProject(r *http.Request, m *template.Manifest, 
 		return generated.Project{}, false, err
 	}
 
-	// Globally-unique slug: try the plain slug, then add short random suffixes.
 	base := naming.Slugify(name)
 	if base == "" {
 		base = m.ID
 	}
-	for attempt := 0; attempt < 5; attempt++ {
-		slug := base
-		if attempt > 0 {
-			slug = fmt.Sprintf("%s-%s", base, randSuffix())
-		}
-		p, err := h.queries.CreateProject(r.Context(), generated.CreateProjectParams{
-			Name:     name,
-			Slug:     slug,
-			UserID:   userID,
-			ServerID: serverID,
-		})
-		if err == nil {
-			return p, true, nil
-		}
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			continue // slug taken; retry with a suffix
-		}
-		return generated.Project{}, false, fmt.Errorf("create project: %w", err)
+	p, err := service.CreateProjectWithUniqueSlug(r.Context(), h.queries, name, base, userID, serverID)
+	if err != nil {
+		return generated.Project{}, false, err
 	}
-	return generated.Project{}, false, fmt.Errorf("could not allocate a unique project slug")
+	return p, true, nil
 }
 
 // stampSource records provenance on a created application or database.
 func (h *Handler) stampSource(ctx context.Context, kind string, id pgtype.UUID, ref string) {
-	var err error
-	switch kind {
-	case "application":
-		err = h.queries.UpdateApplicationSource(ctx, generated.UpdateApplicationSourceParams{
-			ID:         id,
-			SourceKind: pgtype.Text{String: "template", Valid: true},
-			SourceRef:  pgtype.Text{String: ref, Valid: true},
-		})
-	case "database":
-		err = h.queries.UpdateDatabaseSource(ctx, generated.UpdateDatabaseSourceParams{
-			ID:         id,
-			SourceKind: pgtype.Text{String: "template", Valid: true},
-			SourceRef:  pgtype.Text{String: ref, Valid: true},
-		})
-	}
-	if err != nil {
+	if err := service.StampSource(ctx, h.queries, kind, id, "template", ref); err != nil {
 		slog.Warn("template: failed to stamp provenance", "kind", kind, "id", uuidToString(id), "error", err)
 	}
 }
@@ -699,11 +653,4 @@ func templateDBConn(engine, slug string, creds map[string]string) template.DBCon
 		conn.URL = fmt.Sprintf("mongodb://%s:%s@%s:%s", creds["username"], creds["password"], slug, port)
 	}
 	return conn
-}
-
-// randSuffix returns a short random hex string for slug disambiguation.
-func randSuffix() string {
-	b := make([]byte, 2)
-	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
 }

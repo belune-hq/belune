@@ -55,7 +55,7 @@ JOIN projects p ON p.id = d.project_id
 WHERE d.id = $1;
 
 -- name: UpdateDatabaseSource :exec
-UPDATE databases SET source_kind = $2, source_ref = $3, updated_at = NOW()
+UPDATE databases SET source_kind = $2, source_ref = $3
 WHERE id = $1;
 
 -- name: GetServerIDForDatabase :one

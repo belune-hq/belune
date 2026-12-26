@@ -33,6 +33,12 @@ INSERT INTO projects (name, slug, user_id, server_id)
 VALUES ($1, $2, $3, $4)
 RETURNING *;
 
+-- name: CreateProjectIfSlugFree :one
+INSERT INTO projects (name, slug, user_id, server_id)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (slug) DO NOTHING
+RETURNING *;
+
 -- name: UpdateProject :one
 UPDATE projects SET name = $2, updated_at = NOW()
 WHERE id = $1

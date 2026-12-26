@@ -2,14 +2,13 @@ package handler
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/belune-hq/belune/internal/appvalidate"
+	"github.com/belune-hq/belune/internal/service"
 	"github.com/belune-hq/belune/internal/store/generated"
 )
 
@@ -161,36 +160,11 @@ func (h *Handler) CreateFileMount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := validateFilePath(req.MountPath); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	mode, err := validateFileMode(req.FileMode)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	encrypted, err := h.cfg.Keyring.Encrypt([]byte(req.Content))
-	if err != nil {
-		writeServerError(w, r, "failed to encrypt content", err)
-		return
-	}
-
-	fm, err := h.queries.CreateApplicationFileMount(r.Context(), generated.CreateApplicationFileMountParams{
-		ApplicationID:    applicationUUID,
-		MountPath:        req.MountPath,
-		ContentEncrypted: encrypted,
-		IsSecret:         req.IsSecret,
-		FileMode:         mode,
+	fm, err := h.appService.CreateFileMount(r.Context(), h.queries, applicationUUID, service.FileMountInput{
+		MountPath: req.MountPath, Content: req.Content, IsSecret: req.IsSecret, FileMode: req.FileMode,
 	})
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			writeError(w, http.StatusConflict, "a file mount already exists at this path")
-			return
-		}
-		writeServerError(w, r, "failed to create file mount", err)
+		writeChangeError(w, r, err, "failed to create file mount")
 		return
 	}
 

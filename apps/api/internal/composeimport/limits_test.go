@@ -104,7 +104,7 @@ func TestExpansionLimits(t *testing.T) {
 			start := time.Now()
 			p, err := Load(context.Background(), in)
 			if err == nil {
-				_, err = BuildPlan(p, in, roleAdmin, Facts{})
+				_, err = BuildPlan(p, in, roleAdmin, Facts{}, nil)
 			}
 			runtime.ReadMemStats(&after)
 			var inputErr *InputError

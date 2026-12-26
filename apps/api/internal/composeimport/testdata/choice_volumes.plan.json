@@ -1,0 +1,308 @@
+{
+  "project_name": "compose",
+  "available_profiles": [],
+  "services": [
+    {
+      "name": "app",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "app",
+        "image": "a/b:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "app",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [
+          {
+            "name": "data",
+            "mount_path": "/data"
+          },
+          {
+            "name": "srv-a",
+            "mount_path": "/a"
+          }
+        ],
+        "host_mounts": [
+          {
+            "host_path": "/srv/c",
+            "mount_path": "/c",
+            "read_only": false
+          }
+        ],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    }
+  ],
+  "volumes": [
+    {
+      "compose_name": "data",
+      "docker_name": "existing-data",
+      "state": "exists"
+    }
+  ],
+  "items": [
+    {
+      "id": "services.app.network_alias",
+      "service": "app",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"app\", as they do in Compose"
+    },
+    {
+      "id": "services.app.include",
+      "service": "app",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"app\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.image",
+      "service": "app",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image a/b:1"
+    },
+    {
+      "id": "services.app.env_file[0]",
+      "service": "app",
+      "field": "env_file",
+      "status": "choice",
+      "admin_only": false,
+      "message": "paste the contents of `app.env`",
+      "options": [
+        {
+          "id": "paste",
+          "label": "Paste the contents",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[0]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": true,
+      "message": "volume `existing-data` already exists on this server; stop and remove any container still using it before adopting it",
+      "options": [
+        {
+          "id": "adopt",
+          "label": "Use the existing data",
+          "default": true
+        },
+        {
+          "id": "fresh",
+          "label": "Start with an empty volume",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[1]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": true,
+      "message": "`/srv/a` is a path on a server",
+      "options": [
+        {
+          "id": "host_path",
+          "label": "Mount /srv/a from the server",
+          "default": true
+        },
+        {
+          "id": "volume",
+          "label": "Use a new, empty persistent volume",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[2]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": true,
+      "message": "`/srv/b` is a path on a server",
+      "options": [
+        {
+          "id": "host_path",
+          "label": "Mount /srv/b from the server",
+          "default": true
+        },
+        {
+          "id": "volume",
+          "label": "Use a new, empty persistent volume",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[3]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": true,
+      "message": "`/srv/c` is a path on a server",
+      "options": [
+        {
+          "id": "host_path",
+          "label": "Mount /srv/c from the server",
+          "default": true
+        },
+        {
+          "id": "volume",
+          "label": "Use a new, empty persistent volume",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[4]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": false,
+      "message": "`./state` becomes a persistent volume at /state; it starts empty, and files in the directory are not copied",
+      "options": [
+        {
+          "id": "volume",
+          "label": "Use a persistent volume",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[5]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": false,
+      "message": "paste the contents of `./app.conf`",
+      "options": [
+        {
+          "id": "paste",
+          "label": "Paste the contents",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[6]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": false,
+      "message": "paste the contents of `./other.conf`",
+      "options": [
+        {
+          "id": "paste",
+          "label": "Paste the contents",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[6].missing",
+      "service": "app",
+      "field": "volumes",
+      "status": "refused",
+      "admin_only": false,
+      "message": "`./other.conf` was not sent: add it to files, or choose another answer"
+    },
+    {
+      "id": "services.app.secrets[0]",
+      "service": "app",
+      "field": "secrets",
+      "status": "choice",
+      "admin_only": false,
+      "message": "paste the contents of `./token.txt`",
+      "options": [
+        {
+          "id": "paste",
+          "label": "Paste the contents",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "mapped": 2,
+    "choice": 10,
+    "warning": 0,
+    "refused": 1
+  },
+  "blocking": true
+}

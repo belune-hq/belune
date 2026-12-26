@@ -232,6 +232,12 @@ type Facts struct {
 // Blocked reports whether any refusal applies to a selection: included says which
 // services are imported, and kinds how each one runs ("application" or "database").
 func Blocked(items []PlanItem, included map[string]bool, kinds map[string]string) bool {
+	return len(Refusals(items, included, kinds)) > 0
+}
+
+// Refusals is the refusals that apply to a selection.
+func Refusals(items []PlanItem, included map[string]bool, kinds map[string]string) []PlanItem {
+	var out []PlanItem
 	for _, it := range items {
 		if it.Status != StatusRefused {
 			continue
@@ -251,9 +257,9 @@ func Blocked(items []PlanItem, included map[string]bool, kinds map[string]string
 		if slices.ContainsFunc(it.Without, func(s string) bool { return included[s] }) {
 			continue
 		}
-		return true
+		out = append(out, it)
 	}
-	return false
+	return out
 }
 
 // Selection is the plan's default choice of services and kinds.

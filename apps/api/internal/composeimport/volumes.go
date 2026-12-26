@@ -177,7 +177,11 @@ func (pl *planner) namedVolume(name string, st *state, field string, v types.Ser
 	case fact.Exists && !pl.admin:
 		deny("volume `%s` already exists on this server; an admin must adopt it", decl.Name).AdminOnly = true
 	case fact.Exists:
-		pl.managedVolume(st, v.Source, v.Target, decl.Name)
+		external := decl.Name
+		if pl.answer(name, field) == "fresh" {
+			external = ""
+		}
+		pl.managedVolume(st, v.Source, v.Target, external)
 		options := []PlanOption{{ID: "adopt", Label: "Use the existing data", Default: true}}
 		if !bool(decl.External) {
 			options = append(options, PlanOption{ID: "fresh", Label: "Start with an empty volume"})
@@ -284,6 +288,13 @@ func (pl *planner) bind(name string, st *state, field string, v types.ServiceVol
 		}
 		options = append(options, PlanOption{ID: "skip", Label: "Import without it"})
 		pl.choice(name, field, fmt.Sprintf("paste the contents of `%s`", v.Source), options...).When = whenFor(st)
+		switch pl.answer(name, field) {
+		case "host_path":
+			pl.hostMount(st, v)
+		case "paste":
+			pl.refuse(name, field+".missing",
+				"`%s` was not sent: add it to files, or choose another answer", v.Source).When = whenFor(st)
+		}
 		return
 	}
 
@@ -291,8 +302,10 @@ func (pl *planner) bind(name string, st *state, field string, v types.ServiceVol
 		return
 	}
 	if !host {
-		st.mounts = append(st.mounts, mountSource{kind: "dir", source: path.Clean(v.Source), item: field})
-		pl.managedVolume(st, v.Source, v.Target, "")
+		if pl.answer(name, field) != "skip" {
+			st.mounts = append(st.mounts, mountSource{kind: "dir", source: path.Clean(v.Source), item: field})
+			pl.managedVolume(st, v.Source, v.Target, "")
+		}
 		pl.choice(name, field,
 			fmt.Sprintf("`%s` becomes a persistent volume at %s; it starts empty, and files in the directory are not copied", v.Source, v.Target),
 			PlanOption{ID: "volume", Label: "Use a persistent volume", Default: true},
@@ -300,7 +313,10 @@ func (pl *planner) bind(name string, st *state, field string, v types.ServiceVol
 		return
 	}
 
-	st.mounts = append(st.mounts, mountSource{kind: "path", source: path.Clean(v.Source), item: field})
+	answer := pl.answer(name, field)
+	if answer != "skip" {
+		st.mounts = append(st.mounts, mountSource{kind: "path", source: path.Clean(v.Source), item: field})
+	}
 	placeholder := placeholderPath.MatchString(v.Source) || len(unset) > 0
 	useHost := hostPathOK && !placeholder
 	options := []PlanOption{}
@@ -322,14 +338,23 @@ func (pl *planner) bind(name string, st *state, field string, v types.ServiceVol
 		PlanOption{ID: "skip", Label: "Import without it"})
 	it := pl.choice(name, field, message, options...)
 	it.AdminOnly, it.When = hostPathOK, whenFor(st)
-	if useHost {
-		st.app.HostMounts = append(st.app.HostMounts, PlannedHostMount{HostPath: v.Source, MountPath: v.Target, ReadOnly: v.ReadOnly})
-		if !v.ReadOnly {
-			st.writableHost = true
-		}
-		return
+	if answer != "" {
+		useHost = answer == "host_path"
 	}
-	pl.managedVolume(st, v.Source, v.Target, "")
+	switch {
+	case answer == "skip":
+	case useHost:
+		pl.hostMount(st, v)
+	default:
+		pl.managedVolume(st, v.Source, v.Target, "")
+	}
+}
+
+func (pl *planner) hostMount(st *state, v types.ServiceVolumeConfig) {
+	st.app.HostMounts = append(st.app.HostMounts, PlannedHostMount{HostPath: v.Source, MountPath: v.Target, ReadOnly: v.ReadOnly})
+	if !v.ReadOnly {
+		st.writableHost = true
+	}
 }
 
 // sharedMounts refuses data that two services would share in Compose but that would
@@ -436,6 +461,9 @@ func (pl *planner) fileObject(name string, st *state, field, what, target string
 				pl.choice(name, field, fmt.Sprintf("paste the contents of `%s`", decl.File),
 					PlanOption{ID: "paste", Label: "Paste the contents", Default: true},
 					PlanOption{ID: "skip", Label: "Import without it"}).When = whenFor(st)
+				if pl.answer(name, field) == "paste" {
+					deny("`%s` was not sent: add it to files, or choose to import without it", decl.File)
+				}
 			}
 			return
 		}

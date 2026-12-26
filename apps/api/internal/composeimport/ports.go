@@ -123,6 +123,8 @@ func (pl *planner) ports(name string, st *state) {
 		http = 0
 	}
 	st.app.ContainerPort = http
+	// A label states the HTTP port whatever is done with the publication.
+	labelled := http != 0 && http == labelPort(svc)
 
 	// The parent publishes for a network child.
 	owner := st
@@ -171,6 +173,22 @@ func (pl *planner) ports(name string, st *state) {
 			}
 			options = append(options, PlanOption{ID: "skip", Label: "Leave it unpublished"})
 			pl.choice(name, field, fmt.Sprintf("container port %d is the HTTP port", p.target), options...).When = whenFor(st)
+			switch answer := pl.answer(name, field); answer {
+			case "local", "public":
+				chosen := options[slices.IndexFunc(options, func(o PlanOption) bool { return o.ID == answer })]
+				if !labelled {
+					st.app.ContainerPort = 0
+				}
+				pl.publishOn(owner, st, appports.Port{Protocol: p.protocol, HostPort: chosen.HostPort, ContainerPort: p.target, AllowCIDRs: []string{}},
+					answer, "services."+name+"."+field)
+			case "skip":
+				if !labelled {
+					st.app.ContainerPort = 0
+				}
+				if p.host != 0 {
+					st.publishable--
+				}
+			}
 			continue
 		}
 
@@ -183,6 +201,12 @@ func (pl *planner) ports(name string, st *state) {
 					PlanOption{ID: "http", Label: "HTTP: domains route to it"},
 					PlanOption{ID: "skip", Label: "Leave it unpublished", Default: true})
 				it.When = whenFor(st)
+				switch pl.answer(name, field) {
+				case "http":
+					pl.makeHTTP(name, st, field, p.target)
+				case "skip":
+					st.publishable--
+				}
 				continue
 			}
 			deny("an admin must publish %s port %d", p.protocol, p.host).AdminOnly = true
@@ -235,7 +259,22 @@ func (pl *planner) ports(name string, st *state) {
 			it = pl.choice(name, field, message, options...)
 		}
 		it.AdminOnly, it.When = true, whenFor(st)
-		owner.app.Ports = append(owner.app.Ports, port)
+		switch answer := pl.answer(name, field); answer {
+		case "":
+			// The plan of the defaults, and a loopback port that is no choice.
+			owner.app.Ports = append(owner.app.Ports, port)
+		case "local", "move", "public":
+			access := appports.AccessLocal
+			if answer == "public" {
+				access = appports.AccessPublic
+			}
+			pl.publishOn(owner, st, port, access, "services."+name+"."+field)
+		case "http":
+			pl.makeHTTP(name, st, field, p.target)
+			st.publishable--
+		case "skip":
+			st.publishable--
+		}
 	}
 
 	if http != 0 && !httpItem {
@@ -244,6 +283,28 @@ func (pl *planner) ports(name string, st *state) {
 	if len(svc.Expose) > 0 {
 		pl.mapped(name, "expose", "nothing to do: every port is reachable inside the project network")
 	}
+}
+
+// publishOn adds a port to owner under a selection. A service that is left out
+// must not publish through the parent it would have run inside.
+func (pl *planner) publishOn(owner, st *state, port appports.Port, access, itemID string) {
+	if owner != st && pl.resolving() && !st.include {
+		return
+	}
+	port.Access = access
+	if access == appports.AccessPublic {
+		port.AllowCIDRs = append([]string{}, pl.in.Allowlists[itemID]...)
+	}
+	owner.app.Ports = append(owner.app.Ports, port)
+}
+
+// makeHTTP answers a port with "HTTP". An application has one HTTP port.
+func (pl *planner) makeHTTP(name string, st *state, field string, target int) {
+	if st.app.ContainerPort != 0 && st.app.ContainerPort != target {
+		pl.refuse(name, field+".second_http", "only one port can be the HTTP port, and port %d already is", st.app.ContainerPort).When = whenFor(st)
+		return
+	}
+	st.app.ContainerPort = target
 }
 
 // domains turns Traefik Host() rules into domains and warns about other labels.
@@ -290,6 +351,13 @@ func (pl *planner) domains(name string, st *state) {
 				pl.choice(name, field, message,
 					PlanOption{ID: "add", Label: "Add " + host, Default: add},
 					PlanOption{ID: "skip", Label: "Do not add it", Default: !add}).When = whenFor(st)
+				if a := pl.answer(name, field); a != "" {
+					add = a == "add"
+					if add && st.app.ContainerPort == 0 {
+						pl.refuse(name, field+".no_port", "%s needs an HTTP port: choose one, or do not add the domain", host).When = whenFor(st)
+						add = false
+					}
+				}
 				if add {
 					st.app.Domains = append(st.app.Domains, PlannedDomain{Hostname: host, Port: st.app.ContainerPort})
 				}

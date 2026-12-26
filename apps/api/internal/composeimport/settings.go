@@ -97,6 +97,10 @@ func (pl *planner) environment(name string, st *state) {
 		field := fmt.Sprintf("env_file[%d]", i)
 		content, ok := pl.file(f.Path)
 		if !ok {
+			if pl.answer(name, field) == "paste" {
+				pl.refuse(name, field+".missing",
+					"`%s` was not sent: add it to files, or choose to import without it", f.Path).When = whenFor(st)
+			}
 			skipByDefault := !bool(f.Required)
 			pl.choice(name, field, fmt.Sprintf("paste the contents of `%s`", f.Path),
 				PlanOption{ID: "paste", Label: "Paste the contents", Default: !skipByDefault},
@@ -228,7 +232,9 @@ func (pl *planner) runtimeSettings(name string, st *state) {
 		seconds := int(math.Ceil(time.Duration(*svc.StopGracePeriod).Seconds()))
 		if seconds > runtimesettings.MaxStopGraceSeconds {
 			limit := runtimesettings.MaxStopGraceSeconds
-			out.StopGraceSeconds = &limit
+			if pl.answer(name, "stop_grace_period") != "default" {
+				out.StopGraceSeconds = &limit
+			}
 			pl.choice(name, "stop_grace_period",
 				fmt.Sprintf("a stop grace of %d seconds is above the maximum of %d", seconds, limit),
 				PlanOption{ID: "clamp", Label: fmt.Sprintf("Use %d seconds", limit), Default: true},
@@ -304,7 +310,9 @@ func (pl *planner) security(name string, st *state) {
 			it.AdminOnly, it.When = true, whenFor(st)
 			return
 		}
-		grant()
+		if pl.answer(name, field) != "skip" {
+			grant()
+		}
 		it := pl.choice(name, field, "grant "+what,
 			PlanOption{ID: "grant", Label: "Grant it", Default: true},
 			PlanOption{ID: "skip", Label: "Import without it"})

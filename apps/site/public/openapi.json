@@ -5596,6 +5596,47 @@
         ]
       }
     },
+    "/api/projects/import/compose/apply": {
+      "post": {
+        "operationId": "ApplyComposeImport",
+        "summary": "Apply Compose Import",
+        "description": "Scoped to a project-pinned token's pin set — a project outside it is rejected, regardless of scope.",
+        "tags": [
+          "Compose Import"
+        ],
+        "x-belune-order": 2,
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/composeApplyResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "write": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/projects/import/compose/plan": {
       "post": {
         "operationId": "PlanComposeImport",
@@ -5605,30 +5646,13 @@
           "Compose Import"
         ],
         "x-belune-order": 1,
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/composePlanRequest"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/Plan"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/composePlanResponse"
                 }
               }
             }
@@ -18677,6 +18701,17 @@
         },
         "type": "object"
       },
+      "ImportedResource": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Input": {
         "properties": {
           "default": {
@@ -21398,30 +21433,35 @@
         },
         "type": "object"
       },
-      "composePlanRequest": {
+      "composeApplyResponse": {
         "properties": {
-          "compose": {
-            "type": "string"
-          },
-          "env": {
-            "type": "string"
-          },
-          "files": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "profiles": {
+          "applications": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/ImportedResource"
             },
             "type": "array"
           },
-          "project_id": {
+          "databases": {
+            "items": {
+              "$ref": "#/components/schemas/ImportedResource"
+            },
+            "type": "array"
+          },
+          "deploy_scheduled": {
+            "type": "boolean"
+          },
+          "message": {
             "type": "string"
           },
-          "project_name": {
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "composePlanResponse": {
+        "properties": {
+          "digest": {
             "type": "string"
           }
         },

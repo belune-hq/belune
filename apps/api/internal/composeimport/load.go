@@ -46,6 +46,9 @@ type Input struct {
 	ProjectName string
 	// BeluneDir is the install directory, which the host path deny list protects.
 	BeluneDir string
+	// Allowlists are the addresses allowed to reach a port answered "public",
+	// keyed by the port's item id. Only apply uses them.
+	Allowlists map[string][]string
 }
 
 // InputError is a request that cannot be planned at all.

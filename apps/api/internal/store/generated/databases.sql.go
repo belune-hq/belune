@@ -899,7 +899,7 @@ func (q *Queries) UpdateDatabaseSlug(ctx context.Context, arg UpdateDatabaseSlug
 }
 
 const updateDatabaseSource = `-- name: UpdateDatabaseSource :exec
-UPDATE databases SET source_kind = $2, source_ref = $3, updated_at = NOW()
+UPDATE databases SET source_kind = $2, source_ref = $3
 WHERE id = $1
 `
 

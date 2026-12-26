@@ -203,3 +203,59 @@ func TestSetPorts(t *testing.T) {
 	require.Len(t, queue.Tasks, 1)
 	assert.Equal(t, portproxy.TaskReconcile, queue.Tasks[0].TypeName)
 }
+
+func TestSetDependencies(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx := context.Background()
+	other := f.newApp(t, "other")
+	stored := func() int {
+		rows, err := testQueries.ListApplicationDependencies(ctx, f.app.ID)
+		require.NoError(t, err)
+		return len(rows)
+	}
+	on := func(id pgtype.UUID) service.DependenciesInput {
+		return service.DependenciesInput{TimeoutSeconds: ptr(60), Targets: []service.DependencyTarget{{Kind: "application", TargetID: id.String()}}}
+	}
+	set := func(app pgtype.UUID, in service.DependenciesInput) error {
+		return store.WithTx(ctx, testPool, func(q *generated.Queries) error {
+			_, err := f.svc.SetDependencies(ctx, q, app, in)
+			return err
+		})
+	}
+
+	rolledBack(t, func(q *generated.Queries) {
+		_, err := f.svc.SetDependencies(ctx, q, f.app.ID, on(other.ID))
+		require.NoError(t, err)
+	})
+	assert.Zero(t, stored())
+	assert.False(t, f.reload(t).DependencyTimeoutSeconds.Valid)
+
+	require.NoError(t, set(f.app.ID, on(other.ID)))
+	assert.Equal(t, 1, stored())
+
+	requireRefusal(t, set(other.ID, on(f.app.ID)), http.StatusBadRequest, "dependency cycle: other → app → other")
+	rows, err := testQueries.ListApplicationDependencies(ctx, other.ID)
+	require.NoError(t, err)
+	assert.Empty(t, rows)
+}
+
+func TestSetNetworkParent(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx := context.Background()
+	parent := f.newApp(t, "parent")
+
+	rolledBack(t, func(q *generated.Queries) {
+		_, err := f.svc.SetNetworkParent(ctx, q, f.app.ID, parent.ID)
+		require.NoError(t, err)
+	})
+	assert.False(t, f.reload(t).NetworkParentID.Valid)
+
+	_, err := f.svc.SetNetworkParent(ctx, testQueries, f.app.ID, f.app.ID)
+	requireRefusal(t, err, http.StatusBadRequest, "its own network")
+	assert.False(t, f.reload(t).NetworkParentID.Valid)
+
+	name, err := f.svc.SetNetworkParent(ctx, testQueries, f.app.ID, parent.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "parent", name)
+	assert.Equal(t, parent.ID, f.reload(t).NetworkParentID)
+}

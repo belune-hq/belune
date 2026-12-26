@@ -129,8 +129,8 @@ var word = regexp.MustCompile(`[A-Za-z0-9_.-]+`)
 
 // mentions indexes, in one pass, which of the wanted names each service's values
 // refer to. Only where it is mentioned is reported, never the value.
-func (pl *planner) mentions(wanted map[string]bool) map[string][]string {
-	out := map[string][]string{}
+func (pl *planner) mentions(wanted map[string]bool) map[string]*references {
+	out := map[string]*references{}
 	for _, name := range pl.names {
 		app := pl.services[name].app
 		scan := func(where, text string) {
@@ -146,8 +146,15 @@ func (pl *planner) mentions(wanted map[string]bool) map[string][]string {
 				}
 			}
 			for t := range found {
-				if ref := name + where; !slices.Contains(out[t], ref) {
-					out[t] = append(out[t], ref)
+				r := out[t]
+				if r == nil {
+					r = &references{}
+					out[t] = r
+				}
+				// Each (service, place) is scanned once, so none repeats.
+				r.total++
+				if len(r.shown) < maxReferencesShown {
+					r.shown = append(r.shown, name+where)
 				}
 			}
 		}
@@ -165,6 +172,12 @@ func (pl *planner) mentions(wanted map[string]bool) map[string][]string {
 }
 
 const maxReferencesShown = 20
+
+// references is where a name is mentioned: the first few, and how many in all.
+type references struct {
+	shown []string
+	total int
+}
 
 // aliasReferences adds, to each rename, who still uses the old name. Nothing is
 // rewritten.
@@ -190,13 +203,13 @@ func (pl *planner) aliasReferences() {
 	for _, r := range pl.renamed {
 		refs := found[strings.ToLower(r.service)]
 		switch {
-		case len(refs) == 0:
+		case refs == nil:
 			messages[r.item] = "; no other service's settings mention the old name"
-		case len(refs) > maxReferencesShown:
+		case refs.total > len(refs.shown):
 			messages[r.item] = fmt.Sprintf("; these still use the old name: %s and %d more",
-				strings.Join(refs[:maxReferencesShown], ", "), len(refs)-maxReferencesShown)
+				strings.Join(refs.shown, ", "), refs.total-len(refs.shown))
 		default:
-			messages[r.item] = "; these still use the old name: " + strings.Join(refs, ", ")
+			messages[r.item] = "; these still use the old name: " + strings.Join(refs.shown, ", ")
 		}
 	}
 	for i := range pl.plan.Items {

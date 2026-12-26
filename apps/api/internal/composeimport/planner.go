@@ -37,6 +37,9 @@ type planner struct {
 	aliases       map[string]bool // network aliases already given out
 	renamed       []rename
 	envFiles      map[string]parsedEnv
+	variables     int   // environment variables built so far
+	content       int   // and their bytes
+	failed        error // the request is too large to plan
 }
 
 // state is what the planner learns about one service and needs across services.
@@ -97,6 +100,9 @@ func BuildPlan(p *types.Project, in Input, role string, f Facts) (*Plan, error) 
 	pl.assignNames()
 	for _, name := range pl.names {
 		pl.service(name, pl.services[name])
+		if pl.failed != nil {
+			return nil, pl.failed
+		}
 	}
 	pl.sharedMounts()
 	pl.dependencies()

@@ -51,6 +51,16 @@ func TestExpansionLimits(t *testing.T) {
 			}
 			return out
 		}(), "")},
+		"reset node":         {Compose: service + "    labels: !reset ['" + strings.Repeat("${", 32_000) + "']\n"},
+		"reset scalar":       {Compose: service + "    image: !reset '" + strings.Repeat("${", 32_000) + "'\n    hostname: a\n"},
+		"unterminated key":   {Compose: service + "    labels: {'" + strings.Repeat("${", 32_000) + "': x}\n"},
+		"env_file variables": {Compose: service + "    env_file: e\n", Files: map[string]string{"e": numbered(5000)}},
+		"variables together": {Compose: "services:\n" + strings.Join(func() (out []string) {
+			for i := range 100 {
+				out = append(out, "  s"+itoa(i)+": {image: a/b:1, env_file: e}\n")
+			}
+			return out
+		}(), ""), Files: map[string]string{"e": numbered(1500)}},
 		"port range":             {Compose: service + "    ports: [\"1-65535:1-65535\"]\n"},
 		"port range variable":    {Compose: service + "    ports: [\"${R}\"]\n", Env: "R=1-65535"},
 		"many ranges":            {Compose: service + "    ports:\n" + strings.Repeat("      - 3000-3999\n", 50)},
@@ -92,4 +102,12 @@ func TestValuesAreNotLogged(t *testing.T) {
 
 	logrus.Warn("unrelated")
 	assert.Contains(t, out.String(), "unrelated", "only the one message is dropped")
+}
+
+func numbered(n int) string {
+	var b strings.Builder
+	for i := range n {
+		b.WriteString("K" + itoa(i) + "=x\n")
+	}
+	return b.String()
 }

@@ -52,6 +52,25 @@ func (pl *planner) envFile(filename, content, format string) (map[string]string,
 	return parsed.vars, parsed.err
 }
 
+// chargeEnv bounds the variables as they are built: env_file contents are not
+// part of the compose file, so nothing has counted them yet.
+func (pl *planner) chargeEnv(name string, vars map[string]string) bool {
+	pl.variables += len(vars)
+	for k, v := range vars {
+		pl.content += len(k) + len(v)
+	}
+	switch {
+	case pl.failed != nil:
+	case len(vars) > maxVariables:
+		pl.failed = inputErrorf("service %q has more than %d environment variables", name, maxVariables)
+	case pl.variables > maxVariables*maxEntryTotals:
+		pl.failed = inputErrorf("the services have more than %d environment variables together", maxVariables*maxEntryTotals)
+	case pl.content > maxExpandedBytes:
+		pl.failed = inputErrorf("%s", errTooLarge)
+	}
+	return pl.failed == nil
+}
+
 // envValues merges env_file and environment, the latter winning, as compose does.
 // It adds no items.
 func (pl *planner) envValues(name string, st *state) map[string]string {
@@ -99,6 +118,9 @@ func (pl *planner) environment(name string, st *state) {
 		}
 	}
 	values := pl.envValues(name, st)
+	if !pl.chargeEnv(name, values) {
+		return
+	}
 	for _, key := range slices.Sorted(maps.Keys(values)) {
 		if !appvalidate.EnvKeyRegex.MatchString(key) {
 			pl.refuse(name, "environment."+key, "invalid env var key: %q", key).When = whenFor(st)

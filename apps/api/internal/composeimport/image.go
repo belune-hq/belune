@@ -232,6 +232,9 @@ func (pl *planner) databaseBlockers(name string, st *state, engine string, off f
 }
 
 // referencedBy lists the variables of other services that mention name as a word.
+// maxReferencedBy bounds a list that every database offer would otherwise repeat.
+const maxReferencedBy = 100
+
 func (pl *planner) referencedBy(name string) []string {
 	word := regexp.MustCompile(`(^|[^A-Za-z0-9_.-])` + regexp.QuoteMeta(name) + `($|[^A-Za-z0-9_-])`)
 	out := []string{}
@@ -242,7 +245,9 @@ func (pl *planner) referencedBy(name string) []string {
 		env := pl.p.Services[other].Environment
 		for _, key := range slices.Sorted(maps.Keys(env)) {
 			if v := env[key]; v != nil && word.MatchString(*v) {
-				out = append(out, other+"."+key)
+				if len(out) < maxReferencedBy {
+					out = append(out, other+"."+key)
+				}
 			}
 		}
 	}

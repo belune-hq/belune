@@ -205,10 +205,34 @@ func length(node any) int {
 	return 1
 }
 
+// chargeTemplates charges every key and value as template text. Some are read by
+// template functions that the interpolation hook never sees (a `!reset` node is
+// dropped by compose-go and still read by the planner).
+func chargeTemplates(node any, b *budget) bool {
+	switch v := node.(type) {
+	case string:
+		return b.template(v)
+	case []any:
+		for _, item := range v {
+			if !chargeTemplates(item, b) {
+				return false
+			}
+		}
+	case map[string]any:
+		for key, item := range v {
+			if !b.template(key) || !chargeTemplates(item, b) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // expansion adds up what a file turns into, before compose-go builds any of it.
 type expansion struct {
 	env      types.Mapping
 	budget   *budget
+	raw      *budget // template work of the text as written
 	size     int
 	commands int
 	ports    int
@@ -247,7 +271,7 @@ func (x *expansion) service(services map[string]any, name string) error {
 	for depth, svc := range chain(services, name) {
 		if depth > 0 {
 			expandedSize(svc, &x.size)
-			if x.size > maxExpandedBytes {
+			if x.size > maxExpandedBytes || !chargeTemplates(svc, x.raw) {
 				return inputErrorf("%s", errTooLarge)
 			}
 		}
@@ -284,10 +308,10 @@ func (x *expansion) service(services map[string]any, name string) error {
 
 // checkExpansion refuses a file that would expand out of proportion to its size.
 func checkExpansion(docs []map[string]any, env types.Mapping) error {
-	x := &expansion{env: env, budget: newBudget(), entries: map[string]int{}}
+	x := &expansion{env: env, budget: newBudget(), raw: newBudget(), entries: map[string]int{}}
 	for _, doc := range docs {
 		expandedSize(doc, &x.size)
-		if x.size > maxExpandedBytes {
+		if x.size > maxExpandedBytes || !chargeTemplates(doc, x.raw) {
 			return inputErrorf("%s", errTooLarge)
 		}
 		services, _ := doc["services"].(map[string]any)

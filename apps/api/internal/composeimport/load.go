@@ -15,9 +15,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/compose-spec/compose-go/v2/dotenv"
 	"github.com/compose-spec/compose-go/v2/loader"
-	"github.com/compose-spec/compose-go/v2/template"
 	"github.com/compose-spec/compose-go/v2/types"
 	"go.yaml.in/yaml/v4"
 )
@@ -71,22 +69,6 @@ func (refuseLoader) Load(_ context.Context, ref string) (string, error) {
 
 func (refuseLoader) Dir(string) string { return workingDir }
 
-// noLookup is the only fallback the .env parser gets: never the server's environment.
-func noLookup(string) (string, bool) { return "", false }
-
-// environment builds the ONLY variables interpolation may see.
-func environment(envText string) (types.Mapping, error) {
-	vars, err := dotenv.UnmarshalBytesWithLookup([]byte(envText), noLookup)
-	if err != nil {
-		return nil, inputErrorf("env: %v", err)
-	}
-	return types.Mapping(vars), nil
-}
-
-func substitute(value string, mapping template.Mapping) (string, error) {
-	return template.SubstituteWithOptions(value, mapping, template.WithoutLogging)
-}
-
 // Load parses the compose file with no access to the server's environment or
 // filesystem. Every error it returns is the caller's input.
 func Load(ctx context.Context, in Input) (project *types.Project, err error) {
@@ -94,11 +76,22 @@ func Load(ctx context.Context, in Input) (project *types.Project, err error) {
 	if strings.TrimSpace(in.Compose) == "" {
 		return nil, inputErrorf("the compose file is empty")
 	}
-	if err := refuseOtherFiles(in.Compose); err != nil {
+	docs, err := refuseOtherFiles(in.Compose)
+	if err != nil {
 		return nil, err
 	}
-	env, err := environment(in.Env)
+	b := newBudget()
+	// The ONLY variables interpolation may see.
+	vars, err := parseEnv(in.Env, ".env", "", nil, b)
 	if err != nil {
+		var tooLarge *InputError
+		if errors.As(err, &tooLarge) {
+			return nil, err
+		}
+		return nil, inputErrorf("env: %v", err)
+	}
+	env := types.Mapping(vars)
+	if err := checkExpansion(docs, env); err != nil {
 		return nil, err
 	}
 
@@ -133,9 +126,11 @@ func Load(ctx context.Context, in Input) (project *types.Project, err error) {
 		o.Profiles = in.Profiles
 		o.ResourceLoaders = []loader.ResourceLoader{refuseLoader{}}
 		o.SetProjectName(name, explicit)
-		// compose-go logs each unset variable by name; the request is not logged.
-		o.Interpolate.Substitute = substitute
+		o.Interpolate.Substitute = b.substitute
 	})
+	if b.exceeded {
+		return nil, inputErrorf("%s", errTooLarge)
+	}
 	if err != nil {
 		return nil, &InputError{msg: strings.ReplaceAll(err.Error(), workingDir+"/", "")}
 	}
@@ -169,23 +164,23 @@ func rawDocuments(compose string) ([]map[string]any, error) {
 
 // refuseOtherFiles refuses include and extends.file by name, before the loader
 // runs. refuseLoader is the backstop; this is the readable message.
-func refuseOtherFiles(compose string) error {
+func refuseOtherFiles(compose string) ([]map[string]any, error) {
 	docs, err := rawDocuments(compose)
 	if err != nil {
-		return inputErrorf("failed to parse %s: %v", composeFile, err)
+		return nil, inputErrorf("failed to parse %s: %v", composeFile, err)
 	}
 	for _, doc := range docs {
 		if _, ok := doc["include"]; ok {
-			return inputErrorf("`include` is not supported: paste one file that holds every service")
+			return nil, inputErrorf("`include` is not supported: paste one file that holds every service")
 		}
 		services, _ := doc["services"].(map[string]any)
 		for _, name := range slices.Sorted(maps.Keys(services)) {
 			svc, _ := services[name].(map[string]any)
 			ext, _ := svc["extends"].(map[string]any)
 			if _, ok := ext["file"]; ok {
-				return inputErrorf("service %q: `extends` from another file is not supported; only services in the same file can be extended", name)
+				return nil, inputErrorf("service %q: `extends` from another file is not supported; only services in the same file can be extended", name)
 			}
 		}
 	}
-	return nil
+	return docs, nil
 }

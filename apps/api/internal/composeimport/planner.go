@@ -33,6 +33,7 @@ type planner struct {
 	services map[string]*state
 	// usedHostPorts is every "proto/port" the plan already publishes.
 	usedHostPorts map[string]string
+	budget        *budget
 }
 
 // state is what the planner learns about one service and needs across services.
@@ -77,6 +78,7 @@ func BuildPlan(p *types.Project, in Input, role string, f Facts) (*Plan, error) 
 		names:         slices.Sorted(maps.Keys(p.Services)),
 		services:      map[string]*state{},
 		usedHostPorts: map[string]string{},
+		budget:        newBudget(),
 	}
 
 	pl.projectItems()
@@ -107,6 +109,9 @@ func BuildPlan(p *types.Project, in Input, role string, f Facts) (*Plan, error) 
 		})
 	}
 	pl.plan.finish()
+	if pl.budget.exceeded || contentSize(pl.plan) > maxExpandedBytes {
+		return nil, inputErrorf("%s", errTooLarge)
+	}
 	return pl.plan, nil
 }
 

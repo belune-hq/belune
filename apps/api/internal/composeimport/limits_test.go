@@ -1,0 +1,82 @@
+package composeimport
+
+import (
+	"bytes"
+	"context"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/sirupsen/logrus"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// Small requests that describe enormous plans are refused quickly and cheaply.
+func TestExpansionLimits(t *testing.T) {
+	doubling := "A=" + strings.Repeat("x", 1000) + "\n"
+	for c := 'B'; c <= 'Z'; c++ {
+		prev := "${" + string(c-1) + "}"
+		doubling += string(c) + "=" + strings.Repeat(prev, 8) + "\n"
+	}
+	service := "services:\n  x:\n    image: a/b:1\n"
+	long := strings.Repeat("y", 200_000)
+	var many strings.Builder
+	many.WriteString("services:\n")
+	for i := range 90 {
+		many.WriteString("  s" + itoa(i) + ": {image: a/b:1, env_file: e, secrets: [s]}\n")
+	}
+	many.WriteString("secrets: {s: {file: f}}\n")
+
+	for name, in := range map[string]Input{
+		".env doubling":          {Compose: service, Env: doubling},
+		"env_file doubling":      {Compose: service + "    env_file: e\n", Files: map[string]string{"e": doubling}},
+		"interpolation":          {Compose: service + "    command: \"" + strings.Repeat("${BIG}", 20_000) + "\"\n", Env: "BIG=" + long},
+		"aliased string":         {Compose: "x-s: &s " + long + "\n" + service + "    command: [" + strings.Repeat("*s,", 500) + "*s]\n"},
+		"shared file":            {Compose: many.String(), Files: map[string]string{"e": "K=1", "f": long}},
+		"long command":           {Compose: service + "    command: " + strings.Repeat("a ", 500_000) + "\n"},
+		"command from variable":  {Compose: service + "    entrypoint: ${BIG}\n", Env: "BIG=" + long},
+		"many commands":          {Compose: "x-c: &c \"" + strings.Repeat("a ", 15_000) + "\"\nservices:\n" + "  a: {image: a/b:1, command: *c}\n" + "  b: {image: a/b:1, command: *c}\n" + "  c: {image: a/b:1, command: *c, entrypoint: *c}\n" + "  d: {image: a/b:1, command: *c, entrypoint: *c}\n" + "  e: {image: a/b:1, command: *c, entrypoint: *c}\n" + "  f: {image: a/b:1, command: *c}\n"},
+		"port range":             {Compose: service + "    ports: [\"1-65535:1-65535\"]\n"},
+		"port range variable":    {Compose: service + "    ports: [\"${R}\"]\n", Env: "R=1-65535"},
+		"many ranges":            {Compose: service + "    ports:\n" + strings.Repeat("      - 3000-3999\n", 50)},
+		"ranges through extends": {Compose: "services:\n  base: {image: a/b:1, ports: [\"1000-1600\"]}\n  x: {extends: base}\n"},
+		"volumes":                {Compose: service + "    volumes:\n" + strings.Repeat("      - /d\n", 5000)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var before, after runtime.MemStats
+			runtime.ReadMemStats(&before)
+			start := time.Now()
+			p, err := Load(context.Background(), in)
+			if err == nil {
+				_, err = BuildPlan(p, in, roleAdmin, Facts{})
+			}
+			runtime.ReadMemStats(&after)
+			var inputErr *InputError
+			require.ErrorAs(t, err, &inputErr)
+			assert.Less(t, time.Since(start), 5*time.Second)
+			assert.Less(t, after.TotalAlloc-before.TotalAlloc, uint64(1<<30), "bytes allocated")
+		})
+	}
+}
+
+// `$name` inside a value can be part of a password, and compose-go logs it.
+func TestValuesAreNotLogged(t *testing.T) {
+	var out bytes.Buffer
+	std := logrus.StandardLogger()
+	previous := std.Out
+	std.SetOutput(&out)
+	t.Cleanup(func() { std.SetOutput(previous) })
+
+	in := Input{
+		Compose: "services:\n  x:\n    image: a/b:1\n    env_file: e\n    command: echo ${hunter3} $hunter4\n",
+		Env:     "P=pa$hunter1\n",
+		Files:   map[string]string{"e": "Q=pa$hunter2\nR=\"${hunter5}\"\n"},
+	}
+	plan(t, in, roleAdmin, Facts{})
+	assert.NotContains(t, out.String(), "hunter")
+
+	logrus.Warn("unrelated")
+	assert.Contains(t, out.String(), "unrelated", "only the one message is dropped")
+}

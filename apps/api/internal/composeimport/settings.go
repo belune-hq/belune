@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/compose-spec/compose-go/v2/dotenv"
 	"github.com/compose-spec/compose-go/v2/types"
 
 	"github.com/belune-hq/belune/internal/appvalidate"
@@ -46,12 +45,8 @@ func (pl *planner) envValues(name string, st *state) map[string]string {
 		if !ok {
 			continue
 		}
-		vars := types.Mapping{}
-		lookup := func(k string) (string, bool) {
-			v, ok := pl.p.Environment[k]
-			return v, ok
-		}
-		if err := dotenv.ParseWithFormat(strings.NewReader(content), f.Path, vars, lookup, f.Format); err != nil {
+		vars, err := parseEnv(content, f.Path, f.Format, pl.p.Environment, pl.budget)
+		if err != nil {
 			continue
 		}
 		maps.Copy(out, vars)
@@ -75,11 +70,7 @@ func (pl *planner) environment(name string, st *state) {
 				PlanOption{ID: "skip", Label: "Import without it", Default: skipByDefault})
 			continue
 		}
-		lookup := func(k string) (string, bool) {
-			v, ok := pl.p.Environment[k]
-			return v, ok
-		}
-		if err := dotenv.ParseWithFormat(strings.NewReader(content), f.Path, types.Mapping{}, lookup, f.Format); err != nil {
+		if _, err := parseEnv(content, f.Path, f.Format, pl.p.Environment, pl.budget); err != nil {
 			pl.refuse(name, field, "`%s` could not be read: %s", f.Path, err)
 			continue
 		}

@@ -24,14 +24,22 @@ type fixtureCase struct {
 	Profiles    []string          `json:"profiles"`
 	ProjectName string            `json:"project_name"`
 	Facts       Facts             `json:"facts"`
+	// Choices resolves a selection; a fixture without it is the plan as offered.
+	Choices    map[string]string   `json:"choices"`
+	Allowlists map[string][]string `json:"allowlists"`
 }
 
 func plan(t *testing.T, in Input, role string, f Facts) *Plan {
 	t.Helper()
+	return planChosen(t, in, role, f, nil)
+}
+
+func planChosen(t *testing.T, in Input, role string, f Facts, choices map[string]string) *Plan {
+	t.Helper()
 	p, err := Load(context.Background(), in)
 	require.NoError(t, err)
 	f.AliasesSupported = true
-	out, err := BuildPlan(p, in, role, f)
+	out, err := BuildPlan(p, in, role, f, choices)
 	require.NoError(t, err)
 	return out
 }
@@ -57,12 +65,12 @@ func TestFixtures(t *testing.T) {
 			if raw, err := os.ReadFile("testdata/" + name + ".json"); err == nil {
 				require.NoError(t, json.Unmarshal(raw, &c))
 			}
-			in := Input{Compose: string(compose), Env: c.Env, Files: c.Files, Profiles: c.Profiles, ProjectName: c.ProjectName}
+			in := Input{Compose: string(compose), Env: c.Env, Files: c.Files, Profiles: c.Profiles, ProjectName: c.ProjectName, Allowlists: c.Allowlists}
 
-			got := encode(t, plan(t, in, roleAdmin, c.Facts))
+			got := encode(t, planChosen(t, in, roleAdmin, c.Facts, c.Choices))
 			// Determinism: map iteration order must never reach the output.
 			for range 20 {
-				require.Equal(t, got, encode(t, plan(t, in, roleAdmin, c.Facts)), "the plan changed between runs")
+				require.Equal(t, got, encode(t, planChosen(t, in, roleAdmin, c.Facts, c.Choices)), "the plan changed between runs")
 			}
 
 			golden := "testdata/" + name + ".plan.json"
@@ -271,7 +279,7 @@ services:
 	// Below Docker 28 nothing about names is promised, and nothing blocks.
 	loaded, err := Load(context.Background(), in)
 	require.NoError(t, err)
-	old, err := BuildPlan(loaded, in, roleAdmin, facts)
+	old, err := BuildPlan(loaded, in, roleAdmin, facts, nil)
 	require.NoError(t, err)
 	for _, i := range old.Items {
 		if i.Field == "network_alias" && !strings.HasSuffix(i.ID, ".unsearched") {
@@ -333,7 +341,7 @@ func TestNoLeaks(t *testing.T) {
 			return nil, err
 		}
 		assert.NotContains(t, encode(t, p), canary, "the loaded project holds the canary")
-		out, err := BuildPlan(p, in, roleAdmin, Facts{})
+		out, err := BuildPlan(p, in, roleAdmin, Facts{}, nil)
 		require.NoError(t, err)
 		assert.NotContains(t, encode(t, out), canary)
 		return out, nil

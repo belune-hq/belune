@@ -1,0 +1,20 @@
+{
+  "facts": {
+    "ExistingVolumes": {
+      "existing-data": {
+        "Exists": true
+      }
+    }
+  },
+  "choices": {
+    "services.app.volumes[0]": "fresh",
+    "services.app.volumes[1]": "volume",
+    "services.app.volumes[2]": "skip",
+    "services.app.volumes[3]": "host_path",
+    "services.app.volumes[4]": "skip",
+    "services.app.volumes[5]": "skip",
+    "services.app.volumes[6]": "paste",
+    "services.app.env_file[0]": "skip",
+    "services.app.secrets[0]": "skip"
+  }
+}

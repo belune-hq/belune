@@ -148,6 +148,12 @@ func (s *Service) CheckCurrentUsage(ctx context.Context, projectID, userID pgtyp
 // cpu/memory request would not exceed either the project or the owning user's
 // quota. A zero cpuDelta or memoryDelta still consumes one application slot.
 func (s *Service) CheckApplicationCreate(ctx context.Context, projectID, userID pgtype.UUID, cpuDelta float64, memoryBytesDelta int64) error {
+	return s.CheckApplicationsCreate(ctx, projectID, userID, 1, cpuDelta, memoryBytesDelta)
+}
+
+// CheckApplicationsCreate is CheckApplicationCreate for several applications at
+// once; the deltas are their sums.
+func (s *Service) CheckApplicationsCreate(ctx context.Context, projectID, userID pgtype.UUID, apps int64, cpuDelta float64, memoryBytesDelta int64) error {
 	projLimits, err := s.LimitsFor(ctx, ScopeProject, projectID)
 	if err != nil {
 		return err
@@ -156,7 +162,7 @@ func (s *Service) CheckApplicationCreate(ctx context.Context, projectID, userID 
 	if err != nil {
 		return err
 	}
-	if err := checkDelta(ScopeProject, projLimits, projUsage, 1, cpuDelta, memoryBytesDelta); err != nil {
+	if err := checkDelta(ScopeProject, projLimits, projUsage, apps, cpuDelta, memoryBytesDelta); err != nil {
 		return err
 	}
 
@@ -168,7 +174,7 @@ func (s *Service) CheckApplicationCreate(ctx context.Context, projectID, userID 
 	if err != nil {
 		return err
 	}
-	return checkDelta(ScopeUser, userLimits, userUsage, 1, cpuDelta, memoryBytesDelta)
+	return checkDelta(ScopeUser, userLimits, userUsage, apps, cpuDelta, memoryBytesDelta)
 }
 
 func checkDelta(scope string, limits Limits, cur Usage, appDelta int64, cpuDelta float64, memDelta int64) error {

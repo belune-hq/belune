@@ -1,0 +1,14 @@
+services:
+  app:
+    image: a/b:1
+    cap_add: [NET_ADMIN, NET_RAW]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    stop_grace_period: 10m
+    ports: ["80:80"]
+    labels: ["traefik.enable=true", "traefik.http.routers.a.rule=Host(`a.example.com`)"]
+  db:
+    image: postgres
+    environment: {POSTGRES_PASSWORD: x}
+  api:
+    image: a/api:1
+    depends_on: [db]

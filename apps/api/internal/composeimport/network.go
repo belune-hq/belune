@@ -100,7 +100,7 @@ func (pl *planner) dependencies() {
 	edges := map[string][]string{}
 	for _, name := range pl.names {
 		st := pl.services[name]
-		managed := st.offer != nil && st.offer.DefaultOn
+		managed := st.managed
 		if st.parent != "" && pl.services[st.parent] != nil {
 			edges[name] = append(edges[name], st.parent)
 		}
@@ -137,7 +137,7 @@ func (pl *planner) dependencies() {
 				continue
 			}
 			kind, mode := depwait.KindApplication, depwait.RunModeService
-			if t.offer != nil && t.offer.DefaultOn {
+			if t.managed {
 				kind = depwait.KindDatabase
 			} else if t.job {
 				mode = depwait.RunModeJob
@@ -267,6 +267,9 @@ func (pl *planner) sharedNetworks() {
 		}
 		group := netshare.Group{Parent: member(st.app)}
 		for _, child := range st.children {
+			if pl.resolving() && !pl.services[child].include {
+				continue
+			}
 			group.Children = append(group.Children, member(pl.services[child].app))
 		}
 		for i, collision := range group.Collisions() {

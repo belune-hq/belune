@@ -1,0 +1,17 @@
+{
+  "choices": {
+    "services.web.ports[1]": "public",
+    "services.web.ports[2]": "skip",
+    "services.web.ports[3]": "local",
+    "services.side.ports[0]": "move",
+    "services.side.ports[1]": "skip",
+    "services.solo.ports[0]": "local",
+    "services.solo.domains.s.example.com": "skip",
+    "services.other.ports[0]": "skip"
+  },
+  "allowlists": {
+    "services.web.ports[1]": [
+      "203.0.113.0/24"
+    ]
+  }
+}

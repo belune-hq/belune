@@ -1,0 +1,12 @@
+services:
+  db:
+    image: postgres:16.4
+    environment: {POSTGRES_PASSWORD: pw}
+  cache:
+    image: redis:7
+  api:
+    image: a/api:1
+    depends_on: [db, cache]
+  extra:
+    image: a/extra:1
+    privileged: true

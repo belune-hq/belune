@@ -27,6 +27,10 @@ const (
 	maxVariables   = 2000 // environment, labels, annotations
 	maxEntryTotals = 10   // times the per-service limit, for the whole file
 	maxFiles       = 500
+	maxDocuments   = 10
+	maxDomains     = 100 // per service
+	// What one mounted file costs beyond its bytes, so empty ones are counted too.
+	mountOverhead = 256
 	// compose-go splits a command written as one string in quadratic time, so a
 	// 1 MiB one would hold a CPU for minutes.
 	maxCommandBytes = 32 << 10
@@ -163,21 +167,31 @@ func portCount(spec string) int {
 	return z - a + 1
 }
 
-// chain is a service followed by everything it extends, nearest first.
-func chain(services map[string]any, name string) []map[string]any {
+// definitions are every definition of a service and of all it extends, in any
+// document: compose merges them.
+func definitions(docs []map[string]any, name string) []map[string]any {
 	var out []map[string]any
 	seen := map[string]bool{}
-	for name != "" && !seen[name] {
-		seen[name] = true
-		svc, _ := services[name].(map[string]any)
-		out = append(out, svc)
-		switch ext := svc["extends"].(type) {
-		case string:
-			name = ext
-		case map[string]any:
-			name, _ = ext["service"].(string)
-		default:
-			name = ""
+	for queue := []string{name}; len(queue) > 0; queue = queue[1:] {
+		current := queue[0]
+		if current == "" || seen[current] {
+			continue
+		}
+		seen[current] = true
+		for _, doc := range docs {
+			services, _ := doc["services"].(map[string]any)
+			svc, ok := services[current].(map[string]any)
+			if !ok {
+				continue
+			}
+			out = append(out, svc)
+			switch ext := svc["extends"].(type) {
+			case string:
+				queue = append(queue, ext)
+			case map[string]any:
+				next, _ := ext["service"].(string)
+				queue = append(queue, next)
+			}
 		}
 	}
 	return out
@@ -266,9 +280,9 @@ func (x *expansion) command(s string) error {
 }
 
 // service charges one service for everything it defines or inherits.
-func (x *expansion) service(services map[string]any, name string) error {
+func (x *expansion) service(docs []map[string]any, name string) error {
 	own := map[string]int{}
-	for depth, svc := range chain(services, name) {
+	for depth, svc := range definitions(docs, name) {
 		if depth > 0 {
 			expandedSize(svc, &x.size)
 			if x.size > maxExpandedBytes || !chargeTemplates(svc, x.raw) {
@@ -309,14 +323,15 @@ func (x *expansion) service(services map[string]any, name string) error {
 // checkExpansion refuses a file that would expand out of proportion to its size.
 func checkExpansion(docs []map[string]any, env types.Mapping) error {
 	x := &expansion{env: env, budget: newBudget(), raw: newBudget(), entries: map[string]int{}}
+	names := map[string]bool{}
 	for _, doc := range docs {
 		expandedSize(doc, &x.size)
 		if x.size > maxExpandedBytes || !chargeTemplates(doc, x.raw) {
 			return inputErrorf("%s", errTooLarge)
 		}
 		services, _ := doc["services"].(map[string]any)
-		if len(services) > MaxServices {
-			return inputErrorf("the compose file has %d services; at most %d can be imported", len(services), MaxServices)
+		for name := range services {
+			names[name] = true
 		}
 		// Anything outside `services` is walked once; services one by one below.
 		rest := maps.Clone(doc)
@@ -324,10 +339,13 @@ func checkExpansion(docs []map[string]any, env types.Mapping) error {
 		if err := commandStrings(rest, x.command); err != nil {
 			return err
 		}
-		for _, name := range slices.Sorted(maps.Keys(services)) {
-			if err := x.service(services, name); err != nil {
-				return err
-			}
+	}
+	if len(names) > MaxServices {
+		return inputErrorf("the compose file has %d services; at most %d can be imported", len(names), MaxServices)
+	}
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		if err := x.service(docs, name); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -357,19 +375,4 @@ func commandStrings(node any, visit func(string) error) error {
 		}
 	}
 	return nil
-}
-
-// contentSize is what the plan carries of the user's values and files, where one
-// file used by many services counts each time.
-func contentSize(p *Plan) int {
-	total := 0
-	for _, s := range p.Services {
-		for _, e := range s.App.Env {
-			total += len(e.Key) + len(e.Value)
-		}
-		for _, f := range s.App.FileMounts {
-			total += len(f.Content)
-		}
-	}
-	return total
 }

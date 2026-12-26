@@ -266,6 +266,10 @@ func (pl *planner) domains(name string, st *state) {
 			for _, m := range quoted.FindAllStringSubmatch(call[1], -1) {
 				host := strings.ToLower(m[1])
 				other = other || host == "" // an unset variable left nothing to add
+				if len(seen) >= maxDomains {
+					other = true
+					break
+				}
 				if host == "" || seen[host] {
 					continue
 				}

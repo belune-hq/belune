@@ -25,10 +25,8 @@ var secretKey = regexp.MustCompile(`(?i)PASSWORD|SECRET|TOKEN|KEY|PASS`)
 // file. A reference to ".env" is the .env the user already sent.
 func (pl *planner) file(ref string) (string, bool) {
 	want := path.Clean(ref)
-	for _, key := range slices.Sorted(maps.Keys(pl.in.Files)) {
-		if path.Clean(key) == want {
-			return pl.in.Files[key], true
-		}
+	if content, ok := pl.files[want]; ok {
+		return content, true
 	}
 	if want == ".env" && pl.in.Env != "" {
 		return pl.in.Env, true

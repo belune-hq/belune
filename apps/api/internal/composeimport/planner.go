@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"path"
 	"reflect"
 	"regexp"
 	"slices"
@@ -40,6 +41,9 @@ type planner struct {
 	variables     int   // environment variables built so far
 	content       int   // and their bytes
 	failed        error // the request is too large to plan
+	strings       map[string]stringVariables
+	files         map[string]string      // supplied files by cleaned path
+	envIndex      map[string]*references // who mentions which service in `environment`
 }
 
 // state is what the planner learns about one service and needs across services.
@@ -87,8 +91,15 @@ func BuildPlan(p *types.Project, in Input, role string, f Facts) (*Plan, error) 
 		budget:        newBudget(),
 		aliases:       map[string]bool{},
 		envFiles:      map[string]parsedEnv{},
+		strings:       map[string]stringVariables{},
+		files:         map[string]string{},
 	}
 
+	for _, key := range slices.Sorted(maps.Keys(in.Files)) {
+		if clean := path.Clean(key); pl.files[clean] == "" {
+			pl.files[clean] = in.Files[key]
+		}
+	}
 	pl.projectItems()
 	for _, name := range pl.names {
 		svc := p.Services[name]
@@ -122,7 +133,10 @@ func BuildPlan(p *types.Project, in Input, role string, f Facts) (*Plan, error) 
 		})
 	}
 	pl.plan.finish()
-	if pl.budget.exceeded || contentSize(pl.plan) > maxExpandedBytes {
+	if pl.failed != nil {
+		return nil, pl.failed
+	}
+	if pl.budget.exceeded {
 		return nil, inputErrorf("%s", errTooLarge)
 	}
 	return pl.plan, nil
@@ -207,19 +221,66 @@ var emptyDefault = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*):?-\}`)
 
 // unset returns the variables value refers to that nothing gives a value.
 func (pl *planner) unset(value any) []string {
-	vars := template.ExtractVariables(map[string]any{"v": value}, template.DefaultPattern)
+	found := map[string]bool{}
 	explicit := map[string]bool{}
-	for _, m := range emptyDefault.FindAllStringSubmatch(fmt.Sprint(value), -1) {
-		explicit[m[1]] = true
-	}
-	var out []string
-	for name, v := range vars {
-		if _, ok := pl.p.Environment[name]; ok || v.DefaultValue != "" || v.PresenceValue != "" || v.Required || explicit[name] {
-			continue
+	var walk func(any)
+	walk = func(node any) {
+		switch v := node.(type) {
+		case string:
+			s := pl.variablesIn(v)
+			for _, name := range s.plain {
+				found[name] = true
+			}
+			for _, name := range s.emptied {
+				explicit[name] = true
+			}
+		case []any:
+			for _, item := range v {
+				walk(item)
+			}
+		case map[string]any:
+			for _, item := range v {
+				walk(item)
+			}
 		}
-		out = append(out, name)
 	}
-	slices.Sort(out)
+	walk(value)
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(found)) {
+		if _, ok := pl.p.Environment[name]; !ok && !explicit[name] {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// stringVariables are the variables one string names: those with no fallback,
+// and those explicitly allowed to be empty (`${X:-}`).
+type stringVariables struct{ plain, emptied []string }
+
+// variablesIn is the one place the planner runs the template engine over raw
+// text, so it is where that is charged. Each distinct string is read once.
+func (pl *planner) variablesIn(s string) stringVariables {
+	if !strings.Contains(s, "$") {
+		return stringVariables{}
+	}
+	out, ok := pl.strings[s]
+	if ok {
+		return out
+	}
+	if !pl.budget.template(s) {
+		pl.failed = inputErrorf("%s", errTooLarge)
+		return out
+	}
+	for name, v := range template.ExtractVariables(map[string]any{"v": s}, template.DefaultPattern) {
+		if v.DefaultValue == "" && v.PresenceValue == "" && !v.Required {
+			out.plain = append(out.plain, name)
+		}
+	}
+	for _, m := range emptyDefault.FindAllStringSubmatch(s, -1) {
+		out.emptied = append(out.emptied, m[1])
+	}
+	pl.strings[s] = out
 	return out
 }
 

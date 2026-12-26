@@ -162,6 +162,9 @@ func rawDocuments(compose string) ([]map[string]any, error) {
 			return nil, err
 		}
 		docs = append(docs, doc)
+		if len(docs) > maxDocuments {
+			return nil, fmt.Errorf("at most %d YAML documents", maxDocuments)
+		}
 	}
 }
 

@@ -130,45 +130,54 @@ var word = regexp.MustCompile(`[A-Za-z0-9_.-]+`)
 // mentions indexes, in one pass, which of the wanted names each service's values
 // refer to. Only where it is mentioned is reported, never the value.
 func (pl *planner) mentions(wanted map[string]bool) map[string]*references {
-	out := map[string]*references{}
+	idx := referenceIndex{wanted: wanted, found: map[string]*references{}, limit: maxReferencesShown}
 	for _, name := range pl.names {
 		app := pl.services[name].app
-		scan := func(where, text string) {
-			found := map[string]bool{}
-			for _, token := range word.FindAllString(text, -1) {
-				token = strings.ToLower(token)
-				// "db.example" mentions db; "example.db" does not.
-				first, _, _ := strings.Cut(token, ".")
-				for _, t := range []string{first, strings.TrimRight(token, ".")} {
-					if wanted[t] && t != strings.ToLower(name) {
-						found[t] = true
-					}
-				}
-			}
-			for t := range found {
-				r := out[t]
-				if r == nil {
-					r = &references{}
-					out[t] = r
-				}
-				// Each (service, place) is scanned once, so none repeats.
-				r.total++
-				if len(r.shown) < maxReferencesShown {
-					r.shown = append(r.shown, name+where)
-				}
-			}
-		}
 		for _, e := range app.Env {
-			scan("."+e.Key, e.Value)
+			idx.scan(name, "."+e.Key, e.Value)
 		}
 		svc := pl.p.Services[name]
-		scan(".command", strings.Join(svc.Command, " "))
-		scan(".entrypoint", strings.Join(svc.Entrypoint, " "))
+		idx.scan(name, ".command", strings.Join(svc.Command, " "))
+		idx.scan(name, ".entrypoint", strings.Join(svc.Entrypoint, " "))
 		for _, f := range app.FileMounts {
-			scan(":"+f.MountPath, f.Content)
+			idx.scan(name, ":"+f.MountPath, f.Content)
 		}
 	}
-	return out
+	return idx.found
+}
+
+// referenceIndex finds many names in one pass over each text.
+type referenceIndex struct {
+	wanted map[string]bool // lowercased
+	found  map[string]*references
+	limit  int
+}
+
+// scan records that service's text at where names others. Each (service, where)
+// is scanned once, so no reference repeats.
+func (x *referenceIndex) scan(service, where, text string) {
+	seen := map[string]bool{}
+	for _, token := range word.FindAllString(text, -1) {
+		token = strings.ToLower(token)
+		// "db.example" mentions db; "example.db" does not.
+		first, _, _ := strings.Cut(token, ".")
+		for _, t := range []string{first, strings.TrimRight(token, ".")} {
+			if x.wanted[t] && t != strings.ToLower(service) {
+				seen[t] = true
+			}
+		}
+	}
+	for t := range seen {
+		r := x.found[t]
+		if r == nil {
+			r = &references{}
+			x.found[t] = r
+		}
+		r.total++
+		if len(r.shown) < x.limit {
+			r.shown = append(r.shown, service+where)
+		}
+	}
 }
 
 const maxReferencesShown = 20

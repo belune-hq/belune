@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"maps"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -235,21 +234,27 @@ func (pl *planner) databaseBlockers(name string, st *state, engine string, off f
 // maxReferencedBy bounds a list that every database offer would otherwise repeat.
 const maxReferencedBy = 100
 
+// referencedBy lists the `environment` values that mention a service. The index is
+// built once: looking each name up separately is quadratic.
 func (pl *planner) referencedBy(name string) []string {
-	word := regexp.MustCompile(`(^|[^A-Za-z0-9_.-])` + regexp.QuoteMeta(name) + `($|[^A-Za-z0-9_-])`)
-	out := []string{}
-	for _, other := range pl.names {
-		if other == name {
-			continue
+	if pl.envIndex == nil {
+		wanted := map[string]bool{}
+		for _, other := range pl.names {
+			wanted[strings.ToLower(other)] = true
 		}
-		env := pl.p.Services[other].Environment
-		for _, key := range slices.Sorted(maps.Keys(env)) {
-			if v := env[key]; v != nil && word.MatchString(*v) {
-				if len(out) < maxReferencedBy {
-					out = append(out, other+"."+key)
+		idx := referenceIndex{wanted: wanted, found: map[string]*references{}, limit: maxReferencedBy}
+		for _, other := range pl.names {
+			env := pl.p.Services[other].Environment
+			for _, key := range slices.Sorted(maps.Keys(env)) {
+				if v := env[key]; v != nil {
+					idx.scan(other, "."+key, *v)
 				}
 			}
 		}
+		pl.envIndex = idx.found
 	}
-	return out
+	if r := pl.envIndex[strings.ToLower(name)]; r != nil {
+		return slices.Clone(r.shown)
+	}
+	return []string{}
 }

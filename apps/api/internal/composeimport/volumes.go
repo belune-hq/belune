@@ -224,6 +224,11 @@ func (pl *planner) fileMount(name string, st *state, field, target, content stri
 		pl.refuse(name, field, "%s", err).When = whenFor(st)
 		return false
 	}
+	pl.content += len(content) + len(target) + mountOverhead
+	if pl.content > maxExpandedBytes {
+		pl.failed = inputErrorf("%s", errTooLarge)
+		return false
+	}
 	st.app.FileMounts = append(st.app.FileMounts, PlannedFileMount{MountPath: target, Content: content, IsSecret: secret, FileMode: mode})
 	return true
 }
@@ -256,6 +261,9 @@ func (pl *planner) bind(name string, st *state, field string, v types.ServiceVol
 	if !host {
 		if under := pl.filesUnder(v.Source); len(under) > 0 {
 			for _, key := range under {
+				if pl.failed != nil {
+					return
+				}
 				rel := strings.TrimPrefix(path.Clean(key), path.Clean(v.Source)+"/")
 				sub := field + "." + rel
 				if pl.fileMount(name, st, sub, path.Join(v.Target, rel), pl.in.Files[key], false, "", used) {

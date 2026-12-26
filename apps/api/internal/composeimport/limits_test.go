@@ -61,6 +61,14 @@ func TestExpansionLimits(t *testing.T) {
 			}
 			return out
 		}(), ""), Files: map[string]string{"e": numbered(1500)}},
+		"extends across documents": {Compose: "services:\n  base: !reset {image: '" + strings.Repeat("${", 32_000) + "'}\n  x: {image: a/b:1}\n---\nservices:\n  x: {extends: base}\n"},
+		"many documents":           {Compose: service + strings.Repeat("---\n{}\n", 1000)},
+		"mounted directory": {Compose: "services:\n" + strings.Join(func() (out []string) {
+			for i := range 100 {
+				out = append(out, "  s"+itoa(i)+": {image: a/b:1, volumes: ['./d:/a']}\n")
+			}
+			return out
+		}(), ""), Files: map[string]string{"d/big": long}},
 		"port range":             {Compose: service + "    ports: [\"1-65535:1-65535\"]\n"},
 		"port range variable":    {Compose: service + "    ports: [\"${R}\"]\n", Env: "R=1-65535"},
 		"many ranges":            {Compose: service + "    ports:\n" + strings.Repeat("      - 3000-3999\n", 50)},
@@ -110,4 +118,21 @@ func numbered(n int) string {
 		b.WriteString("K" + itoa(i) + "=x\n")
 	}
 	return b.String()
+}
+
+// Planning work stays proportionate when many services look each other up.
+func TestManyServicesStayFast(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("x-env: &env\n")
+	for i := range 190 {
+		b.WriteString("  K" + itoa(i) + ": " + strings.Repeat("x ", 100) + "\n")
+	}
+	b.WriteString("services:\n")
+	for i := range 100 {
+		b.WriteString("  s" + itoa(i) + ": {image: 'postgres:16', environment: *env}\n")
+	}
+	in := Input{Compose: b.String()}
+	start := time.Now()
+	plan(t, in, roleAdmin, Facts{})
+	assert.Less(t, time.Since(start), 5*time.Second)
 }

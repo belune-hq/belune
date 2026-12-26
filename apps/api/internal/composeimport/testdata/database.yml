@@ -1,0 +1,46 @@
+name: shop
+services:
+  app:
+    image: acme/shop:1
+    environment:
+      DATABASE_URL: postgres://shop:pw@db:5432/shop
+    depends_on: [db, mysql, mongo, redis]
+  db:
+    image: postgres:16-alpine
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: pw
+      TZ: UTC
+    volumes: ["pg:/var/lib/postgresql/data"]
+    healthcheck: {test: ["CMD", "pg_isready"]}
+  mysql:
+    image: docker.io/library/mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpw
+      MYSQL_DATABASE: app
+  mongo:
+    image: mongo:7
+  redis:
+    image: redis:7
+  existing:
+    image: postgres:15
+    environment: {POSTGRES_PASSWORD: pw}
+    volumes: ["old:/var/lib/postgresql/data"]
+  seeded:
+    image: postgres:16
+    environment: {POSTGRES_PASSWORD: pw}
+    volumes: ["./init.sql:/docker-entrypoint-initdb.d/init.sql"]
+  tuned:
+    image: postgres:16
+    command: postgres -c max_connections=200
+    environment: {POSTGRES_PASSWORD: pw}
+  configured:
+    image: mysql:8
+    environment: {MYSQL_ROOT_PASSWORD_FILE: /run/secrets/x}
+    volumes: ["./my.cnf:/etc/mysql/my.cnf"]
+  vector: {image: "pgvector/pgvector:pg16"}
+  maria: {image: "mariadb:11"}
+volumes:
+  pg:
+  old:

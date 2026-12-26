@@ -31,6 +31,9 @@
       "name": "App Templates"
     },
     {
+      "name": "Compose Import"
+    },
+    {
       "name": "Applications"
     },
     {
@@ -5568,6 +5571,64 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "write": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/projects/import/compose/plan": {
+      "post": {
+        "operationId": "PlanComposeImport",
+        "summary": "Plan Compose Import",
+        "description": "Scoped to a project-pinned token's pin set — a project outside it is rejected, regardless of scope.",
+        "tags": [
+          "Compose Import"
+        ],
+        "x-belune-order": 1,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/composePlanRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Plan"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -17690,6 +17751,55 @@
         },
         "type": "object"
       },
+      "DatabaseCredentials": {
+        "properties": {
+          "database_name": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "root_password": {
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DatabaseOffer": {
+        "properties": {
+          "credentials": {
+            "$ref": "#/components/schemas/DatabaseCredentials"
+          },
+          "default_on": {
+            "type": "boolean"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "network_alias": {
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "referenced_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Degradation": {
         "properties": {
           "feature": {
@@ -18960,6 +19070,394 @@
               "string",
               "null"
             ]
+          }
+        },
+        "type": "object"
+      },
+      "Plan": {
+        "properties": {
+          "available_profiles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "blocking": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanItem"
+            },
+            "type": "array"
+          },
+          "project_name": {
+            "type": "string"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedService"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/PlanSummary"
+          },
+          "volumes": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedVolume"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "PlanItem": {
+        "properties": {
+          "admin_only": {
+            "type": "boolean"
+          },
+          "field": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/PlanOption"
+            },
+            "type": "array"
+          },
+          "service": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          },
+          "with": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "without": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "PlanOption": {
+        "properties": {
+          "default": {
+            "type": "boolean"
+          },
+          "host_port": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PlanSummary": {
+        "properties": {
+          "choice": {
+            "type": "integer"
+          },
+          "mapped": {
+            "type": "integer"
+          },
+          "refused": {
+            "type": "integer"
+          },
+          "warning": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PlannedApp": {
+        "properties": {
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "command": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "container_caps": {
+            "type": "string"
+          },
+          "container_port": {
+            "type": "integer"
+          },
+          "cpu_limit": {
+            "type": "number"
+          },
+          "dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedDependency"
+            },
+            "type": "array"
+          },
+          "devices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedDomain"
+            },
+            "type": "array"
+          },
+          "entrypoint": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "env": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedEnvVar"
+            },
+            "type": "array"
+          },
+          "file_mounts": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedFileMount"
+            },
+            "type": "array"
+          },
+          "health_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlannedHealthCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "host_mounts": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedHostMount"
+            },
+            "type": "array"
+          },
+          "image": {
+            "type": "string"
+          },
+          "memory_limit": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "network_alias": {
+            "type": "string"
+          },
+          "network_parent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ports": {
+            "items": {
+              "$ref": "#/components/schemas/Port"
+            },
+            "type": "array"
+          },
+          "readonly_rootfs": {
+            "type": "boolean"
+          },
+          "replicas": {
+            "type": "integer"
+          },
+          "run_mode": {
+            "type": "string"
+          },
+          "runtime_settings": {
+            "$ref": "#/components/schemas/Settings"
+          },
+          "volumes": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedVolumeMount"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "PlannedDependency": {
+        "properties": {
+          "condition": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PlannedDomain": {
+        "properties": {
+          "hostname": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PlannedEnvVar": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "secret": {
+            "type": "boolean"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PlannedFileMount": {
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "file_mode": {
+            "type": "string"
+          },
+          "is_secret": {
+            "type": "boolean"
+          },
+          "mount_path": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PlannedHealthCheck": {
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "interval_seconds": {
+            "type": "integer"
+          },
+          "retries": {
+            "type": "integer"
+          },
+          "start_period_seconds": {
+            "type": "integer"
+          },
+          "timeout_seconds": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PlannedHostMount": {
+        "properties": {
+          "host_path": {
+            "type": "string"
+          },
+          "mount_path": {
+            "type": "string"
+          },
+          "read_only": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "PlannedService": {
+        "properties": {
+          "app": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlannedApp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "database_offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatabaseOffer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "include": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PlannedVolume": {
+        "properties": {
+          "compose_name": {
+            "type": "string"
+          },
+          "docker_name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PlannedVolumeMount": {
+        "properties": {
+          "external_name": {
+            "type": "string"
+          },
+          "mount_path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -20660,6 +21158,35 @@
           },
           "retain_count": {
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "composePlanRequest": {
+        "properties": {
+          "compose": {
+            "type": "string"
+          },
+          "env": {
+            "type": "string"
+          },
+          "files": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "profiles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "project_name": {
+            "type": "string"
           }
         },
         "type": "object"

@@ -1,0 +1,3 @@
+services:
+  a: {image: acme/x:1}
+  b: {image: acme/x:1, volumes_from: [a]}

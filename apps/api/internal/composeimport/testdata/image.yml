@@ -1,0 +1,12 @@
+services:
+  plain:
+    image: nginx:1.27
+  both:
+    image: ghcr.io/acme/web:2
+    build: .
+  buildonly:
+    build: ./app
+  unset:
+    image: ${REGISTRY}/web:1
+  defaulted:
+    image: ${MIRROR:-docker.io}/library/nginx

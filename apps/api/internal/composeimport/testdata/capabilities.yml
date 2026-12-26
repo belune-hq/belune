@@ -1,0 +1,15 @@
+services:
+  app:
+    image: acme/x:1
+    cap_add: [NET_ADMIN, CAP_NET_RAW, SYS_ADMIN, SYS_TIME, ALL]
+    devices: ["/dev/net/tun:/dev/net/tun", "/dev/dri:/dev/dri"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true", "seccomp:unconfined", "apparmor=unconfined"]
+    sysctls: {net.core.somaxconn: 1024}
+    read_only: true
+  gpu:
+    image: acme/x:1
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]

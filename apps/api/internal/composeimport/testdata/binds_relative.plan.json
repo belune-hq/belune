@@ -1,0 +1,204 @@
+{
+  "project_name": "compose",
+  "available_profiles": [],
+  "services": [
+    {
+      "name": "app",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "app",
+        "image": "acme/app:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "app",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [
+          {
+            "name": "data",
+            "mount_path": "/data"
+          },
+          {
+            "name": "conf-d",
+            "mount_path": "/etc/nginx/conf.d"
+          }
+        ],
+        "host_mounts": [],
+        "file_mounts": [
+          {
+            "mount_path": "/etc/nginx/nginx.conf",
+            "content": "events {}\n",
+            "is_secret": false,
+            "file_mode": "0644"
+          },
+          {
+            "mount_path": "/opt/supplied/a.txt",
+            "content": "a",
+            "is_secret": false,
+            "file_mode": "0644"
+          },
+          {
+            "mount_path": "/opt/supplied/b/c.txt",
+            "content": "c",
+            "is_secret": false,
+            "file_mode": "0644"
+          }
+        ],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    }
+  ],
+  "volumes": [],
+  "items": [
+    {
+      "id": "services.app.include",
+      "service": "app",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"app\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.network_alias",
+      "service": "app",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"app\", as they do in Compose"
+    },
+    {
+      "id": "services.app.image",
+      "service": "app",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/app:1"
+    },
+    {
+      "id": "services.app.volumes[0]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": false,
+      "message": "`./data` becomes a persistent volume at /data; it starts empty, and files in the directory are not copied",
+      "options": [
+        {
+          "id": "volume",
+          "label": "Use a persistent volume",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[1]",
+      "service": "app",
+      "field": "volumes",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "`./nginx.conf` is written to /etc/nginx/nginx.conf"
+    },
+    {
+      "id": "services.app.volumes[2]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": false,
+      "message": "paste the contents of `./missing.yaml`",
+      "options": [
+        {
+          "id": "paste",
+          "label": "Paste the contents",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[3]",
+      "service": "app",
+      "field": "volumes",
+      "status": "choice",
+      "admin_only": false,
+      "message": "`./conf.d` becomes a persistent volume at /etc/nginx/conf.d; it starts empty, and files in the directory are not copied",
+      "options": [
+        {
+          "id": "volume",
+          "label": "Use a persistent volume",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Import without it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.app.volumes[4].a.txt",
+      "service": "app",
+      "field": "volumes",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "`supplied/a.txt` is written to /opt/supplied/a.txt"
+    },
+    {
+      "id": "services.app.volumes[4].b/c.txt",
+      "service": "app",
+      "field": "volumes",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "`supplied/b/c.txt` is written to /opt/supplied/b/c.txt"
+    },
+    {
+      "id": "services.app.volumes[4]",
+      "service": "app",
+      "field": "volumes",
+      "status": "warning",
+      "admin_only": false,
+      "message": "only the files you supplied from `./supplied` are written; anything else in it is not copied"
+    }
+  ],
+  "summary": {
+    "mapped": 5,
+    "choice": 4,
+    "warning": 1,
+    "refused": 0
+  },
+  "blocking": false
+}

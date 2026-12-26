@@ -1,0 +1,1 @@
+{"files": {"./nginx.conf": "events {}\n", "supplied/a.txt": "a", "supplied/b/c.txt": "c"}}

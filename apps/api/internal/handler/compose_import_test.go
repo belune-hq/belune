@@ -1,0 +1,201 @@
+package handler_test
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/belune-hq/belune/internal/runtime"
+	"github.com/belune-hq/belune/internal/service"
+	"github.com/belune-hq/belune/internal/testutil"
+)
+
+const composePlanPath = "/api/projects/import/compose/plan"
+
+const composeStack = `
+services:
+  web:
+    image: acme/web:1
+    ports: ["8080:80"]
+    cap_add: [NET_ADMIN]
+    volumes: [data:/data]
+volumes:
+  data: {name: existing-data}
+`
+
+func planCompose(t *testing.T, token string, body any) (int, map[string]any) {
+	t.Helper()
+	resp := env.DoRequest(t, "POST", composePlanPath, body, testutil.AuthHeader(token))
+	code := resp.StatusCode
+	return code, readJSONClose(t, resp)
+}
+
+// planItem returns the status and message of one item of a plan.
+func planItem(t *testing.T, plan map[string]any, id string) (string, string) {
+	t.Helper()
+	for _, raw := range plan["items"].([]any) {
+		it := raw.(map[string]any)
+		if it["id"] == id {
+			return it["status"].(string), it["message"].(string)
+		}
+	}
+	require.Failf(t, "item not found", "%s in %v", id, plan["items"])
+	return "", ""
+}
+
+func composeRowCounts(t *testing.T) map[string]int {
+	t.Helper()
+	out := map[string]int{}
+	for _, table := range []string{"projects", "applications", "databases", "application_volumes", "adopted_volumes", "audit_logs"} {
+		var n int
+		require.NoError(t, env.Pool.QueryRow(context.Background(), "SELECT count(*) FROM "+table).Scan(&n))
+		out[table] = n
+	}
+	return out
+}
+
+// settledRowCounts waits for the asynchronous audit writer to go quiet.
+func settledRowCounts(t *testing.T) map[string]int {
+	t.Helper()
+	last := composeRowCounts(t)
+	for range 20 {
+		time.Sleep(150 * time.Millisecond)
+		now := composeRowCounts(t)
+		if maps.Equal(last, now) {
+			return now
+		}
+		last = now
+	}
+	require.FailNow(t, "row counts never settled")
+	return nil
+}
+
+func composeVolume(t *testing.T) {
+	t.Helper()
+	env.Runtime.ListVolumes_ = []runtime.VolumeInfo{{Name: "existing-data"}}
+	env.Runtime.InspectVolumeCalls = nil
+	t.Cleanup(func() { env.Runtime.ListVolumes_, env.Runtime.InspectVolumeErr = nil, nil })
+}
+
+func TestComposePlan_RoleChangesThePlanAndNothingIsWritten(t *testing.T) {
+	f := newDepsFixture(t)
+	f.app(t, "web")
+	composeVolume(t)
+	// Audit rows are written asynchronously; let the setup's land first.
+	before := settledRowCounts(t)
+
+	code, admin := planCompose(t, f.admin, map[string]any{"compose": composeStack, "project_id": f.projectID})
+	require.Equal(t, http.StatusOK, code, "%v", admin)
+	status, _ := planItem(t, admin, "services.web.volumes[0]")
+	assert.Equal(t, "choice", status)
+	status, _ = planItem(t, admin, "services.web.cap_add[0]")
+	assert.Equal(t, "choice", status)
+	status, message := planItem(t, admin, "services.web.name")
+	assert.Equal(t, "choice", status, message)
+	assert.Equal(t, []string{"existing-data"}, env.Runtime.InspectVolumeCalls)
+	assert.Equal(t, "exists", admin["volumes"].([]any)[0].(map[string]any)["state"])
+
+	code, member := planCompose(t, f.member, map[string]any{"compose": composeStack, "project_id": f.projectID})
+	require.Equal(t, http.StatusOK, code, "%v", member)
+	status, message = planItem(t, member, "services.web.volumes[0]")
+	assert.Equal(t, "refused", status)
+	assert.Contains(t, message, "an admin must adopt it")
+	status, _ = planItem(t, member, "services.web.cap_add[0]")
+	assert.Equal(t, "refused", status)
+	assert.Equal(t, true, member["blocking"])
+
+	// Into a new project: no project_id, nothing to collide with.
+	code, fresh := planCompose(t, f.member, map[string]any{"compose": composeStack, "project_name": "My Stack"})
+	require.Equal(t, http.StatusOK, code, "%v", fresh)
+	assert.Equal(t, "mystack", fresh["project_name"])
+
+	assert.Equal(t, before, settledRowCounts(t), "planning must write nothing")
+}
+
+func TestComposePlan_SeesClaimsAndPublishedPorts(t *testing.T) {
+	f := newDepsFixture(t)
+	a := f.app(t, "owner")
+	composeVolume(t)
+	ctx := context.Background()
+	_, err := env.Pool.Exec(ctx, `INSERT INTO adopted_volumes (name) VALUES ('existing-data')`)
+	require.NoError(t, err)
+
+	// A claim whose application is gone is adoptable again, as AdoptVolume allows.
+	code, plan := planCompose(t, f.admin, map[string]any{"compose": composeStack})
+	require.Equal(t, http.StatusOK, code, "%v", plan)
+	status, _ := planItem(t, plan, "services.web.volumes[0]")
+	require.Equal(t, "choice", status)
+
+	_, err = env.Pool.Exec(ctx, `INSERT INTO application_volumes (application_id, name, mount_path, external_name) VALUES ($1, 'data', '/data', 'existing-data')`, a)
+	require.NoError(t, err)
+	_, err = env.Pool.Exec(ctx, `INSERT INTO application_ports (application_id, protocol, host_port, container_port) VALUES ($1, 'udp', 5000, 5000)`, a)
+	require.NoError(t, err)
+
+	code, plan = planCompose(t, f.admin, map[string]any{"compose": composeStack})
+	require.Equal(t, http.StatusOK, code, "%v", plan)
+	status, message := planItem(t, plan, "services.web.volumes[0]")
+	assert.Equal(t, "refused", status)
+	assert.Contains(t, message, "owner")
+
+	code, plan = planCompose(t, f.admin, map[string]any{"compose": "services:\n  x:\n    image: a/b:1\n    ports: [\"5000:5000/udp\"]\n"})
+	require.Equal(t, http.StatusOK, code, "%v", plan)
+	_, message = planItem(t, plan, "services.x.ports[0]")
+	assert.Contains(t, message, "already published")
+}
+
+func TestComposePlan_Errors(t *testing.T) {
+	f := newDepsFixture(t)
+	composeVolume(t)
+	_, outsider := createMember(t, f.admin, "compose-outsider@test.com")
+
+	code, body := planCompose(t, outsider, map[string]any{"compose": composeStack, "project_id": f.projectID})
+	assert.Equal(t, http.StatusNotFound, code, "%v", body)
+	code, _ = planCompose(t, f.admin, map[string]any{"compose": composeStack, "project_id": "00000000-0000-0000-0000-000000000001"})
+	assert.Equal(t, http.StatusNotFound, code)
+
+	for name, req := range map[string]map[string]any{
+		"empty":      {"compose": ""},
+		"unparsable": {"compose": "services:\n  x:\n   image: [\n"},
+		"include":    {"compose": "include: [/etc/passwd]\nservices:\n  x:\n    image: a/b:1\n"},
+		"too large":  {"compose": "services: {}\n#" + strings.Repeat("x", 1<<20)},
+	} {
+		code, body = planCompose(t, f.member, req)
+		assert.Equal(t, http.StatusBadRequest, code, "%s: %v", name, body)
+		assert.NotEmpty(t, body["error"], name)
+	}
+
+	env.Runtime.InspectVolumeErr = errors.New("docker is down")
+	code, body = planCompose(t, f.admin, map[string]any{"compose": composeStack})
+	assert.Equal(t, http.StatusServiceUnavailable, code, "%v", body)
+
+	resp := env.DoRequest(t, "POST", composePlanPath, map[string]any{"compose": composeStack}, nil)
+	defer func() { _ = resp.Body.Close() }()
+	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+}
+
+// The project is named in the body, so route middleware cannot apply the pin.
+func TestComposePlan_PinnedToken(t *testing.T) {
+	f := newDepsFixture(t)
+	composeVolume(t)
+	other := extractID(env.CreateProject(t, f.admin, "Other", "other")["id"])
+
+	resp := env.DoRequest(t, "POST", "/api/tokens", map[string]any{
+		"name": "pinned", "scopes": service.AllScopes, "project_ids": []string{f.projectID},
+	}, testutil.AuthHeader(f.admin))
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	token := testutil.ReadJSON(t, resp)["token"].(string)
+
+	code, body := planCompose(t, token, map[string]any{"compose": composeStack, "project_id": f.projectID})
+	assert.Equal(t, http.StatusOK, code, "%v", body)
+	code, body = planCompose(t, token, map[string]any{"compose": composeStack, "project_id": other})
+	assert.Equal(t, http.StatusNotFound, code, "%v", body)
+	code, body = planCompose(t, token, map[string]any{"compose": composeStack})
+	assert.Equal(t, http.StatusForbidden, code, "%v", body)
+}

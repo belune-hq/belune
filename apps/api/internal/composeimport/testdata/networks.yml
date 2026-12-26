@@ -1,0 +1,19 @@
+services:
+  app:
+    image: acme/x:1
+    networks:
+      front:
+        aliases: [web]
+      back:
+    links: ["cache:redis-alias"]
+  cache:
+    image: acme/x:1
+    networks: [back]
+  outside:
+    image: acme/x:1
+    networks: [shared]
+networks:
+  front:
+  back:
+  shared:
+    external: true

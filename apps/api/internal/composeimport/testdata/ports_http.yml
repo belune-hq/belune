@@ -1,0 +1,12 @@
+services:
+  single:
+    image: acme/web:1
+    ports: ["8080:80"]
+  labelled:
+    image: acme/web:1
+    ports: ["9000:9000", "9001:9001"]
+    labels:
+      - traefik.http.services.x.loadbalancer.server.port=9001
+  several:
+    image: acme/web:1
+    ports: ["7000:7000", "7001:7001"]

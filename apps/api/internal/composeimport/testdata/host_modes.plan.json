@@ -1,0 +1,624 @@
+{
+  "project_name": "compose",
+  "available_profiles": [],
+  "services": [
+    {
+      "name": "bridge",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "bridge",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "bridge",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "containernet",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "containernet",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "containernet",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "hostnet",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "hostnet",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "hostnet",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "ipc",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "ipc",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "ipc",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "nonet",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "nonet",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "nonet",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "pid",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "pid",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "pid",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "privileged",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "privileged",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "privileged",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "userns",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "userns",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "userns",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    }
+  ],
+  "volumes": [],
+  "items": [
+    {
+      "id": "services.bridge.include",
+      "service": "bridge",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"bridge\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.bridge.network_alias",
+      "service": "bridge",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"bridge\", as they do in Compose"
+    },
+    {
+      "id": "services.bridge.image",
+      "service": "bridge",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.bridge.network_mode",
+      "service": "bridge",
+      "field": "network_mode",
+      "status": "warning",
+      "admin_only": false,
+      "message": "`network_mode: bridge` is ignored: every application joins the project network"
+    },
+    {
+      "id": "services.containernet.include",
+      "service": "containernet",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"containernet\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.containernet.network_alias",
+      "service": "containernet",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"containernet\", as they do in Compose"
+    },
+    {
+      "id": "services.containernet.image",
+      "service": "containernet",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.containernet.network_mode",
+      "service": "containernet",
+      "field": "network_mode",
+      "status": "refused",
+      "admin_only": false,
+      "message": "`network_mode: container:abc` is not supported"
+    },
+    {
+      "id": "services.hostnet.include",
+      "service": "hostnet",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"hostnet\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.hostnet.network_alias",
+      "service": "hostnet",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"hostnet\", as they do in Compose"
+    },
+    {
+      "id": "services.hostnet.image",
+      "service": "hostnet",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.hostnet.network_mode",
+      "service": "hostnet",
+      "field": "network_mode",
+      "status": "refused",
+      "admin_only": false,
+      "message": "`network_mode: host` is not supported"
+    },
+    {
+      "id": "services.ipc.include",
+      "service": "ipc",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"ipc\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.ipc.network_alias",
+      "service": "ipc",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"ipc\", as they do in Compose"
+    },
+    {
+      "id": "services.ipc.image",
+      "service": "ipc",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.ipc.ipc",
+      "service": "ipc",
+      "field": "ipc",
+      "status": "refused",
+      "admin_only": false,
+      "message": "`ipc: host` is not supported"
+    },
+    {
+      "id": "services.nonet.include",
+      "service": "nonet",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"nonet\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.nonet.network_alias",
+      "service": "nonet",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"nonet\", as they do in Compose"
+    },
+    {
+      "id": "services.nonet.image",
+      "service": "nonet",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.nonet.network_mode",
+      "service": "nonet",
+      "field": "network_mode",
+      "status": "refused",
+      "admin_only": false,
+      "message": "`network_mode: none` is not supported"
+    },
+    {
+      "id": "services.pid.include",
+      "service": "pid",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"pid\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.pid.network_alias",
+      "service": "pid",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"pid\", as they do in Compose"
+    },
+    {
+      "id": "services.pid.image",
+      "service": "pid",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.pid.pid",
+      "service": "pid",
+      "field": "pid",
+      "status": "refused",
+      "admin_only": false,
+      "message": "`pid: host` is not supported"
+    },
+    {
+      "id": "services.privileged.include",
+      "service": "privileged",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"privileged\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.privileged.network_alias",
+      "service": "privileged",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"privileged\", as they do in Compose"
+    },
+    {
+      "id": "services.privileged.image",
+      "service": "privileged",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.privileged.privileged",
+      "service": "privileged",
+      "field": "privileged",
+      "status": "refused",
+      "admin_only": false,
+      "message": "`privileged: true` gives the container the whole host and is not supported"
+    },
+    {
+      "id": "services.userns.include",
+      "service": "userns",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"userns\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.userns.network_alias",
+      "service": "userns",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"userns\", as they do in Compose"
+    },
+    {
+      "id": "services.userns.image",
+      "service": "userns",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.userns.userns_mode",
+      "service": "userns",
+      "field": "userns_mode",
+      "status": "refused",
+      "admin_only": false,
+      "message": "`userns_mode: host` is not supported"
+    }
+  ],
+  "summary": {
+    "mapped": 16,
+    "choice": 8,
+    "warning": 1,
+    "refused": 7
+  },
+  "blocking": true
+}

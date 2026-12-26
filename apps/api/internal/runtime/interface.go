@@ -319,6 +319,10 @@ type ContainerRuntime interface {
 	ResolveImageDigest(ctx context.Context, ref string) (string, error)
 	// ListVolumes lists all volumes on the host with on-disk sizes (read-only).
 	ListVolumes(ctx context.Context) ([]VolumeInfo, error)
+	// InspectVolume looks one volume up by name, without the disk-usage scan
+	// ListVolumes pays. It returns (nil, nil) when no such volume exists; Size and
+	// RefCount are not measured.
+	InspectVolume(ctx context.Context, name string) (*VolumeInfo, error)
 	// ListNetworks lists all networks on the host with attached containers (read-only).
 	ListNetworks(ctx context.Context) ([]NetworkInfo, error)
 	// SystemInfo returns a trimmed `docker info` for the overview page (read-only).

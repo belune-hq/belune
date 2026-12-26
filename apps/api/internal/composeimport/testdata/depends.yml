@@ -1,0 +1,19 @@
+services:
+  api:
+    image: acme/api:1
+    depends_on:
+      checked:
+        condition: service_started
+      unchecked:
+        condition: service_healthy
+        required: false
+        restart: true
+      short:
+        condition: service_started
+  checked:
+    image: acme/x:1
+    healthcheck: {test: ["CMD-SHELL", "true"]}
+  unchecked:
+    image: acme/x:1
+  short:
+    image: acme/x:1

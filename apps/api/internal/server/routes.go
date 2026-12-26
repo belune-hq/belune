@@ -403,6 +403,9 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 				r.Get("/api/templates/{templateId}", h.GetTemplate)
 				r.Post("/api/templates/{templateId}/instantiate", h.InstantiateTemplate)
 
+				// Compose import. Members may plan: the role changes the plan itself.
+				r.Post("/api/projects/import/compose/plan", h.PlanComposeImport)
+
 				// Projects
 				r.Get("/api/projects", h.ListProjects)
 				r.Post("/api/projects", h.CreateProject)

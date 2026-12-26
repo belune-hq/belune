@@ -1,0 +1,26 @@
+services:
+  shell:
+    image: acme/app:1
+    healthcheck:
+      test: curl -f http://localhost/ || exit 1
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 1m
+      start_interval: 2s
+  exec:
+    image: acme/app:1
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "a user's"]
+  disabled:
+    image: acme/app:1
+    healthcheck:
+      disable: true
+  none:
+    image: acme/app:1
+    healthcheck:
+      test: ["NONE"]
+  timings:
+    image: acme/app:1
+    healthcheck:
+      interval: 10s

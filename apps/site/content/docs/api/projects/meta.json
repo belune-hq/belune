@@ -8,6 +8,7 @@
     "get-project-metrics",
     "env",
     "backup-destinations",
-    "templates"
+    "templates",
+    "import"
   ]
 }

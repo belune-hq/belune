@@ -1,0 +1,11 @@
+services:
+  app:
+    image: acme/app:1
+    volumes:
+      - /srv/media:/media:ro
+      - /path/to/config:/config
+      - ${DATA_DIR}/db:/db
+      - /etc/ssl:/ssl
+      - ~/photos:/photos
+      - /etc/localtime:/etc/localtime:ro
+      - /srv/app.conf:/etc/app/app.conf

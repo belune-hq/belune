@@ -3,6 +3,7 @@ package docker
 import (
 	"context"
 	"fmt"
+	cerrdefs "github.com/containerd/errdefs"
 	"log/slog"
 	"strings"
 	"time"
@@ -171,6 +172,23 @@ func (c *Client) ListVolumes(ctx context.Context) (result []runtime.VolumeInfo, 
 		})
 	}
 	return result, nil
+}
+
+// InspectVolume looks one volume up by name.
+func (c *Client) InspectVolume(ctx context.Context, name string) (result *runtime.VolumeInfo, err error) {
+	defer func() { metrics.RecordDockerOp("inspect_volume", err) }()
+
+	v, err := c.cli.VolumeInspect(ctx, name)
+	if cerrdefs.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("inspect volume %s: %w", name, err)
+	}
+	return &runtime.VolumeInfo{
+		Name: v.Name, Driver: v.Driver, Mountpoint: v.Mountpoint, Scope: v.Scope,
+		Size: -1, RefCount: -1, Labels: v.Labels,
+	}, nil
 }
 
 // PruneBuildCache reclaims build caches: it removes the platform's CNB cache

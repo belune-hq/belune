@@ -1,0 +1,9 @@
+services:
+  web:
+    image: acme/app:1
+    volumes: ["files:/files", "./cache:/cache", "/srv/shared:/shared"]
+  worker:
+    image: acme/app:1
+    volumes: ["files:/files", "./cache:/cache", "/srv/shared:/shared"]
+volumes:
+  files:

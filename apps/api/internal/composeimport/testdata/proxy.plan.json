@@ -1,0 +1,563 @@
+{
+  "project_name": "compose",
+  "available_profiles": [],
+  "services": [
+    {
+      "name": "caddy_app",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "caddy_app",
+        "image": "caddy:2",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "caddy_app",
+        "env": [],
+        "container_port": 8080,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "caddy_front",
+      "include": false,
+      "kind": "application",
+      "app": {
+        "name": "caddy_front",
+        "image": "caddy:2",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "caddy_front",
+        "env": [],
+        "container_port": 443,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "nginx",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "nginx",
+        "image": "nginx:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "nginx",
+        "env": [],
+        "container_port": 80,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "traefik",
+      "include": false,
+      "kind": "application",
+      "app": {
+        "name": "traefik",
+        "image": "traefik:v3",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "traefik",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [
+          {
+            "protocol": "tcp",
+            "host_port": 8080,
+            "container_port": 80,
+            "access": "local",
+            "allow_cidrs": []
+          },
+          {
+            "protocol": "tcp",
+            "host_port": 8443,
+            "container_port": 443,
+            "access": "local",
+            "allow_cidrs": []
+          }
+        ],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "web",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "web",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "web",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    }
+  ],
+  "volumes": [],
+  "items": [
+    {
+      "id": "services.caddy_app.include",
+      "service": "caddy_app",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"caddy_app\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.caddy_app.network_alias",
+      "service": "caddy_app",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"caddy_app\", as they do in Compose"
+    },
+    {
+      "id": "services.caddy_app.image",
+      "service": "caddy_app",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image caddy:2"
+    },
+    {
+      "id": "services.caddy_app.ports[0]",
+      "service": "caddy_app",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": false,
+      "message": "container port 8080 is the HTTP port",
+      "options": [
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": true
+        },
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:8080",
+          "default": false,
+          "host_port": 8080
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 8080 to an allowlist",
+          "default": false,
+          "host_port": 8080
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.caddy_front.include",
+      "service": "caddy_front",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"caddy_front\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": false
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "services.caddy_front.proxy",
+      "service": "caddy_front",
+      "field": "proxy",
+      "status": "warning",
+      "admin_only": false,
+      "message": "Belune is the reverse proxy; its domains replace this service"
+    },
+    {
+      "id": "services.caddy_front.network_alias",
+      "service": "caddy_front",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"caddy_front\", as they do in Compose"
+    },
+    {
+      "id": "services.caddy_front.image",
+      "service": "caddy_front",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image caddy:2"
+    },
+    {
+      "id": "services.caddy_front.ports[0]",
+      "service": "caddy_front",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": false,
+      "message": "container port 443 is the HTTP port",
+      "options": [
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": true
+        },
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:8443",
+          "default": false,
+          "host_port": 8443
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 8443 to an allowlist",
+          "default": false,
+          "host_port": 8443
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.nginx.include",
+      "service": "nginx",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"nginx\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.nginx.network_alias",
+      "service": "nginx",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"nginx\", as they do in Compose"
+    },
+    {
+      "id": "services.nginx.image",
+      "service": "nginx",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image nginx:1"
+    },
+    {
+      "id": "services.nginx.ports[0]",
+      "service": "nginx",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": false,
+      "message": "container port 80 is the HTTP port",
+      "options": [
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": true
+        },
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:8080",
+          "default": false,
+          "host_port": 8080
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 8080 to an allowlist",
+          "default": false,
+          "host_port": 8080
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.traefik.include",
+      "service": "traefik",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"traefik\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": false
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "services.traefik.proxy",
+      "service": "traefik",
+      "field": "proxy",
+      "status": "warning",
+      "admin_only": false,
+      "message": "Belune is the reverse proxy; its domains replace this service"
+    },
+    {
+      "id": "services.traefik.network_alias",
+      "service": "traefik",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"traefik\", as they do in Compose"
+    },
+    {
+      "id": "services.traefik.image",
+      "service": "traefik",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image traefik:v3"
+    },
+    {
+      "id": "services.traefik.volumes[0]",
+      "service": "traefik",
+      "field": "volumes",
+      "status": "refused",
+      "admin_only": false,
+      "message": "mounting the Docker socket (/var/run/docker.sock) is not supported"
+    },
+    {
+      "id": "services.traefik.ports[0]",
+      "service": "traefik",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "host port 80 is reserved by the server; publish container port 80 on 8080 instead",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:8080",
+          "default": true,
+          "host_port": 8080
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 8080 to an allowlist",
+          "default": false,
+          "host_port": 8080
+        },
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.traefik.ports[1]",
+      "service": "traefik",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "host port 443 is reserved by the server; publish container port 443 on 8443 instead",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:8443",
+          "default": true,
+          "host_port": 8443
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 8443 to an allowlist",
+          "default": false,
+          "host_port": 8443
+        },
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.web.include",
+      "service": "web",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"web\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.web.network_alias",
+      "service": "web",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"web\", as they do in Compose"
+    },
+    {
+      "id": "services.web.image",
+      "service": "web",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.web.depends_on.traefik",
+      "service": "web",
+      "field": "depends_on",
+      "status": "warning",
+      "admin_only": false,
+      "message": "it does not wait for traefik, which is left out"
+    }
+  ],
+  "summary": {
+    "mapped": 10,
+    "choice": 10,
+    "warning": 3,
+    "refused": 1
+  },
+  "blocking": false
+}

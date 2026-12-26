@@ -1,0 +1,10 @@
+x-base: &base
+  restart: always
+services:
+  base:
+    <<: *base
+    image: acme/x:1
+    environment: {A: "1"}
+  child:
+    extends: base
+    environment: {B: "2"}

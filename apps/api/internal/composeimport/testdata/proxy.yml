@@ -1,0 +1,17 @@
+services:
+  traefik:
+    image: traefik:v3
+    ports: ["80:80", "443:443"]
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock"]
+  caddy_front:
+    image: caddy:2
+    ports: ["443:443"]
+  caddy_app:
+    image: caddy:2
+    ports: ["8080:8080"]
+  nginx:
+    image: nginx:1
+    ports: ["80:80"]
+  web:
+    image: acme/x:1
+    depends_on: [traefik]

@@ -1,0 +1,23 @@
+services:
+  app:
+    image: acme/app:1
+    volumes:
+      - data:/var/lib/app
+      - old:/var/lib/old:ro
+      - taken:/var/lib/taken
+      - elsewhere:/var/lib/elsewhere
+      - /var/lib/anon
+      - missing_external:/var/lib/ext
+      - nfs:/var/lib/nfs
+volumes:
+  data:
+  old:
+  taken:
+    name: taken
+  elsewhere:
+    name: elsewhere
+  missing_external:
+    external: true
+  nfs:
+    driver_opts:
+      type: nfs

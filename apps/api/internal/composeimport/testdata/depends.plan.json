@@ -1,0 +1,374 @@
+{
+  "project_name": "compose",
+  "available_profiles": [],
+  "services": [
+    {
+      "name": "api",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "api",
+        "image": "acme/api:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "api",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [
+          {
+            "name": "checked",
+            "kind": "application",
+            "condition": "ready"
+          },
+          {
+            "name": "short",
+            "kind": "application",
+            "condition": "ready"
+          },
+          {
+            "name": "unchecked",
+            "kind": "application",
+            "condition": "ready"
+          }
+        ],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "checked",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "checked",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "checked",
+        "env": [],
+        "container_port": 0,
+        "health_check": {
+          "command": "true",
+          "interval_seconds": 0,
+          "timeout_seconds": 0,
+          "retries": 0,
+          "start_period_seconds": 0
+        },
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "short",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "short",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "short",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "unchecked",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "unchecked",
+        "image": "acme/x:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "unchecked",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    }
+  ],
+  "volumes": [],
+  "items": [
+    {
+      "id": "services.api.include",
+      "service": "api",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"api\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.api.network_alias",
+      "service": "api",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"api\", as they do in Compose"
+    },
+    {
+      "id": "services.api.image",
+      "service": "api",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/api:1"
+    },
+    {
+      "id": "services.api.depends_on.checked",
+      "service": "api",
+      "field": "depends_on",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "its deploy waits for checked to be ready"
+    },
+    {
+      "id": "services.api.depends_on.checked.condition",
+      "service": "api",
+      "field": "depends_on",
+      "status": "warning",
+      "admin_only": false,
+      "message": "checked has a health check, so this waits for it to be healthy, not only started"
+    },
+    {
+      "id": "services.api.depends_on.short",
+      "service": "api",
+      "field": "depends_on",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "its deploy waits for short to be ready"
+    },
+    {
+      "id": "services.api.depends_on.unchecked",
+      "service": "api",
+      "field": "depends_on",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "its deploy waits for unchecked to be ready"
+    },
+    {
+      "id": "services.api.depends_on.unchecked.required",
+      "service": "api",
+      "field": "depends_on",
+      "status": "warning",
+      "admin_only": false,
+      "message": "`required: false` is ignored: the deploy waits for unchecked"
+    },
+    {
+      "id": "services.api.depends_on.unchecked.restart",
+      "service": "api",
+      "field": "depends_on",
+      "status": "warning",
+      "admin_only": false,
+      "message": "`restart: true` is ignored: unchecked restarting does not restart this service"
+    },
+    {
+      "id": "services.api.depends_on.unchecked.condition",
+      "service": "api",
+      "field": "depends_on",
+      "status": "warning",
+      "admin_only": false,
+      "message": "unchecked has no health check in the file, so this waits only for it to be running"
+    },
+    {
+      "id": "services.checked.include",
+      "service": "checked",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"checked\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.checked.network_alias",
+      "service": "checked",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"checked\", as they do in Compose"
+    },
+    {
+      "id": "services.checked.image",
+      "service": "checked",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.checked.healthcheck",
+      "service": "checked",
+      "field": "healthcheck",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "the health check command runs inside the container"
+    },
+    {
+      "id": "services.short.include",
+      "service": "short",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"short\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.short.network_alias",
+      "service": "short",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"short\", as they do in Compose"
+    },
+    {
+      "id": "services.short.image",
+      "service": "short",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    },
+    {
+      "id": "services.unchecked.include",
+      "service": "unchecked",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"unchecked\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.unchecked.network_alias",
+      "service": "unchecked",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"unchecked\", as they do in Compose"
+    },
+    {
+      "id": "services.unchecked.image",
+      "service": "unchecked",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image acme/x:1"
+    }
+  ],
+  "summary": {
+    "mapped": 12,
+    "choice": 4,
+    "warning": 4,
+    "refused": 0
+  },
+  "blocking": false
+}

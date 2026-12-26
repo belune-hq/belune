@@ -32,7 +32,13 @@ type ApplicationService struct {
 	// nil means remote objects are left alone, which is the pre-existing
 	// behaviour and is logged rather than silently skipped.
 	destinations *BackupDestinationService
+	// tasks queues the work that follows a committed write. Set by SetTaskEnqueuer;
+	// nil leaves it to the periodic sweeps.
+	tasks TaskEnqueuer
 }
+
+// SetTaskEnqueuer wires the queue used by SyncPortProxy.
+func (s *ApplicationService) SetTaskEnqueuer(tasks TaskEnqueuer) { s.tasks = tasks }
 
 func NewApplicationService(db *pgxpool.Pool, queries *generated.Queries, rts runtime.Runtimes, keyring *crypto.Keyring, fileMountsDir string, destinations *BackupDestinationService) *ApplicationService {
 	return &ApplicationService{

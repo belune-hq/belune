@@ -297,3 +297,11 @@ func DialTCP(ctx context.Context, addr string) bool {
 	_ = conn.Close()
 	return true
 }
+
+// MinJobTimeoutSeconds and MaxJobTimeoutSeconds bound what a job may ask for. The
+// deploy task's own timeout (TASK_TIMEOUT_MINUTES, default 45) covers the build as
+// well, so 2400s (40 min) is the longest a job can run and still leave room for one.
+const (
+	MinJobTimeoutSeconds = 10
+	MaxJobTimeoutSeconds = 2400
+)

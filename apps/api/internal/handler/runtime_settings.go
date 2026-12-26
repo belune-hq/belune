@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 
@@ -9,7 +8,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/belune-hq/belune/internal/runtimesettings"
-	"github.com/belune-hq/belune/internal/store/generated"
 )
 
 // GetApplicationRuntimeSettings returns the application's runtime settings.
@@ -67,32 +65,11 @@ func (h *Handler) UpdateApplicationRuntimeSettings(w http.ResponseWriter, r *htt
 		writeError(w, http.StatusBadRequest, "invalid request body: "+err.Error())
 		return
 	}
-	app, err := h.queries.GetApplication(r.Context(), id)
+	doc, err := h.appService.SetRuntimeSettings(r.Context(), h.queries, id, req)
 	if err != nil {
-		writeServerError(w, r, "failed to read application", err)
+		writeChangeError(w, r, err, "failed to update runtime settings")
 		return
 	}
-	if err := runtimesettings.Validate(req, app.MemoryLimit); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	if len(req.ExtraHosts) > 0 && h.refuseChild(w, r, app, "extra hosts",
-		"Docker allows none on a shared network; remove them (names resolve as they do in %s)") {
-		return
-	}
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(req); err != nil {
-		writeServerError(w, r, "failed to encode runtime settings", err)
-		return
-	}
-	doc := bytes.TrimSpace(buf.Bytes())
-	if err := h.queries.SetApplicationRuntimeSettings(r.Context(), generated.SetApplicationRuntimeSettingsParams{ID: id, RuntimeSettings: doc}); err != nil {
-		writeServerError(w, r, "failed to update runtime settings", err)
-		return
-	}
-
 	h.markConfigChanged(r.Context(), id)
 	var details map[string]any
 	_ = json.Unmarshal(doc, &details)

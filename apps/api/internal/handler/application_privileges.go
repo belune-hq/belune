@@ -3,13 +3,11 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/belune-hq/belune/internal/privileges"
-	"github.com/belune-hq/belune/internal/store/generated"
+	"github.com/belune-hq/belune/internal/service"
 )
 
 // Extra Linux capabilities and host devices widen what a container can do to the
@@ -38,15 +36,8 @@ func (h *Handler) UpdateApplicationPrivileges(w http.ResponseWriter, r *http.Req
 		writeError(w, http.StatusForbidden, "access denied")
 		return
 	}
-	app, err := h.queries.GetApplication(r.Context(), id)
-	if err != nil {
-		writeError(w, http.StatusNotFound, "application not found")
-		return
-	}
-	// A preview runs untrusted PR code. Previews do not inherit these, but this route
-	// takes any application id.
-	if app.ParentApplicationID.Valid {
-		writeError(w, http.StatusBadRequest, "preview deployments cannot be given capabilities or devices")
+	if _, err := h.appService.TargetApplication(r.Context(), h.queries, id, service.ChangePrivileges); err != nil {
+		writeChangeError(w, r, err, "failed to update privileges")
 		return
 	}
 
@@ -57,24 +48,9 @@ func (h *Handler) UpdateApplicationPrivileges(w http.ResponseWriter, r *http.Req
 		writeError(w, http.StatusBadRequest, `invalid request body: expected {"additional_capabilities": [...], "devices": [...]}`)
 		return
 	}
-	var problems []string
-	caps, capErr := privileges.NormaliseCapabilities(req.AdditionalCapabilities)
-	if capErr != nil {
-		problems = append(problems, capErr.Error())
-	}
-	devices, devErr := privileges.NormaliseDevices(req.Devices)
-	if devErr != nil {
-		problems = append(problems, devErr.Error())
-	}
-	if len(problems) > 0 {
-		writeError(w, http.StatusBadRequest, strings.Join(problems, "; "))
-		return
-	}
-
-	if err := h.queries.SetApplicationPrivileges(r.Context(), generated.SetApplicationPrivilegesParams{
-		ID: id, AdditionalCapabilities: caps, Devices: devices,
-	}); err != nil {
-		writeServerError(w, r, "failed to update privileges", err)
+	caps, devices, err := h.appService.SetPrivileges(r.Context(), h.queries, id, req.AdditionalCapabilities, req.Devices)
+	if err != nil {
+		writeChangeError(w, r, err, "failed to update privileges")
 		return
 	}
 	h.markConfigChanged(r.Context(), id)

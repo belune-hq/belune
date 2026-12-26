@@ -1,0 +1,98 @@
+package service_test
+
+// The capability writers, called directly. Each is proven to write, to refuse with a
+// typed error while writing nothing, and to leave nothing behind when the caller's
+// transaction rolls back -- the property the compose importer relies on.
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/belune-hq/belune/internal/runtime"
+	"github.com/belune-hq/belune/internal/service"
+	"github.com/belune-hq/belune/internal/store"
+	"github.com/belune-hq/belune/internal/store/generated"
+	"github.com/belune-hq/belune/internal/testutil"
+)
+
+type writeFixture struct {
+	svc     *service.ApplicationService
+	project generated.Project
+	app     generated.Application
+}
+
+func newWriteFixture(t *testing.T) writeFixture {
+	t.Helper()
+	t.Cleanup(func() { truncate(t) })
+	_, project := seedUserAndProject(t)
+	svc := service.NewApplicationService(testPool, testQueries,
+		runtime.NewLocalRuntimes(&testutil.MockContainerRuntime{}), testKeyring, t.TempDir(), nil)
+	f := writeFixture{svc: svc, project: project}
+	f.app = f.newApp(t, "app")
+	return f
+}
+
+func (f writeFixture) newApp(t *testing.T, name string) generated.Application {
+	t.Helper()
+	app, err := f.svc.Create(context.Background(), service.CreateApplicationParams{
+		ProjectID: f.project.ID, ProjectSlug: f.project.Slug, Name: name, BaseSlug: name,
+		Type: "image", SourceImage: "nginx:alpine", BuildType: "image",
+	})
+	require.NoError(t, err)
+	return app
+}
+
+func (f writeFixture) reload(t *testing.T) generated.Application {
+	t.Helper()
+	got, err := testQueries.GetApplication(context.Background(), f.app.ID)
+	require.NoError(t, err)
+	return got
+}
+
+var errRollback = errors.New("roll it back")
+
+// rolledBack runs fn in a transaction that always rolls back.
+func rolledBack(t *testing.T, fn func(q *generated.Queries)) {
+	t.Helper()
+	err := store.WithTx(context.Background(), testPool, func(q *generated.Queries) error {
+		fn(q)
+		return errRollback
+	})
+	require.ErrorIs(t, err, errRollback)
+}
+
+func requireRefusal(t *testing.T, err error, status int, message string) {
+	t.Helper()
+	var refusal *service.RefusalError
+	require.ErrorAs(t, err, &refusal)
+	assert.Equal(t, status, refusal.Status)
+	assert.Contains(t, refusal.Message, message)
+}
+
+func TestSetPrivileges(t *testing.T) {
+	f := newWriteFixture(t)
+	ctx := context.Background()
+
+	rolledBack(t, func(q *generated.Queries) {
+		_, _, err := f.svc.SetPrivileges(ctx, q, f.app.ID, []string{"NET_ADMIN"}, []string{})
+		require.NoError(t, err)
+	})
+	assert.Empty(t, f.reload(t).AdditionalCapabilities, "a rolled-back write must leave nothing")
+
+	_, _, err := f.svc.SetPrivileges(ctx, testQueries, f.app.ID, []string{"SYS_ADMIN"}, []string{})
+	requireRefusal(t, err, http.StatusBadRequest, "SYS_ADMIN")
+	assert.Empty(t, f.reload(t).AdditionalCapabilities)
+
+	_, _, err = f.svc.SetPrivileges(ctx, testQueries, pgtype.UUID{Valid: true}, []string{}, []string{})
+	requireRefusal(t, err, http.StatusNotFound, "application not found")
+
+	_, _, err = f.svc.SetPrivileges(ctx, testQueries, f.app.ID, []string{"NET_ADMIN"}, []string{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"NET_ADMIN"}, f.reload(t).AdditionalCapabilities)
+}

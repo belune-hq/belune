@@ -19397,6 +19397,9 @@
           "field": {
             "type": "string"
           },
+          "file": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -21469,6 +21472,42 @@
         "properties": {
           "digest": {
             "type": "string"
+          },
+          "resolved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/composeResolved"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "composeResolved": {
+        "properties": {
+          "blocking": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanItem"
+            },
+            "type": "array"
+          },
+          "refusals": {
+            "items": {
+              "$ref": "#/components/schemas/PlanItem"
+            },
+            "type": "array"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedService"
+            },
+            "type": "array"
           }
         },
         "type": "object"

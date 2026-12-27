@@ -287,7 +287,8 @@ func (pl *planner) bind(name string, st *state, field string, v types.ServiceVol
 			options = append(options, PlanOption{ID: "host_path", Label: "Mount " + v.Source + " from the server"})
 		}
 		options = append(options, PlanOption{ID: "skip", Label: "Import without it"})
-		pl.choice(name, field, fmt.Sprintf("paste the contents of `%s`", v.Source), options...).When = whenFor(st)
+		it := pl.choice(name, field, fmt.Sprintf("paste the contents of `%s`", v.Source), options...)
+		it.When, it.File = whenFor(st), path.Clean(v.Source)
 		switch pl.answer(name, field) {
 		case "host_path":
 			pl.hostMount(st, v)
@@ -458,9 +459,10 @@ func (pl *planner) fileObject(name string, st *state, field, what, target string
 		var ok bool
 		if content, ok = pl.file(decl.File); !ok {
 			if pl.claimPath(name, st, field, target, used, appvalidate.FilePath) {
-				pl.choice(name, field, fmt.Sprintf("paste the contents of `%s`", decl.File),
+				it := pl.choice(name, field, fmt.Sprintf("paste the contents of `%s`", decl.File),
 					PlanOption{ID: "paste", Label: "Paste the contents", Default: true},
-					PlanOption{ID: "skip", Label: "Import without it"}).When = whenFor(st)
+					PlanOption{ID: "skip", Label: "Import without it"})
+				it.When, it.File = whenFor(st), path.Clean(decl.File)
 				if pl.answer(name, field) == "paste" {
 					deny("`%s` was not sent: add it to files, or choose to import without it", decl.File)
 				}

@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowDownAZIcon,
   ClockIcon,
+  FileInputIcon,
   FolderIcon,
   PlusIcon,
   RocketIcon,
@@ -213,6 +214,11 @@ function ProjectsOnboarding() {
         <PlusIcon aria-hidden="true" className="size-4" />
         Create your first project
       </Link>
+      <p className="mt-3 text-sm">
+        <Link to="/projects/import" className="text-brand-text hover:underline">
+          Import from Compose
+        </Link>
+      </p>
     </div>
   );
 }
@@ -272,10 +278,19 @@ function ProjectsPage() {
           projects.length === 1 ? "project" : "projects"
         }`}
         actions={
-          <Link to="/projects/new" className={buttonVariants()}>
-            <PlusIcon aria-hidden="true" className="size-4" />
-            New Project
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/projects/import"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <FileInputIcon aria-hidden="true" className="size-4" />
+              Import from Compose
+            </Link>
+            <Link to="/projects/new" className={buttonVariants()}>
+              <PlusIcon aria-hidden="true" className="size-4" />
+              New Project
+            </Link>
+          </div>
         }
       />
 

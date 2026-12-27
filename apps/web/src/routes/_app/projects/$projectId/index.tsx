@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Database,
   DatabaseIcon,
+  FileInputIcon,
   Globe,
   LayersIcon,
   PlusIcon,
@@ -12,7 +13,7 @@ import { useDatabases } from "@/lib/hooks/use-databases";
 import { useProject } from "@/lib/hooks/use-projects";
 import { useProjectMetrics } from "@/lib/hooks/use-project-metrics";
 import { useAuthStore } from "@/lib/stores/auth";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   SegmentedControl,
@@ -134,6 +135,14 @@ function ProjectOverview() {
               <span className="text-text-faint text-xs">
                 {items.length} service{items.length === 1 ? "" : "s"}
               </span>
+              <Link
+                to="/projects/import"
+                search={{ project: projectId }}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <FileInputIcon aria-hidden="true" className="size-4" />
+                Import Compose
+              </Link>
               <Button
                 variant="outline"
                 size="sm"

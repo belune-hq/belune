@@ -275,3 +275,67 @@ func TestComposePlan_ConcurrencyLimit(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, code)
 	}
 }
+
+// Choices add a preview; the offered plan and its digest do not move.
+func TestComposePlan_ResolvedPreview(t *testing.T) {
+	f := newDepsFixture(t)
+	compose := "services:\n  web:\n    image: a/b:1\n    ports: [\"5432:5432\", \"6000:6000\"]\n"
+	body := map[string]any{"compose": compose, "project_name": "p"}
+
+	code, offered := planCompose(t, f.admin, body)
+	require.Equal(t, http.StatusOK, code, "%v", offered)
+	assert.NotContains(t, offered, "resolved")
+	assert.Equal(t, false, offered["blocking"])
+
+	body["choices"] = map[string]string{}
+	code, defaults := planCompose(t, f.admin, body)
+	require.Equal(t, http.StatusOK, code, "%v", defaults)
+	assert.Equal(t, []any{}, defaults["resolved"].(map[string]any)["refusals"])
+
+	// "public" without an allowlist is refused only once it is chosen.
+	body["choices"] = map[string]string{"services.web.ports[0]": "public"}
+	code, public := planCompose(t, f.admin, body)
+	require.Equal(t, http.StatusOK, code, "%v", public)
+	resolved := public["resolved"].(map[string]any)
+	assert.Equal(t, true, resolved["blocking"])
+	require.NotEmpty(t, resolved["refusals"])
+	assert.Contains(t, resolved["refusals"].([]any)[0].(map[string]any)["message"], "allowlist")
+	delete(public, "resolved")
+	assert.Equal(t, offered, public, "the offered plan and digest must not move")
+
+	body["allowlists"] = map[string][]string{"services.web.ports[0]": {"203.0.113.0/24"}}
+	code, allowed := planCompose(t, f.admin, body)
+	require.Equal(t, http.StatusOK, code, "%v", allowed)
+	assert.Equal(t, false, allowed["resolved"].(map[string]any)["blocking"])
+	assert.Equal(t, offered["digest"], allowed["digest"])
+
+	body["choices"] = map[string]string{"services.web.ports[0]": "nonsense"}
+	code, bad := planCompose(t, f.admin, body)
+	assert.Equal(t, http.StatusBadRequest, code, "%v", bad)
+}
+
+// The preview is planned as the caller, never as an admin.
+func TestComposePlan_ResolvedPreviewUsesTheCallersRole(t *testing.T) {
+	f := newDepsFixture(t)
+	body := map[string]any{
+		"compose":      "services:\n  web:\n    image: a/b:1\n    cap_add: [NET_ADMIN]\n",
+		"project_name": "p",
+		"choices":      map[string]string{},
+	}
+
+	code, admin := planCompose(t, f.admin, body)
+	require.Equal(t, http.StatusOK, code, "%v", admin)
+	assert.Equal(t, false, admin["resolved"].(map[string]any)["blocking"])
+
+	code, member := planCompose(t, f.member, body)
+	require.Equal(t, http.StatusOK, code, "%v", member)
+	resolved := member["resolved"].(map[string]any)
+	assert.Equal(t, true, resolved["blocking"])
+	require.NotEmpty(t, resolved["refusals"])
+	assert.Equal(t, "services.web.cap_add[0]", resolved["refusals"].([]any)[0].(map[string]any)["id"])
+
+	// An answer only an admin is offered is not one of a member's options.
+	body["choices"] = map[string]string{"services.web.cap_add[0]": "grant"}
+	code, refused := planCompose(t, f.member, body)
+	assert.Equal(t, http.StatusBadRequest, code, "%v", refused)
+}

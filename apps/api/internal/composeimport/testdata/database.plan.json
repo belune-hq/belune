@@ -761,7 +761,8 @@
           "label": "Import without it",
           "default": false
         }
-      ]
+      ],
+      "file": "my.cnf"
     },
     {
       "id": "services.db.network_alias",

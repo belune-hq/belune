@@ -147,7 +147,8 @@
           "label": "Import without it",
           "default": false
         }
-      ]
+      ],
+      "file": "missing.yaml"
     },
     {
       "id": "services.app.volumes[3]",

@@ -104,7 +104,7 @@ func (pl *planner) environment(name string, st *state) {
 			skipByDefault := !bool(f.Required)
 			pl.choice(name, field, fmt.Sprintf("paste the contents of `%s`", f.Path),
 				PlanOption{ID: "paste", Label: "Paste the contents", Default: !skipByDefault},
-				PlanOption{ID: "skip", Label: "Import without it", Default: skipByDefault})
+				PlanOption{ID: "skip", Label: "Import without it", Default: skipByDefault}).File = path.Clean(f.Path)
 			continue
 		}
 		if _, err := pl.envFile(f.Path, content, f.Format); err != nil {

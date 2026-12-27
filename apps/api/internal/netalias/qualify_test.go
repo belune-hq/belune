@@ -2,12 +2,12 @@ package netalias
 
 import (
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 )
 
 func TestQualifyAddress(t *testing.T) {
@@ -82,19 +82,38 @@ func TestQualifyPostgres(t *testing.T) {
 	}
 }
 
-// The files that ship the other half of the rewrite.
+// The files that ship the other half of the rewrite. An alias on the wrong
+// service would send one service's traffic to another, so the structure is read.
 func TestShippedFilesAnswerToTheQualifiedNames(t *testing.T) {
-	read := func(path string) string {
+	read := func(path string) []byte {
 		raw, err := os.ReadFile("../../../../" + path)
 		require.NoError(t, err)
-		return string(raw)
+		return raw
 	}
-	compose := read("infra/docker-compose.prod.yml")
+	var compose struct {
+		Services map[string]struct {
+			Environment yaml.Node
+			Networks    yaml.Node
+		}
+	}
+	require.NoError(t, yaml.Unmarshal(read("infra/docker-compose.prod.yml"), &compose))
+	aliases := func(service, network string) []string {
+		node := compose.Services[service].Networks
+		var networks map[string]struct{ Aliases []string }
+		require.NoError(t, node.Decode(&networks), "networks of %s", service)
+		return networks[network].Aliases
+	}
 	for _, name := range Bundled {
-		assert.Contains(t, compose, "- "+name+".belune.internal\n", "alias for %s", name)
+		network := "default"
+		if name == "buildkit" {
+			network = "build"
+		}
+		assert.Equal(t, []string{name + ".belune.internal"}, aliases(name, network), "aliases of %s on %s", name, network)
 	}
-	assert.Contains(t, compose, "BELUNE_PLATFORM_DOMAIN: belune.internal\n")
-	assert.Contains(t, compose, "BUILDKIT_HOST: tcp://buildkit.belune.internal:1234\n")
-	assert.Equal(t, 1, strings.Count(compose, "BUILDKIT_HOST:"))
-	assert.Contains(t, read("infra/caddy/Caddyfile.template"), "{$BELUNE_DASHBOARD_UPSTREAM:belune.belune.internal:8080}")
+	node := compose.Services["belune"].Environment
+	var env map[string]string
+	require.NoError(t, node.Decode(&env))
+	assert.Equal(t, "belune.internal", env[DomainEnv])
+	assert.Equal(t, "tcp://buildkit.belune.internal:1234", env["BUILDKIT_HOST"])
+	assert.Contains(t, string(read("infra/caddy/Caddyfile.template")), "{$BELUNE_DASHBOARD_UPSTREAM:belune.belune.internal:8080}")
 }

@@ -96,7 +96,6 @@ type Service struct {
 	audit  Auditor
 	now    func() time.Time
 
-	// platformDomain qualifies the address Caddy is given for the local API.
 	platformDomain string
 
 	// regMu serialises bouncer registration. Two admins pressing Enable together
@@ -109,12 +108,11 @@ type Service struct {
 	autoban autobanRun
 }
 
-func NewService(store Store, ctl *Controller, cipher Cipher, audit Auditor) *Service {
-	return &Service{store: store, ctl: ctl, cipher: cipher, audit: audit, now: time.Now}
+// platformDomain (netalias.DomainEnv, "" when unset) qualifies the address Caddy
+// is given for the local API.
+func NewService(store Store, ctl *Controller, cipher Cipher, audit Auditor, platformDomain string) *Service {
+	return &Service{store: store, ctl: ctl, cipher: cipher, audit: audit, now: time.Now, platformDomain: platformDomain}
 }
-
-// SetPlatformDomain is set once at startup; see netalias.DomainEnv.
-func (s *Service) SetPlatformDomain(domain string) { s.platformDomain = domain }
 
 // DefaultPolicy is the policy of an install that never touched it.
 func DefaultPolicy() Policy {

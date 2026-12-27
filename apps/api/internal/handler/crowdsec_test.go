@@ -112,7 +112,7 @@ func crowdsecFixture(t *testing.T) *csFixture {
 	auditSvc := runAuditService(t)
 
 	f := &csFixture{t: t, cli: newCscli()}
-	f.svc = crowdsec.NewService(env.Queries, crowdsec.NewController(f.cli), env.Config.Keyring, auditSvc)
+	f.svc = crowdsec.NewService(env.Queries, crowdsec.NewController(f.cli), env.Config.Keyring, auditSvc, env.Config.PlatformDomain)
 
 	srv := server.New(env.Config, env.Pool, env.Queries, env.Asynq, env.Inspector,
 		runtime.NewLocalRuntimes(env.Runtime), env.Proxy, env.Reconciler, env.Redis,

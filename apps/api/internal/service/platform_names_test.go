@@ -83,7 +83,9 @@ func TestReservedBundledNames(t *testing.T) {
 		env[netalias.DomainEnv] = domain
 		env["BUILDKIT_HOST"] = "tcp://buildkit:1234"
 		env["CADDY_ADMIN_URL"] = "http://caddy:2019"
+		env["SMTP_HOST"] = "redis" // a bare host, not a URL
 		cfg := loadConfig(t, env)
+		assert.Equal(t, "redis."+domain, cfg.SMTPHost)
 		reserved := reservedNames(t, cfg)
 		for _, name := range netalias.Bundled {
 			assert.NotContains(t, reserved, name)

@@ -182,8 +182,7 @@ func New(cfg *config.Config) (*App, error) {
 	notifyChannelSvc := service.NewNotificationChannelService(queries, cfg.Keyring, notifyRegistry, cfg.PublicBaseURL)
 	// CrowdSec runs cscli inside the crowdsec container, so it needs the same Docker
 	// client the capability prober uses to exec into Caddy's.
-	crowdsecSvc := crowdsec.NewService(queries, crowdsec.NewController(crowdsec.NewContainerRunner(dockerClient)), cfg.Keyring, auditSvc)
-	crowdsecSvc.SetPlatformDomain(cfg.PlatformDomain)
+	crowdsecSvc := crowdsec.NewService(queries, crowdsec.NewController(crowdsec.NewContainerRunner(dockerClient)), cfg.Keyring, auditSvc, cfg.PlatformDomain)
 	capiManager := crowdsec.NewCAPIManager(dockerClient, queries)
 	taskHandler := &worker.TaskHandler{
 		CAPI:                  capiManager,

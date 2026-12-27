@@ -5,6 +5,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import type { PlannedVolume } from "@/lib/api/compose-import";
+import { CheckLink } from "./check-link";
+import { Message } from "./message";
 import { parseAllowlist, publicPorts, serviceAnchor } from "./logic";
 import { ServiceCard } from "./service-card";
 import type { ImportSession } from "./use-import-session";
@@ -24,7 +26,7 @@ export function ReviewStep({
   isAdmin: boolean;
   onBack: () => void;
 }) {
-  const { planned, stale, working, error } = session;
+  const { planned, stale, working, applying, error } = session;
   if (!planned) return null;
   const { plan, resolved } = planned;
 
@@ -59,7 +61,7 @@ export function ReviewStep({
                       {it.service}
                     </Button>
                   )}
-                  {it.message}
+                  <Message text={it.message} />
                 </li>
               ))}
             </ul>
@@ -96,7 +98,9 @@ export function ReviewStep({
             {fileWarnings.length > 0 && (
               <ul className="text-muted-foreground space-y-1 text-xs">
                 {fileWarnings.map((it) => (
-                  <li key={it.id}>{it.message}</li>
+                  <li key={it.id}>
+                    <Message text={it.message} />
+                  </li>
                 ))}
               </ul>
             )}
@@ -139,6 +143,9 @@ export function ReviewStep({
         <Alert variant="destructive">
           <AlertDescription className="text-destructive">
             {error.message}{" "}
+            {error.unknown && (
+              <CheckLink projectId={session.inputs.projectId} />
+            )}
             {(error.busy || stale) && (
               <Button variant="outline" size="sm" onClick={session.retry}>
                 Try again
@@ -149,18 +156,29 @@ export function ReviewStep({
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" onClick={onBack} disabled={working}>
+        <Button
+          variant="outline"
+          onClick={onBack}
+          disabled={working || applying}
+        >
           Back
         </Button>
         <Button
           onClick={() => void session.apply()}
-          disabled={stale || working || resolved.blocking || allowlistInvalid}
+          disabled={
+            stale ||
+            working ||
+            applying ||
+            !!error?.unknown ||
+            resolved.blocking ||
+            allowlistInvalid
+          }
         >
           Import
         </Button>
-        {working && (
+        {(working || applying) && (
           <span className="text-muted-foreground text-xs" role="status">
-            Checking…
+            {applying ? "Importing…" : "Checking…"}
           </span>
         )}
       </div>

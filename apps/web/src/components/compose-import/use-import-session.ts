@@ -31,12 +31,16 @@ export interface SessionError {
   busy?: boolean;
   /** The busy request was an import, not a preview. */
   importing?: boolean;
+  /** No verdict on an import: it may have been saved. */
+  unknown?: boolean;
 }
 
 const NO_ANSWERS: ImportAnswers = { choices: {}, allowlists: {} };
 const TOO_LARGE =
   "The compose file, .env and files are larger than 1 MiB together.";
 const BUSY = "Another import is being planned.";
+const MAY_HAVE_SAVED =
+  "The import may have been saved. Check the project list before trying again.";
 /** Waits before a background preview gives up on a busy server. */
 export const BUSY_BACKOFF_MS = [500, 1000, 2000, 4000];
 
@@ -70,6 +74,8 @@ export function useImportSession(projectId?: string) {
   /** The plan on screen does not yet reflect what was last typed or picked. */
   const [stale, setStale] = useState(false);
   const [working, setWorking] = useState(false);
+  // Its own flag: a preview finishing must not re-arm Import during an import.
+  const [applying, setApplying] = useState(false);
   const [error, setError] = useState<SessionError | null>(null);
   const [result, setResult] = useState<ComposeApplyResult | null>(null);
 
@@ -212,16 +218,16 @@ export function useImportSession(projectId?: string) {
       return;
     }
     setError(null);
-    setWorking(true);
+    setApplying(true);
     try {
       setResult(await sendApply(req));
-      setWorking(false);
     } catch (err) {
-      setWorking(false);
-      if (!(err instanceof ApiError)) {
-        // No answer is not a refusal: it may have been saved.
+      // A 5xx, like no answer at all, can follow a commit: a second try would
+      // import everything twice.
+      if (!(err instanceof ApiError) || err.status >= 500) {
         setError({
-          message: `${describe(err).message}. Check the project before trying again.`,
+          message: `${describe(err).message.replace(/\.$/, "")}. ${MAY_HAVE_SAVED}`,
+          unknown: true,
         });
         return;
       }
@@ -243,6 +249,8 @@ export function useImportSession(projectId?: string) {
           ? failed.message
           : `${failed.message.replace(/\.$/, "")}. Nothing was saved.`,
       });
+    } finally {
+      setApplying(false);
     }
   };
 
@@ -253,6 +261,7 @@ export function useImportSession(projectId?: string) {
     fileOwners,
     stale,
     working,
+    applying,
     error,
     result,
     plan,

@@ -17,6 +17,8 @@ export function useApplyComposeImport() {
   return useMutation({
     mutationFn: composeApi.applyComposeImport,
     gcTime: 0,
+    // It may have been saved even so, and the user is sent to look.
+    onError: () => qc.invalidateQueries({ queryKey: queryKeys.projects.all }),
     onSuccess: (res) =>
       Promise.all([
         // Exact, or the prefix would refetch every other project's services.

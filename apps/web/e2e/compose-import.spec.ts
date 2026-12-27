@@ -145,3 +145,47 @@ test("a missing env_file blocks the import until it is pasted", async ({
   );
   expect(vars.map((v) => v.key)).toEqual(["GREETING"]);
 });
+
+test("the project page imports into that project", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/projects");
+  const stamp = Date.now();
+  const projectId = await page.evaluate(async (stamp) => {
+    const csrf = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/)?.[1];
+    const res = await fetch("/api/projects", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(csrf ? { "X-CSRF-Token": csrf } : {}),
+      },
+      body: JSON.stringify({ name: `Into ${stamp}`, slug: `into-${stamp}` }),
+    });
+    if (!res.ok) throw new Error(`POST /projects: ${res.status}`);
+    return ((await res.json()) as { id: string }).id;
+  }, stamp);
+
+  await page.goto(`/projects/${projectId}`);
+  await page.getByRole("link", { name: "Import Compose", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/projects/import\\?project=`));
+  await expect(page.getByText(`Importing into Into ${stamp}.`)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Project Name" })).toHaveCount(
+    0,
+  );
+
+  await expect(page.locator(".cm-content")).toBeVisible();
+  await page
+    .getByRole("textbox", { name: "Compose file" })
+    .fill("services:\n  solo:\n    image: nginx:alpine");
+  const planned = page.waitForRequest((r) =>
+    r.url().endsWith("/api/projects/import/compose/plan"),
+  );
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  expect((await planned).postDataJSON()).toMatchObject({
+    project_id: projectId,
+  });
+
+  expect(await importAndOpenProject(page)).toBe(projectId);
+  await expect(
+    page.getByRole("link", { name: "solo", exact: true }),
+  ).toBeVisible();
+});

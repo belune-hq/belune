@@ -313,3 +313,29 @@ func TestComposePlan_ResolvedPreview(t *testing.T) {
 	code, bad := planCompose(t, f.admin, body)
 	assert.Equal(t, http.StatusBadRequest, code, "%v", bad)
 }
+
+// The preview is planned as the caller, never as an admin.
+func TestComposePlan_ResolvedPreviewUsesTheCallersRole(t *testing.T) {
+	f := newDepsFixture(t)
+	body := map[string]any{
+		"compose":      "services:\n  web:\n    image: a/b:1\n    cap_add: [NET_ADMIN]\n",
+		"project_name": "p",
+		"choices":      map[string]string{},
+	}
+
+	code, admin := planCompose(t, f.admin, body)
+	require.Equal(t, http.StatusOK, code, "%v", admin)
+	assert.Equal(t, false, admin["resolved"].(map[string]any)["blocking"])
+
+	code, member := planCompose(t, f.member, body)
+	require.Equal(t, http.StatusOK, code, "%v", member)
+	resolved := member["resolved"].(map[string]any)
+	assert.Equal(t, true, resolved["blocking"])
+	require.NotEmpty(t, resolved["refusals"])
+	assert.Equal(t, "services.web.cap_add[0]", resolved["refusals"].([]any)[0].(map[string]any)["id"])
+
+	// An answer only an admin is offered is not one of a member's options.
+	body["choices"] = map[string]string{"services.web.cap_add[0]": "grant"}
+	code, refused := planCompose(t, f.member, body)
+	assert.Equal(t, http.StatusBadRequest, code, "%v", refused)
+}

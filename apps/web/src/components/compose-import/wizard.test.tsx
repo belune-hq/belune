@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -317,5 +318,110 @@ describe("the Compose import wizard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Plan" }));
     await screen.findByText("The request is larger than 1 MiB");
     expect(h.plan).not.toHaveBeenCalled();
+  });
+
+  const UNKNOWN = /The import may have been saved\. Check the project list/;
+
+  it.each([
+    ["a 503", new ApiError("request timeout", 503)],
+    ["a network error", new TypeError("Failed to fetch")],
+  ])("does not claim nothing was saved after %s", async (_, failure) => {
+    h.apply.mockRejectedValueOnce(failure);
+    render(<ComposeImportWizard />);
+    await review();
+    await fillEnvFile();
+    fireEvent.click(importButton());
+    await screen.findByText(UNKNOWN);
+    expect(screen.queryByText(/Nothing was saved/)).toBeNull();
+    expect(importButton().disabled).toBe(true);
+    expect(screen.getByText("Open the project list")).toBeTruthy();
+    // An edit is the user moving on.
+    fireEvent.change(portSelect(), { target: { value: "skip" } });
+    await after(() => expect(importButton().disabled).toBe(false));
+    expect(screen.queryByText(UNKNOWN)).toBeNull();
+  });
+
+  it("does not re-arm Import when a preview lands during an import", async () => {
+    let finish = () => {};
+    h.apply.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          finish = () => reject(new ApiError("no", 400));
+        }),
+    );
+    render(<ComposeImportWizard />);
+    await review();
+    await fillEnvFile();
+    fireEvent.click(importButton());
+    const before = h.plan.mock.calls.length;
+    fireEvent.change(portSelect(), { target: { value: "skip" } });
+    await after(() => expect(h.plan.mock.calls.length).toBeGreaterThan(before));
+    await after(() => expect(screen.queryByText("Checking…")).toBeNull());
+    expect(importButton().disabled).toBe(true);
+    finish();
+    await screen.findByText(/Nothing was saved/);
+  });
+
+  it("drops an older preview that lands after a newer one", async () => {
+    render(<ComposeImportWizard />);
+    await review();
+    await fillEnvFile();
+    const held: { req: ComposePlanRequest; land: () => void }[] = [];
+    h.plan.mockImplementation(
+      (req: ComposePlanRequest) =>
+        new Promise<ComposePlan>((resolve) => {
+          held.push({
+            req,
+            land: () => {
+              const plan = offer(digest, req);
+              // The older answer is the one that would block.
+              if (req.choices?.[PORT] === "public") {
+                const no = item(`${PORT}.no`, "refused", {
+                  message: "stale refusal",
+                });
+                plan.resolved = {
+                  ...plan.resolved!,
+                  blocking: true,
+                  refusals: [no],
+                };
+              }
+              resolve(plan);
+            },
+          });
+        }),
+    );
+    fireEvent.change(portSelect(), { target: { value: "public" } });
+    await after(() => expect(held).toHaveLength(1));
+    fireEvent.change(portSelect(), { target: { value: "skip" } });
+    await after(() => expect(held).toHaveLength(2));
+    await act(async () => held[1].land());
+    await act(async () => held[0].land());
+    expect(screen.queryByText("stale refusal")).toBeNull();
+    expect(importButton().disabled).toBe(false);
+  });
+
+  it("disables Import while an allowlist is not an address", async () => {
+    render(<ComposeImportWizard />);
+    await review();
+    await fillEnvFile();
+    fireEvent.change(portSelect(), { target: { value: "public" } });
+    const before = h.plan.mock.calls.length;
+    fireEvent.change(web().getByLabelText(/Allowed addresses for web/), {
+      target: { value: "not-an-ip" },
+    });
+    // Once the preview has landed, only the bad entry can be holding Import.
+    await after(() => expect(h.plan.mock.calls.length).toBeGreaterThan(before));
+    await settled();
+    expect(screen.getByText(/is not an address or CIDR block/)).toBeTruthy();
+    expect(importButton().disabled).toBe(true);
+  });
+
+  it("disables Import from the moment an answer changes", async () => {
+    render(<ComposeImportWizard />);
+    await review();
+    await fillEnvFile();
+    fireEvent.change(portSelect(), { target: { value: "skip" } });
+    expect(importButton().disabled).toBe(true);
+    await after(() => expect(importButton().disabled).toBe(false));
   });
 });

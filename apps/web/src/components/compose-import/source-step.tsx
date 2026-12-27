@@ -8,6 +8,7 @@ import { CodeEditor } from "@/components/ui/code-editor";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { CheckLink } from "./check-link";
 import { fieldError } from "@/lib/utils/field-error";
 import { MAX_REQUEST_BYTES, planRequest, requestBytes } from "./logic";
 import type { ImportSession } from "./use-import-session";
@@ -188,7 +189,10 @@ export function SourceStep({
           {active && session.error && (
             <Alert variant="destructive">
               <AlertDescription className="text-destructive">
-                {session.error.message}
+                {session.error.message}{" "}
+                {session.error.unknown && (
+                  <CheckLink projectId={session.inputs.projectId} />
+                )}
               </AlertDescription>
             </Alert>
           )}

@@ -23,6 +23,7 @@ import {
   serviceIncluded,
   serviceKind,
 } from "./logic";
+import { Message } from "./message";
 import type { ImportSession, Planned } from "./use-import-session";
 
 function ChoiceItem({
@@ -43,7 +44,13 @@ function ChoiceItem({
 
   return (
     <div className="space-y-2">
-      <p className="text-sm">{item.message}</p>
+      <p className="text-sm">
+        <Message
+          text={item.message}
+          capitalise
+          names={session.planned?.plan.services.map((s) => s.name)}
+        />
+      </p>
       {locked ? (
         <p className="text-muted-foreground text-xs">An admin must do this.</p>
       ) : (
@@ -53,7 +60,7 @@ function ChoiceItem({
         >
           <SelectTrigger
             className="w-full sm:w-96"
-            aria-label={`${item.service}: ${item.message}`}
+            aria-label={`${item.service}: ${item.message.replaceAll("`", "")}`}
           >
             <SelectValue />
           </SelectTrigger>
@@ -96,7 +103,9 @@ function RefusalText({ item }: { item: PlanItem }) {
   const shared = item.id.endsWith(".shared");
   return (
     <div className="text-destructive text-sm">
-      <p>{item.message}</p>
+      <p>
+        <Message text={item.message} />
+      </p>
       {shared && (
         <p className="mt-1 text-xs">
           Each service would get its own empty copy, because a persistent volume
@@ -262,7 +271,9 @@ export function ServiceCard({
         {included && warnings.length > 0 && (
           <ul className="text-muted-foreground space-y-1 text-xs">
             {warnings.map((it) => (
-              <li key={it.id}>{it.message}</li>
+              <li key={it.id}>
+                <Message text={it.message} />
+              </li>
             ))}
           </ul>
         )}
@@ -275,7 +286,9 @@ export function ServiceCard({
             </summary>
             <ul className="text-muted-foreground mt-2 space-y-1">
               {mapped.map((it) => (
-                <li key={it.id}>{it.message}</li>
+                <li key={it.id}>
+                  <Message text={it.message} />
+                </li>
               ))}
             </ul>
           </details>

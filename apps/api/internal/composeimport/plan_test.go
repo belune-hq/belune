@@ -429,3 +429,49 @@ func TestLimits(t *testing.T) {
 	_, err = Load(context.Background(), Input{Compose: "services:\n  x:\n    image: a\n   bad: [\n"})
 	require.ErrorContains(t, err, "line")
 }
+
+// Every choice that asks for a file's contents says which key supplies them, and
+// sending that key makes the question go away.
+func TestPasteItemsNameTheirFile(t *testing.T) {
+	compose := `
+services:
+  web:
+    image: a/b:1
+    env_file: ./web.env
+    volumes: ["./conf/app.conf:/etc/app.conf"]
+    configs: [{source: c, target: /etc/app/c.txt}]
+    secrets: [s]
+configs:
+  c: {file: ./c.txt}
+secrets:
+  s: {file: ./s.txt}
+`
+	plan := func(files map[string]string) *Plan {
+		in := Input{Compose: compose, Files: files}
+		p, err := Load(context.Background(), in)
+		require.NoError(t, err)
+		out, err := BuildPlan(p, in, roleAdmin, Facts{}, nil)
+		require.NoError(t, err)
+		return out
+	}
+	asked := map[string]string{}
+	for _, it := range plan(nil).Items {
+		if it.File != "" {
+			asked[it.ID] = it.File
+		}
+	}
+	require.Equal(t, map[string]string{
+		"services.web.env_file[0]": "web.env",
+		"services.web.volumes[0]":  "conf/app.conf",
+		"services.web.configs[0]":  "c.txt",
+		"services.web.secrets[0]":  "s.txt",
+	}, asked)
+
+	files := map[string]string{}
+	for _, key := range asked {
+		files[key] = "A=1"
+	}
+	for _, it := range plan(files).Items {
+		assert.Empty(t, it.File, it.ID)
+	}
+}

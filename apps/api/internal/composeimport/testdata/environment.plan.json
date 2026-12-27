@@ -133,7 +133,8 @@
           "label": "Import without it",
           "default": true
         }
-      ]
+      ],
+      "file": "optional.env"
     },
     {
       "id": "services.app.env_file[3]",
@@ -153,7 +154,8 @@
           "label": "Import without it",
           "default": false
         }
-      ]
+      ],
+      "file": "missing.env"
     },
     {
       "id": "services.app.environment.NOVALUE",

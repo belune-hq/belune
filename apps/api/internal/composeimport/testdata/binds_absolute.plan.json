@@ -245,7 +245,8 @@
           "label": "Import without it",
           "default": false
         }
-      ]
+      ],
+      "file": "/srv/app.conf"
     }
   ],
   "summary": {

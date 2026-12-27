@@ -22,12 +22,7 @@ import (
 
 type composeApplyRequest struct {
 	composePlanRequest
-	// Choices maps a plan item id to one of that item's option ids.
-	Choices    map[string]string `json:"choices"`
-	PlanDigest string            `json:"plan_digest"`
-	// Allowlists are the addresses or CIDR blocks allowed to reach a port answered
-	// "public", keyed by that port's item id.
-	Allowlists map[string][]string `json:"allowlists"`
+	PlanDigest string `json:"plan_digest"`
 }
 
 type composeApplyResponse struct {
@@ -56,7 +51,7 @@ func (h *Handler) ApplyComposeImport(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	planned, release, ok := h.planCompose(w, r, req.composePlanRequest, req.Allowlists)
+	planned, release, ok := h.planCompose(w, r, req.composePlanRequest)
 	if !ok {
 		return
 	}
@@ -177,10 +172,15 @@ func (h *Handler) scheduleImport(res service.ComposeImportResult) bool {
 	return enqueue(asynq.NewTask("template:finalize", payload), "default") && ok
 }
 
+// refusals are the refusals of a plan's own selection.
+func refusals(plan *composeimport.Plan) []composeimport.PlanItem {
+	included, kinds := plan.Selection()
+	return composeimport.Refusals(plan.Items, included, kinds)
+}
+
 // blockedMessage names what stands in the way of the chosen selection.
 func blockedMessage(plan *composeimport.Plan) string {
-	included, kinds := plan.Selection()
-	refused := composeimport.Refusals(plan.Items, included, kinds)
+	refused := refusals(plan)
 	var parts []string
 	for i, it := range refused {
 		if i == 5 {

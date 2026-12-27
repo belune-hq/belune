@@ -188,6 +188,9 @@ type PlanItem struct {
 	// When is "container" or "database" for an item that applies only to that way of
 	// running a service with a managed database offer.
 	When string `json:"when,omitempty"`
+	// File: a choice that asks for a file's contents. It is the key in Input.Files
+	// that supplies them.
+	File string `json:"file,omitempty"`
 }
 
 // PlanOption is one answer to a choice.

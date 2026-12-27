@@ -112,7 +112,8 @@
           "label": "Import without it",
           "default": false
         }
-      ]
+      ],
+      "file": "app.env"
     },
     {
       "id": "services.app.volumes[0]",
@@ -247,7 +248,8 @@
           "label": "Import without it",
           "default": false
         }
-      ]
+      ],
+      "file": "app.conf"
     },
     {
       "id": "services.app.volumes[6]",
@@ -267,7 +269,8 @@
           "label": "Import without it",
           "default": false
         }
-      ]
+      ],
+      "file": "other.conf"
     },
     {
       "id": "services.app.volumes[6].missing",
@@ -295,7 +298,8 @@
           "label": "Import without it",
           "default": false
         }
-      ]
+      ],
+      "file": "token.txt"
     }
   ],
   "summary": {

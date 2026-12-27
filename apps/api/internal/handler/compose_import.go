@@ -23,6 +23,12 @@ type composePlanRequest struct {
 	Profiles    []string          `json:"profiles"`
 	ProjectID   string            `json:"project_id"` // target existing project; empty = a new one
 	ProjectName string            `json:"project_name"`
+	// Choices maps a plan item id to one of that item's option ids. Sent to the
+	// plan route, even empty, it adds the plan of those answers as "resolved".
+	Choices map[string]string `json:"choices"`
+	// Allowlists are the addresses or CIDR blocks allowed to reach a port answered
+	// "public", keyed by that port's item id.
+	Allowlists map[string][]string `json:"allowlists"`
 }
 
 // composePlanResponse is the plan and the digest apply wants back, so what is
@@ -30,6 +36,18 @@ type composePlanRequest struct {
 type composePlanResponse struct {
 	*composeimport.Plan
 	Digest string `json:"digest"`
+	// Resolved previews the answers sent. It is not part of the digest.
+	Resolved *composeResolved `json:"resolved,omitempty"`
+}
+
+// composeResolved is the plan under a selection. Some refusals exist only once an
+// answer is chosen.
+type composeResolved struct {
+	Services []composeimport.PlannedService `json:"services"`
+	Items    []composeimport.PlanItem       `json:"items"`
+	Blocking bool                           `json:"blocking"`
+	// Refusals are the refusals that apply to the selected services and kinds.
+	Refusals []composeimport.PlanItem `json:"refusals"`
 }
 
 func planDigest(plan *composeimport.Plan) (string, error) {
@@ -53,7 +71,7 @@ func (h *Handler) PlanComposeImport(w http.ResponseWriter, r *http.Request) {
 	if !decodeCompose(w, r, &req) {
 		return
 	}
-	planned, release, ok := h.planCompose(w, r, req, nil)
+	planned, release, ok := h.planCompose(w, r, req)
 	if !ok {
 		return
 	}
@@ -63,7 +81,19 @@ func (h *Handler) PlanComposeImport(w http.ResponseWriter, r *http.Request) {
 		writeServerError(w, r, "failed to plan the import", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, composePlanResponse{Plan: planned.offered, Digest: digest})
+	out := composePlanResponse{Plan: planned.offered, Digest: digest}
+	if req.Choices != nil {
+		plan, err := composeimport.BuildPlan(planned.project, planned.input, middleware.RoleFromContext(r.Context()), planned.facts, req.Choices)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		out.Resolved = &composeResolved{
+			Services: plan.Services, Items: plan.Items, Blocking: plan.Blocking,
+			Refusals: append([]composeimport.PlanItem{}, refusals(plan)...),
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func decodeCompose(w http.ResponseWriter, r *http.Request, into any) bool {
@@ -91,7 +121,7 @@ type composePlanning struct {
 // planCompose checks the caller may target the project and plans the file under
 // its defaults. When ok, the caller holds a planning slot until it calls release:
 // a request that timed out is still using the CPU. Otherwise it has answered.
-func (h *Handler) planCompose(w http.ResponseWriter, r *http.Request, req composePlanRequest, allowlists map[string][]string) (out composePlanning, release func(), ok bool) {
+func (h *Handler) planCompose(w http.ResponseWriter, r *http.Request, req composePlanRequest) (out composePlanning, release func(), ok bool) {
 	var projectID pgtype.UUID
 	if req.ProjectID != "" {
 		if err := projectID.Scan(req.ProjectID); err != nil {
@@ -115,7 +145,7 @@ func (h *Handler) planCompose(w http.ResponseWriter, r *http.Request, req compos
 
 	in := composeimport.Input{
 		Compose: req.Compose, Env: req.Env, Files: req.Files, Profiles: req.Profiles,
-		ProjectName: req.ProjectName, BeluneDir: h.cfg.BeluneDir, Allowlists: allowlists,
+		ProjectName: req.ProjectName, BeluneDir: h.cfg.BeluneDir, Allowlists: req.Allowlists,
 	}
 	release, ok = acquireComposeSlot()
 	if !ok {

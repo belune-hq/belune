@@ -51,26 +51,9 @@ func (h *Handler) AdoptApplicationVolume(w http.ResponseWriter, r *http.Request)
 		ApplicationID: appID, Name: name, MountPath: req.MountPath, ExternalName: pgtype.Text{String: req.ExternalName, Valid: true},
 	})
 	if err != nil {
-		switch {
-		case errors.Is(err, store.ErrVolumeClaimsBusy):
-			writeError(w, http.StatusServiceUnavailable, store.ErrVolumeClaimsBusy.Error())
-		case errors.Is(err, service.ErrExternalVolumeMissing):
-			writeError(w, http.StatusNotFound, service.ErrExternalVolumeMissing.Error())
-		case errors.Is(err, service.ErrExternalVolumeClaimed):
-			writeError(w, http.StatusConflict, service.ErrExternalVolumeClaimed.Error())
-		case errors.Is(err, service.ErrExternalVolumeConflict):
-			writeError(w, http.StatusConflict, service.ErrExternalVolumeConflict.Error())
-		case errors.Is(err, service.ErrExternalVolumeConsumer):
-			writeError(w, http.StatusConflict, service.ErrExternalVolumeConsumer.Error())
-		case errors.Is(err, service.ErrExternalVolumeInUse):
-			writeError(w, http.StatusConflict, service.ErrExternalVolumeInUse.Error())
-		case errors.Is(err, service.ErrExternalVolumeManaged):
-			writeError(w, http.StatusBadRequest, service.ErrExternalVolumeManaged.Error())
-		case errors.Is(err, service.ErrExternalVolumeLocal):
-			writeError(w, http.StatusBadRequest, service.ErrExternalVolumeLocal.Error())
-		case errors.Is(err, service.ErrExternalVolumeName):
-			writeError(w, http.StatusBadRequest, service.ErrExternalVolumeName.Error())
-		default:
+		if status, msg, ok := adoptRefusal(err); ok {
+			writeError(w, status, msg)
+		} else {
 			writeServerError(w, r, "failed to adopt volume", err)
 		}
 		return
@@ -78,4 +61,27 @@ func (h *Handler) AdoptApplicationVolume(w http.ResponseWriter, r *http.Request)
 	h.markConfigChanged(r.Context(), appID)
 	h.audit(r, "adopt_volume", "application_volume", uuidToString(vol.ID), map[string]any{"application_id": uuidToString(appID), "external_name": req.ExternalName, "mount_path": vol.MountPath})
 	writeJSON(w, http.StatusCreated, applicationVolumeResponse{ID: uuidToString(vol.ID), Name: vol.Name, MountPath: vol.MountPath, ExternalName: nullableVolumeName(vol.ExternalName), CreatedAt: vol.CreatedAt.Time.Format("2006-01-02T15:04:05Z07:00")})
+}
+
+// adoptRefusal maps the ways an adoption is refused.
+func adoptRefusal(err error) (int, string, bool) {
+	for _, known := range []struct {
+		err    error
+		status int
+	}{
+		{store.ErrVolumeClaimsBusy, http.StatusServiceUnavailable},
+		{service.ErrExternalVolumeMissing, http.StatusNotFound},
+		{service.ErrExternalVolumeClaimed, http.StatusConflict},
+		{service.ErrExternalVolumeConflict, http.StatusConflict},
+		{service.ErrExternalVolumeConsumer, http.StatusConflict},
+		{service.ErrExternalVolumeInUse, http.StatusConflict},
+		{service.ErrExternalVolumeManaged, http.StatusBadRequest},
+		{service.ErrExternalVolumeLocal, http.StatusBadRequest},
+		{service.ErrExternalVolumeName, http.StatusBadRequest},
+	} {
+		if errors.Is(err, known.err) {
+			return known.status, known.err.Error(), true
+		}
+	}
+	return 0, "", false
 }

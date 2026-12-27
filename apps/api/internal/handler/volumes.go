@@ -3,18 +3,14 @@ package handler
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/belune-hq/belune/internal/appvalidate"
 	"github.com/belune-hq/belune/internal/naming"
 	"github.com/belune-hq/belune/internal/service"
-	"github.com/belune-hq/belune/internal/store/generated"
 )
 
 // validateMountPath is service.ValidateMountPath: the rules live there so the service's
@@ -109,34 +105,9 @@ func (h *Handler) CreateApplicationVolume(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// name is stored already-slugified and doubles as the Docker volume-name
-	// component, so it must be non-empty and unique per application.
-	nameSlug := naming.Slugify(req.Name)
-	if nameSlug == "" {
-		writeError(w, http.StatusBadRequest, "name is required and must contain alphanumeric characters")
-		return
-	}
-	if len(nameSlug) > appvalidate.MaxVolumeNameLength {
-		writeError(w, http.StatusBadRequest, "name is too long")
-		return
-	}
-	if err := validateMountPath(req.MountPath); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	vol, err := h.queries.CreateApplicationVolume(r.Context(), generated.CreateApplicationVolumeParams{
-		ApplicationID: applicationUUID,
-		Name:          nameSlug,
-		MountPath:     req.MountPath,
-	})
+	vol, err := h.appService.CreateVolume(r.Context(), h.queries, applicationUUID, req.Name, req.MountPath)
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			writeError(w, http.StatusConflict, "a volume with this name or mount path already exists on this application")
-			return
-		}
-		writeServerError(w, r, "failed to create volume", err)
+		writeChangeError(w, r, err, "failed to create volume")
 		return
 	}
 
@@ -144,7 +115,7 @@ func (h *Handler) CreateApplicationVolume(w http.ResponseWriter, r *http.Request
 
 	h.audit(r, "create_volume", "application_volume", uuidToString(vol.ID), map[string]any{
 		"application_id": applicationID,
-		"name":           nameSlug,
+		"name":           vol.Name,
 		"mount_path":     req.MountPath,
 	})
 

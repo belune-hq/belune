@@ -52,14 +52,14 @@ func TestCorpus(t *testing.T) {
 				t.Logf("%s %s: rejected: %v", role, name, err)
 				continue
 			}
-			out, err := BuildPlan(p, in, role, Facts{AliasesSupported: true})
+			out, err := BuildPlan(p, in, role, Facts{AliasesSupported: true}, nil)
 			if err != nil {
 				rejected++
 				t.Logf("%s %s: rejected: %v", role, name, err)
 				continue
 			}
 			// Determinism holds on real files too.
-			again, err := BuildPlan(p, in, role, Facts{AliasesSupported: true})
+			again, err := BuildPlan(p, in, role, Facts{AliasesSupported: true}, nil)
 			if err != nil || encode(t, again) != encode(t, out) {
 				t.Errorf("%s %s: the plan changed between runs", role, name)
 			}

@@ -32,17 +32,26 @@ func WithVolumeClaimsLock(ctx context.Context, pool *pgxpool.Pool, fn func(conte
 		_ = tx.Rollback(releaseCtx)
 	}()
 	q := generated.New(tx)
-	lockCtx, lockCancel := context.WithTimeout(opCtx, 3*time.Second)
-	err = q.AcquireVolumeClaimsLock(lockCtx, volumeClaimsLockID)
-	lockCancel()
-	if err != nil {
-		if errors.Is(err, context.DeadlineExceeded) || errors.Is(lockCtx.Err(), context.DeadlineExceeded) {
-			return ErrVolumeClaimsBusy
-		}
-		return fmt.Errorf("acquire volume claims lock: %w", err)
+	if err := LockVolumeClaims(opCtx, q); err != nil {
+		return err
 	}
 	if err := fn(opCtx, q); err != nil {
 		return err
 	}
 	return tx.Commit(opCtx)
+}
+
+// LockVolumeClaims takes the lock inside the caller's transaction, which holds it
+// until it commits or rolls back. ⚠️ q must be a transaction: outside one the lock
+// is released as soon as it is taken.
+func LockVolumeClaims(ctx context.Context, q *generated.Queries) error {
+	lockCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if err := q.AcquireVolumeClaimsLock(lockCtx, volumeClaimsLockID); err != nil {
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(lockCtx.Err(), context.DeadlineExceeded) {
+			return ErrVolumeClaimsBusy
+		}
+		return fmt.Errorf("acquire volume claims lock: %w", err)
+	}
+	return nil
 }

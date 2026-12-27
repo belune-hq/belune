@@ -750,6 +750,8 @@ type MockTaskEnqueuer struct {
 	Tasks       []EnqueuedTask
 	EnqueueErr  error // when set, Enqueue returns this error
 	EnqueueOnce bool  // when true, EnqueueErr is cleared after first use
+	// EnqueueTypeErr fails only the tasks of the named types.
+	EnqueueTypeErr map[string]error
 	// OnCall, when set, is told "enqueue:<type>" on every successful Enqueue.
 	OnCall func(string)
 }
@@ -763,6 +765,10 @@ func (m *MockTaskEnqueuer) Enqueue(task *asynq.Task, opts ...asynq.Option) (*asy
 		if m.EnqueueOnce {
 			m.EnqueueErr = nil
 		}
+		return nil, err
+	}
+
+	if err := m.EnqueueTypeErr[task.Type()]; err != nil {
 		return nil, err
 	}
 

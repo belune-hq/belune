@@ -2,9 +2,13 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/belune-hq/belune/internal/naming"
@@ -90,4 +94,30 @@ func (s *ProjectService) Delete(ctx context.Context, projectID pgtype.UUID) erro
 	}
 
 	return s.queries.DeleteProject(ctx, projectID)
+}
+
+// CreateProjectWithUniqueSlug creates a project under base, or under base plus a
+// short random suffix when that slug is taken. It works inside a transaction:
+// a taken slug is skipped by the insert rather than raised as an error, which
+// would abort the transaction.
+func CreateProjectWithUniqueSlug(ctx context.Context, q *generated.Queries, name, base string, userID, serverID pgtype.UUID) (generated.Project, error) {
+	for attempt := 0; attempt < 5; attempt++ {
+		slug := base
+		if attempt > 0 {
+			var b [2]byte
+			_, _ = rand.Read(b[:])
+			slug = base + "-" + hex.EncodeToString(b[:])
+		}
+		p, err := q.CreateProjectIfSlugFree(ctx, generated.CreateProjectIfSlugFreeParams{
+			Name: name, Slug: slug, UserID: userID, ServerID: serverID,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return generated.Project{}, fmt.Errorf("create project: %w", err)
+		}
+		return p, nil
+	}
+	return generated.Project{}, errors.New("could not allocate a unique project slug")
 }

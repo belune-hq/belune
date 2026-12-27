@@ -117,6 +117,27 @@ func (pl *planner) databaseOffer(name string, st *state) {
 	pl.databaseBlockers(name, st, engine, off)
 	offer.DefaultOn = len(offer.Reasons) == 0
 	st.offer = offer
+	st.managed = offer.DefaultOn
+	if a := pl.answer(name, "database"); a != "" {
+		st.managed = a == KindDatabase
+	}
+	if a := pl.answer(name, "database_version"); a != "" {
+		offer.Version = a
+	}
+	if pl.resolving() && st.managed {
+		// A managed database can be none of these, whatever was answered.
+		deny := func(format string, args ...any) {
+			pl.refuse(name, "database.unsupported", format, args...).When = whenDatabase
+		}
+		switch {
+		case st.job:
+			deny("another service waits for it to finish, so it cannot be a managed database")
+		case st.parent != "" || len(st.children) > 0:
+			deny("it shares a network namespace, so it cannot be a managed database")
+		case engine == "mysql" && strings.EqualFold(offer.Credentials.User, "root"):
+			deny("MYSQL_USER is root, which a managed mysql does not allow")
+		}
+	}
 	offer.ReferencedBy = pl.referencedBy(name)
 
 	message := "run it as a managed " + engine + " database (it starts empty)"

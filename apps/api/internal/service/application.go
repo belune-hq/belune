@@ -122,6 +122,18 @@ type CreateApplicationParams struct {
 // Create inserts the application record and sets its final slug atomically.
 // A webhook secret is auto-generated. If GitToken is set, it is encrypted before storage.
 func (s *ApplicationService) Create(ctx context.Context, p CreateApplicationParams) (generated.Application, error) {
+	var app generated.Application
+	err := store.WithTx(ctx, s.db, func(q *generated.Queries) error {
+		var err error
+		app, err = s.CreateTx(ctx, q, p)
+		return err
+	})
+	return app, err
+}
+
+// CreateTx is Create inside the caller's transaction. ⚠️ q must be a transaction:
+// the row, its final slug and its default instance are one write.
+func (s *ApplicationService) CreateTx(ctx context.Context, q *generated.Queries, p CreateApplicationParams) (generated.Application, error) {
 	webhookSecret, err := crypto.GenerateWebhookSecret()
 	if err != nil {
 		return generated.Application{}, fmt.Errorf("generate webhook secret: %w", err)
@@ -144,47 +156,42 @@ func (s *ApplicationService) Create(ctx context.Context, p CreateApplicationPara
 	if err != nil {
 		return generated.Application{}, err
 	}
-	var app generated.Application
-	err = store.WithTx(ctx, s.db, func(q *generated.Queries) error {
-		var err error
-		app, err = q.CreateApplication(ctx, generated.CreateApplicationParams{
-			RegistryUsername:          registryUser,
-			RegistryPasswordEncrypted: registryPassword,
-			ProjectID:                 p.ProjectID,
-			Name:                      p.Name,
-			Slug:                      p.BaseSlug,
-			Type:                      p.Type,
-			SourceRepo:                pgtype.Text{String: p.SourceRepo, Valid: p.SourceRepo != ""},
-			SourceImage:               pgtype.Text{String: p.SourceImage, Valid: p.SourceImage != ""},
-			DockerfilePath:            pgtype.Text{String: p.DockerfilePath, Valid: p.DockerfilePath != ""},
-			BuildType:                 p.BuildType,
-			CpuLimit:                  p.CPULimit,
-			MemoryLimit:               p.MemoryLimit,
-			WebhookSecretEncrypted:    encryptedSecret,
-			GitCredentialsEncrypted:   gitCreds,
-			HealthCheckPath:           pgtype.Text{String: p.HealthCheckPath, Valid: p.HealthCheckPath != ""},
-			GitIntegrationID:          p.GitIntegrationID,
-			Branch:                    branchValue(p.Branch),
-			AutoDeployBranch:          branchValue(p.Branch),
-			RootDirectory:             pgtype.Text{String: p.RootDirectory, Valid: p.RootDirectory != ""},
-		})
-		if err != nil {
-			return err
-		}
-		appIDStr := uuidToString(app.ID)
-		finalSlug := fmt.Sprintf("%s-%s-%s", p.ProjectSlug, p.BaseSlug, appIDStr[:8])
-		if err := q.UpdateApplicationSlug(ctx, generated.UpdateApplicationSlugParams{
-			ID:   app.ID,
-			Slug: finalSlug,
-		}); err != nil {
-			return err
-		}
-		app.Slug = finalSlug
-		// AFTER the slug is final: container_name is the final slug, and the bare
-		// base slug is not what Docker will be asked for.
-		return createDefaultInstance(ctx, q, app.ID, finalSlug)
+	app, err := q.CreateApplication(ctx, generated.CreateApplicationParams{
+		RegistryUsername:          registryUser,
+		RegistryPasswordEncrypted: registryPassword,
+		ProjectID:                 p.ProjectID,
+		Name:                      p.Name,
+		Slug:                      p.BaseSlug,
+		Type:                      p.Type,
+		SourceRepo:                pgtype.Text{String: p.SourceRepo, Valid: p.SourceRepo != ""},
+		SourceImage:               pgtype.Text{String: p.SourceImage, Valid: p.SourceImage != ""},
+		DockerfilePath:            pgtype.Text{String: p.DockerfilePath, Valid: p.DockerfilePath != ""},
+		BuildType:                 p.BuildType,
+		CpuLimit:                  p.CPULimit,
+		MemoryLimit:               p.MemoryLimit,
+		WebhookSecretEncrypted:    encryptedSecret,
+		GitCredentialsEncrypted:   gitCreds,
+		HealthCheckPath:           pgtype.Text{String: p.HealthCheckPath, Valid: p.HealthCheckPath != ""},
+		GitIntegrationID:          p.GitIntegrationID,
+		Branch:                    branchValue(p.Branch),
+		AutoDeployBranch:          branchValue(p.Branch),
+		RootDirectory:             pgtype.Text{String: p.RootDirectory, Valid: p.RootDirectory != ""},
 	})
-	return app, err
+	if err != nil {
+		return app, err
+	}
+	appIDStr := uuidToString(app.ID)
+	finalSlug := fmt.Sprintf("%s-%s-%s", p.ProjectSlug, p.BaseSlug, appIDStr[:8])
+	if err := q.UpdateApplicationSlug(ctx, generated.UpdateApplicationSlugParams{
+		ID:   app.ID,
+		Slug: finalSlug,
+	}); err != nil {
+		return app, err
+	}
+	app.Slug = finalSlug
+	// AFTER the slug is final: container_name is the final slug, and the bare
+	// base slug is not what Docker will be asked for.
+	return app, createDefaultInstance(ctx, q, app.ID, finalSlug)
 }
 
 // createDefaultInstance gives a new application the one routable 'web' process

@@ -1,0 +1,17 @@
+services:
+  web:
+    image: a/web:1
+    ports: ["8080:80", "9000:9000", "9100:9100", "9200:9200"]
+    labels: ["traefik.enable=true", "traefik.http.services.w.loadbalancer.server.port=80", "traefik.http.routers.w.rule=Host(`w.example.com`)"]
+  side:
+    image: a/side:1
+    network_mode: service:web
+    ports: ["7000:7000", "7100:7100"]
+  solo:
+    image: a/solo:1
+    ports: ["8081:81"]
+    labels: ["traefik.enable=true", "traefik.http.routers.s.rule=Host(`s.example.com`)"]
+  other:
+    image: a/other:1
+    expose: ["82"]
+    ports: ["8082:82"]

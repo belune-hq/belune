@@ -352,7 +352,7 @@ func (s *ApplicationService) SetNetworkAlias(ctx context.Context, q *generated.Q
 		if app.NetworkParentID.Valid {
 			return badRequest("an application running inside another's network has no address of its own, so it cannot have a network alias")
 		}
-		if rt, err = RuntimeForProject(ctx, s.queries, s.runtimes, app.ProjectID); err != nil {
+		if rt, err = RuntimeForProject(ctx, q, s.runtimes, app.ProjectID); err != nil {
 			return failed("failed to reach Docker", err)
 		}
 	}
@@ -452,7 +452,7 @@ func (s *DatabaseService) SetNetworkAlias(ctx context.Context, q *generated.Quer
 	}
 	var rt runtime.ContainerRuntime
 	if alias != "" {
-		if rt, err = RuntimeForProject(ctx, s.queries, s.runtimes, db.ProjectID); err != nil {
+		if rt, err = RuntimeForProject(ctx, q, s.runtimes, db.ProjectID); err != nil {
 			return failed("failed to reach Docker", err)
 		}
 	}

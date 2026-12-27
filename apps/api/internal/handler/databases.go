@@ -2,8 +2,6 @@ package handler
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,7 +15,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/belune-hq/belune/internal/dbengine"
-	"github.com/belune-hq/belune/internal/naming"
 	"github.com/belune-hq/belune/internal/runtime"
 	"github.com/belune-hq/belune/internal/service"
 	"github.com/belune-hq/belune/internal/status"
@@ -50,18 +47,6 @@ type createDatabaseRequest struct {
 	BackupMode     string            `json:"backup_mode"`     // volume_snapshot | command
 	BackupCommand  string            `json:"backup_command"`  // command mode: dump into $BELUNE_BACKUP_DIR
 	RestoreCommand string            `json:"restore_command"` // command mode: restore from $BELUNE_BACKUP_DIR
-}
-
-// mysql has no entry: unlike the others, root isn't a safe default user (see
-// createDatabaseRecord) — its default is derived from the slug instead.
-var defaultUsers = map[string]string{
-	"postgres": "postgres",
-	"redis":    "default",
-	"mongo":    "admin",
-}
-
-type provisionDBPayload struct {
-	DatabaseID string `json:"database_id"`
 }
 
 type volumeInfo struct {
@@ -195,162 +180,35 @@ func (h *Handler) CreateDatabase(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, db)
 }
 
-// createDatabaseRecord builds credentials, inserts the database row with its
-// finalized slug, and enqueues provisioning. It is the shared core of the
-// CreateDatabase HTTP handler and the template instantiation engine: the caller
-// is responsible for authz, request validation, and applying type defaults. It
-// returns the created row and the plaintext credentials map (the latter lets the
-// template engine resolve {{db.*}} placeholders without a decrypt round-trip).
+// createDatabaseRecord inserts the database and enqueues provisioning. It is the
+// shared core of the CreateDatabase HTTP handler and the template instantiation
+// engine: the caller is responsible for authz, request validation, and applying
+// type defaults. It returns the created row and the plaintext credentials map (the
+// latter lets the template engine resolve {{db.*}} placeholders without a decrypt
+// round-trip).
 func (h *Handler) createDatabaseRecord(ctx context.Context, project generated.Project, req createDatabaseRequest) (generated.Database, map[string]string, error) {
-	isOther := req.Type == "other"
-
-	baseSlug := naming.Slugify(req.Name)
-	if req.Slug != "" {
-		baseSlug = naming.Slugify(req.Slug)
-	}
-
-	// Build credentials. For known engines these are well-known keys consumed by
-	// the per-engine env in provisioning; for "other" the map is passed verbatim
-	// as container env (so it doubles as the env/credentials the image needs).
-	creds := make(map[string]string)
-	if isOther {
-		for k, v := range req.Env {
-			creds[k] = v
-		}
-	} else {
-		// Generate random password
-		passwordBytes := make([]byte, 16)
-		if _, err := rand.Read(passwordBytes); err != nil {
-			return generated.Database{}, nil, fmt.Errorf("generate credentials: %w", err)
-		}
-		password := hex.EncodeToString(passwordBytes)
-
-		// Determine effective credential values
-		user := defaultUsers[req.Type]
-		dbName := req.Name
-		if req.Type == "mysql" {
-			// root isn't a real app-scoped user, and Belune's own backup/restore/
-			// health-check tooling authenticates as root via root_password (see
-			// backup_db_task.go) — the app gets a real, scoped user instead,
-			// named after the slug (a clean identifier, unlike the display name).
-			user = baseSlug
-			dbName = baseSlug
-		}
-		if req.Credentials != nil {
-			if req.Credentials.User != "" {
-				user = req.Credentials.User
-			}
-			if req.Credentials.Password != "" {
-				password = req.Credentials.Password
-			}
-			if req.Credentials.DatabaseName != "" {
-				dbName = req.Credentials.DatabaseName
-			}
-		}
-
-		switch req.Type {
-		case "postgres":
-			creds["user"] = user
-			creds["password"] = password
-			creds["database"] = dbName
-		case "mysql":
-			rootPassword := ""
-			if req.Credentials != nil && req.Credentials.RootPassword != "" {
-				rootPassword = req.Credentials.RootPassword
-			} else {
-				rootPasswordBytes := make([]byte, 16)
-				if _, err := rand.Read(rootPasswordBytes); err != nil {
-					return generated.Database{}, nil, fmt.Errorf("generate root password: %w", err)
-				}
-				rootPassword = hex.EncodeToString(rootPasswordBytes)
-			}
-			creds["root_password"] = rootPassword
-			creds["user"] = user
-			creds["password"] = password
-			creds["database"] = dbName
-		case "redis":
-			creds["password"] = password
-		case "mongo":
-			creds["username"] = user
-			creds["password"] = password
-		}
-	}
-
-	credsJSON, err := json.Marshal(creds)
-	if err != nil {
-		return generated.Database{}, nil, fmt.Errorf("marshal credentials: %w", err)
-	}
-
-	encrypted, err := h.cfg.Keyring.Encrypt(credsJSON)
-	if err != nil {
-		return generated.Database{}, nil, fmt.Errorf("encrypt credentials: %w", err)
-	}
-
-	// "other"-type provisioning columns (NULL/none for known engines).
-	imageCol := pgtype.Text{}
-	portCol := pgtype.Int4{}
-	dataDirCol := pgtype.Text{}
-	backupCmdCol := pgtype.Text{}
-	restoreCmdCol := pgtype.Text{}
-	backupMode := "none"
-	if isOther {
-		imageCol = pgtype.Text{String: req.Image, Valid: true}
-		portCol = pgtype.Int4{Int32: req.ContainerPort, Valid: true}
-		dataDirCol = pgtype.Text{String: req.DataDir, Valid: true}
-		backupMode = req.BackupMode
-		if req.BackupMode == "command" {
-			backupCmdCol = pgtype.Text{String: req.BackupCommand, Valid: true}
-			restoreCmdCol = pgtype.Text{String: req.RestoreCommand, Valid: true}
-		}
-	}
-
 	var db generated.Database
+	var creds map[string]string
+	params := service.DatabaseRecordParams{
+		Name: req.Name, Slug: req.Slug, Type: req.Type, Version: req.Version,
+		Image: req.Image, ContainerPort: req.ContainerPort, DataDir: req.DataDir, Env: req.Env,
+		BackupMode: req.BackupMode, BackupCommand: req.BackupCommand, RestoreCommand: req.RestoreCommand,
+	}
+	if c := req.Credentials; c != nil {
+		params.User, params.Password, params.DatabaseName, params.RootPassword = c.User, c.Password, c.DatabaseName, c.RootPassword
+	}
 	if err := store.WithTx(ctx, h.db, func(q *generated.Queries) error {
 		var err error
-		db, err = q.CreateDatabase(ctx, generated.CreateDatabaseParams{
-			ProjectID:            project.ID,
-			Type:                 req.Type,
-			Name:                 req.Name,
-			Slug:                 baseSlug,
-			Version:              req.Version,
-			Status:               status.DatabaseCreating,
-			InternalHost:         pgtype.Text{},
-			InternalPort:         pgtype.Int4{},
-			CredentialsEncrypted: encrypted,
-			Image:                imageCol,
-			ContainerPort:        portCol,
-			DataDir:              dataDirCol,
-			BackupMode:           backupMode,
-			BackupCommand:        backupCmdCol,
-			RestoreCommand:       restoreCmdCol,
-		})
-		if err != nil {
-			return err
-		}
-		// Construct final slug: {projectSlug}-{baseSlug}-{shortId}
-		dbIDStr := fmt.Sprintf("%x-%x-%x-%x-%x",
-			db.ID.Bytes[0:4], db.ID.Bytes[4:6], db.ID.Bytes[6:8], db.ID.Bytes[8:10], db.ID.Bytes[10:16])
-		finalSlug := fmt.Sprintf("%s-%s-%s", project.Slug, baseSlug, dbIDStr[:8])
-		if err := q.UpdateDatabaseSlug(ctx, generated.UpdateDatabaseSlugParams{
-			ID:   db.ID,
-			Slug: finalSlug,
-		}); err != nil {
-			return err
-		}
-		db.Slug = finalSlug
-		return nil
+		db, creds, err = h.dbService.CreateRecord(ctx, q, project, params)
+		return err
 	}); err != nil {
 		return generated.Database{}, nil, err
 	}
 
-	// Enqueue provision task
-	dbIDStr := fmt.Sprintf("%x-%x-%x-%x-%x",
-		db.ID.Bytes[0:4], db.ID.Bytes[4:6], db.ID.Bytes[6:8], db.ID.Bytes[8:10], db.ID.Bytes[10:16])
-	payload, err := json.Marshal(provisionDBPayload{DatabaseID: dbIDStr})
+	task, err := service.NewProvisionDBTask(db.ID)
 	if err != nil {
-		return generated.Database{}, nil, fmt.Errorf("marshal provision payload: %w", err)
+		return generated.Database{}, nil, err
 	}
-	task := asynq.NewTask("provision_db", payload)
 	if _, err := h.asynq.Enqueue(task, asynq.Queue("critical")); err != nil {
 		return generated.Database{}, nil, fmt.Errorf("enqueue provision task: %w", err)
 	}

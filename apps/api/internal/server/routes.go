@@ -29,7 +29,8 @@ const (
 	// see Handler.runApplicationAction), or enqueue it as a task. This has now been missed three
 	// times (the update pull, DeleteProcessType, and the application Stop/Start/Restart), each
 	// time after the rule had been written down for the one before.
-	handlerTimeout = 15 * time.Second
+	handlerTimeout      = 15 * time.Second
+	composeApplyTimeout = 60 * time.Second
 )
 
 // Requests per minute on the authenticated surface. An interactive session and
@@ -246,6 +247,17 @@ func registerRoutes(r chi.Router, h *handler.Handler, auth *service.AuthService,
 		if !disableRateLimit {
 			r.Use(rateLimitByCaller())
 		}
+
+		// Applying a Compose import is one transaction on the request's context, with a
+		// Docker call per network alias: a large file on a busy daemon takes several
+		// seconds, and a timeout throws the whole import away.
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.BodyLimit(defaultBodyLimit))
+			r.Use(withTimeout(composeApplyTimeout))
+			r.Use(middleware.RequireScopeByMethod())
+			r.Use(middleware.RequirePinnedProjectMatch())
+			r.Post("/api/projects/import/compose/apply", h.ApplyComposeImport)
+		})
 
 		// Standard JSON routes: 1 MB body limit + 15 s timeout. ⛔ Read the constraint on
 		// handlerTimeout before adding a route here that touches Docker.

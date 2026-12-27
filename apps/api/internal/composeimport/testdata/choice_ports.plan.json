@@ -1,0 +1,627 @@
+{
+  "project_name": "compose",
+  "available_profiles": [],
+  "services": [
+    {
+      "name": "other",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "other",
+        "image": "a/other:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "other",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "side",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "side",
+        "image": "a/side:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": "web",
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "solo",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "solo",
+        "image": "a/solo:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "solo",
+        "env": [],
+        "container_port": 0,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [
+          {
+            "protocol": "tcp",
+            "host_port": 8081,
+            "container_port": 81,
+            "access": "local",
+            "allow_cidrs": []
+          }
+        ],
+        "domains": [],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    },
+    {
+      "name": "web",
+      "include": true,
+      "kind": "application",
+      "app": {
+        "name": "web",
+        "image": "a/web:1",
+        "entrypoint": null,
+        "command": null,
+        "network_alias": "web",
+        "env": [],
+        "container_port": 80,
+        "health_check": null,
+        "volumes": [],
+        "host_mounts": [],
+        "file_mounts": [],
+        "ports": [
+          {
+            "protocol": "tcp",
+            "host_port": 7000,
+            "container_port": 7000,
+            "access": "local",
+            "allow_cidrs": []
+          },
+          {
+            "protocol": "tcp",
+            "host_port": 9000,
+            "container_port": 9000,
+            "access": "public",
+            "allow_cidrs": [
+              "203.0.113.0/24"
+            ]
+          },
+          {
+            "protocol": "tcp",
+            "host_port": 9200,
+            "container_port": 9200,
+            "access": "local",
+            "allow_cidrs": []
+          }
+        ],
+        "domains": [
+          {
+            "hostname": "w.example.com",
+            "port": 80
+          }
+        ],
+        "runtime_settings": {},
+        "capabilities": [],
+        "devices": [],
+        "network_parent": null,
+        "run_mode": "service",
+        "dependencies": [],
+        "cpu_limit": 0,
+        "memory_limit": 0,
+        "replicas": 1,
+        "readonly_rootfs": false,
+        "container_caps": "standard"
+      },
+      "database_offer": null
+    }
+  ],
+  "volumes": [],
+  "items": [
+    {
+      "id": "services.other.network_alias",
+      "service": "other",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"other\", as they do in Compose"
+    },
+    {
+      "id": "services.other.include",
+      "service": "other",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"other\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.other.image",
+      "service": "other",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image a/other:1"
+    },
+    {
+      "id": "services.other.ports[0]",
+      "service": "other",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": false,
+      "message": "container port 82 is the HTTP port",
+      "options": [
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": true
+        },
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:8082",
+          "default": false,
+          "host_port": 8082
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 8082 to an allowlist",
+          "default": false,
+          "host_port": 8082
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.other.expose",
+      "service": "other",
+      "field": "expose",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "nothing to do: every port is reachable inside the project network"
+    },
+    {
+      "id": "services.side.include",
+      "service": "side",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"side\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.side.image",
+      "service": "side",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image a/side:1"
+    },
+    {
+      "id": "services.side.ports[0]",
+      "service": "side",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "web publishes tcp/7000 for this service, which shares its network",
+      "options": [
+        {
+          "id": "move",
+          "label": "Publish it on web",
+          "default": true,
+          "host_port": 7000
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.side.ports[1]",
+      "service": "side",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "web publishes tcp/7100 for this service, which shares its network",
+      "options": [
+        {
+          "id": "move",
+          "label": "Publish it on web",
+          "default": true,
+          "host_port": 7100
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.side.depends_on.web",
+      "service": "side",
+      "field": "depends_on",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "it waits for web, whose network it shares"
+    },
+    {
+      "id": "services.side.network_mode.parent_left_out",
+      "service": "side",
+      "field": "network_mode",
+      "status": "refused",
+      "admin_only": false,
+      "message": "web must be included: this service runs inside its network",
+      "without": [
+        "web"
+      ]
+    },
+    {
+      "id": "services.side.network_mode",
+      "service": "side",
+      "field": "network_mode",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "it runs inside web's network"
+    },
+    {
+      "id": "services.solo.network_alias",
+      "service": "solo",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"solo\", as they do in Compose"
+    },
+    {
+      "id": "services.solo.include",
+      "service": "solo",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"solo\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.solo.image",
+      "service": "solo",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image a/solo:1"
+    },
+    {
+      "id": "services.solo.ports[0]",
+      "service": "solo",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": false,
+      "message": "container port 81 is the HTTP port",
+      "options": [
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": true
+        },
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:8081",
+          "default": false,
+          "host_port": 8081
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 8081 to an allowlist",
+          "default": false,
+          "host_port": 8081
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.solo.domains.s.example.com",
+      "service": "solo",
+      "field": "domains",
+      "status": "choice",
+      "admin_only": false,
+      "message": "add the domain s.example.com, taken from the Traefik labels; choose the HTTP port first",
+      "options": [
+        {
+          "id": "add",
+          "label": "Add s.example.com",
+          "default": false
+        },
+        {
+          "id": "skip",
+          "label": "Do not add it",
+          "default": true
+        }
+      ]
+    },
+    {
+      "id": "services.solo.labels",
+      "service": "solo",
+      "field": "labels",
+      "status": "warning",
+      "admin_only": false,
+      "message": "labels are not applied"
+    },
+    {
+      "id": "services.web.network_alias",
+      "service": "web",
+      "field": "network_alias",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "other services reach it as \"web\", as they do in Compose"
+    },
+    {
+      "id": "services.web.include",
+      "service": "web",
+      "field": "include",
+      "status": "choice",
+      "admin_only": false,
+      "message": "import the service \"web\"",
+      "options": [
+        {
+          "id": "include",
+          "label": "Import it",
+          "default": true
+        },
+        {
+          "id": "leave_out",
+          "label": "Leave it out",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.web.image",
+      "service": "web",
+      "field": "image",
+      "status": "mapped",
+      "admin_only": false,
+      "message": "runs the image a/web:1"
+    },
+    {
+      "id": "services.web.ports[0]",
+      "service": "web",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": false,
+      "message": "container port 80 is the HTTP port",
+      "options": [
+        {
+          "id": "http",
+          "label": "HTTP: domains route to it",
+          "default": true
+        },
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:8080",
+          "default": false,
+          "host_port": 8080
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 8080 to an allowlist",
+          "default": false,
+          "host_port": 8080
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.web.ports[1]",
+      "service": "web",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "publish tcp/9000: on this server only, or to an allowlist",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:9000",
+          "default": true,
+          "host_port": 9000
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 9000 to an allowlist",
+          "default": false,
+          "host_port": 9000
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.web.ports[2]",
+      "service": "web",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "publish tcp/9100: on this server only, or to an allowlist",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:9100",
+          "default": true,
+          "host_port": 9100
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 9100 to an allowlist",
+          "default": false,
+          "host_port": 9100
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.web.ports[3]",
+      "service": "web",
+      "field": "ports",
+      "status": "choice",
+      "admin_only": true,
+      "message": "publish tcp/9200: on this server only, or to an allowlist",
+      "options": [
+        {
+          "id": "local",
+          "label": "Publish on 127.0.0.1:9200",
+          "default": true,
+          "host_port": 9200
+        },
+        {
+          "id": "public",
+          "label": "Publish on port 9200 to an allowlist",
+          "default": false,
+          "host_port": 9200
+        },
+        {
+          "id": "skip",
+          "label": "Leave it unpublished",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.web.domains.w.example.com",
+      "service": "web",
+      "field": "domains",
+      "status": "choice",
+      "admin_only": false,
+      "message": "add the domain w.example.com, taken from the Traefik labels",
+      "options": [
+        {
+          "id": "add",
+          "label": "Add w.example.com",
+          "default": true
+        },
+        {
+          "id": "skip",
+          "label": "Do not add it",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "services.web.labels",
+      "service": "web",
+      "field": "labels",
+      "status": "warning",
+      "admin_only": false,
+      "message": "labels are not applied"
+    }
+  ],
+  "summary": {
+    "mapped": 10,
+    "choice": 14,
+    "warning": 2,
+    "refused": 1
+  },
+  "blocking": false
+}

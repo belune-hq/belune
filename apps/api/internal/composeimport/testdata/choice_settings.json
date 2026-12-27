@@ -1,0 +1,16 @@
+{
+  "facts": {
+    "ProjectAliases": {
+      "api": "an application"
+    }
+  },
+  "choices": {
+    "services.app.cap_add[0]": "grant",
+    "services.app.cap_add[1]": "skip",
+    "services.app.devices[0]": "grant",
+    "services.app.stop_grace_period": "default",
+    "services.app.domains.a.example.com": "add",
+    "services.api.name": "rename",
+    "services.db.database_version": "16"
+  }
+}

@@ -128,7 +128,7 @@ const (
 // just the "type with volumes": volumes belong to the application and are mounted into
 // every process type's container, so two containers of any type would write the same
 // Docker volume. Read-only file mounts are safe to share and are not counted.
-func (s *ApplicationService) validateScale(ctx context.Context, appID pgtype.UUID, routable bool, replicas int32) error {
+func (s *ApplicationService) validateScale(ctx context.Context, q *generated.Queries, appID pgtype.UUID, routable bool, replicas int32) error {
 	if replicas < 0 || replicas > maxReplicas {
 		return invalid("replicas must be between 0 and %d", maxReplicas)
 	}
@@ -136,7 +136,7 @@ func (s *ApplicationService) validateScale(ctx context.Context, appID pgtype.UUI
 		return invalid("the routable process type cannot be scaled to 0: every domain of this application routes to it, and with no instance the proxy would hold the routes while nothing serves them")
 	}
 	if replicas > 1 {
-		vols, err := s.queries.ListApplicationVolumes(ctx, appID)
+		vols, err := q.ListApplicationVolumes(ctx, appID)
 		if err != nil {
 			return fmt.Errorf("listing volumes: %w", err)
 		}
@@ -145,7 +145,7 @@ func (s *ApplicationService) validateScale(ctx context.Context, appID pgtype.UUI
 		}
 		// Read-write host paths are shared the same way. Read-only ones are not
 		// counted: several replicas can safely read one media library.
-		hms, err := s.queries.ListApplicationHostMounts(ctx, appID)
+		hms, err := q.ListApplicationHostMounts(ctx, appID)
 		if err != nil {
 			return fmt.Errorf("listing host mounts: %w", err)
 		}
@@ -307,30 +307,48 @@ func (s *ApplicationService) ListProcessTypes(ctx context.Context, appID pgtype.
 // migration and no rename. Nothing is deployed by this call: the container appears
 // on the next deploy.
 func (s *ApplicationService) CreateProcessType(ctx context.Context, appID pgtype.UUID, in ProcessTypeInput) (generated.ApplicationProcessType, []generated.ApplicationInstance, ScalePlan, error) {
+	var pt generated.ApplicationProcessType
+	var insts []generated.ApplicationInstance
+	if err := store.WithTx(ctx, s.db, func(q *generated.Queries) error {
+		var err error
+		pt, insts, err = s.CreateProcessTypeTx(ctx, q, appID, in)
+		return err
+	}); err != nil {
+		return generated.ApplicationProcessType{}, nil, ScalePlan{}, err
+	}
+	s.MarkConfigChanged(ctx, appID)
+	// Nothing to do to any container: a new type's containers appear on the next
+	// deploy, as they always have. Only SCALING an existing type acts at once.
+	return pt, insts, ScalePlan{}, nil
+}
+
+// CreateProcessTypeTx is CreateProcessType inside the caller's transaction. It
+// does not stamp the config-changed marker. ⚠️ q must be a transaction.
+func (s *ApplicationService) CreateProcessTypeTx(ctx context.Context, q *generated.Queries, appID pgtype.UUID, in ProcessTypeInput) (generated.ApplicationProcessType, []generated.ApplicationInstance, error) {
 	if !processTypeNameRe.MatchString(in.Name) {
-		return generated.ApplicationProcessType{}, nil, ScalePlan{}, invalid("name must start with a lowercase letter and contain only lowercase letters, digits and '-' (at most 20 characters)")
+		return generated.ApplicationProcessType{}, nil, invalid("name must start with a lowercase letter and contain only lowercase letters, digits and '-' (at most 20 characters)")
 	}
 	command, execEntrypoint, execArgs, err := commandForms(in.Command, in.ExecEntrypoint, in.ExecArgs)
 	if err != nil {
-		return generated.ApplicationProcessType{}, nil, ScalePlan{}, err
+		return generated.ApplicationProcessType{}, nil, err
 	}
-	app, err := s.queries.GetApplication(ctx, appID)
+	app, err := q.GetApplication(ctx, appID)
 	if err != nil {
-		return generated.ApplicationProcessType{}, nil, ScalePlan{}, fmt.Errorf("loading application: %w", err)
+		return generated.ApplicationProcessType{}, nil, fmt.Errorf("loading application: %w", err)
 	}
 	if err := validateHealth(app, in.Routable, in.HealthCheckType, in.HealthCheckCommand); err != nil {
-		return generated.ApplicationProcessType{}, nil, ScalePlan{}, err
+		return generated.ApplicationProcessType{}, nil, err
 	}
 
 	replicas := int32(1)
 	if in.Replicas != nil {
 		replicas = *in.Replicas
 	}
-	if err := s.validateScale(ctx, appID, in.Routable, replicas); err != nil {
-		return generated.ApplicationProcessType{}, nil, ScalePlan{}, err
+	if err := s.validateScale(ctx, q, appID, in.Routable, replicas); err != nil {
+		return generated.ApplicationProcessType{}, nil, err
 	}
 	if err := validateLimits(in.CPULimit, in.MemoryLimit); err != nil {
-		return generated.ApplicationProcessType{}, nil, ScalePlan{}, err
+		return generated.ApplicationProcessType{}, nil, err
 	}
 	// Checked for the highest idx: a longer idx makes the longer name.
 	names := make([]string, 0, replicas)
@@ -338,49 +356,38 @@ func (s *ApplicationService) CreateProcessType(ctx context.Context, appID pgtype
 	for idx := int32(1); idx <= replicas; idx++ {
 		n, err := instanceName(app.Slug, in.Name, idx, generation)
 		if err != nil {
-			return generated.ApplicationProcessType{}, nil, ScalePlan{}, err
+			return generated.ApplicationProcessType{}, nil, err
 		}
 		names = append(names, n)
 	}
 
-	var pt generated.ApplicationProcessType
-	var insts []generated.ApplicationInstance
-	err = store.WithTx(ctx, s.db, func(q *generated.Queries) error {
-		var err error
-		pt, err = q.CreateProcessType(ctx, generated.CreateProcessTypeParams{
-			ApplicationID:      appID,
-			Name:               in.Name,
-			Command:            command,
-			ExecEntrypoint:     execEntrypoint,
-			ExecArgs:           execArgs,
-			Replicas:           replicas,
-			Routable:           in.Routable,
-			CpuLimit:           optFloat(in.CPULimit),
-			MemoryLimit:        optInt(in.MemoryLimit),
-			HealthCheckType:    optText(in.HealthCheckType),
-			HealthCheckCommand: optText(in.HealthCheckCommand),
-		})
-		if err != nil {
-			return err
-		}
-		for i, n := range names {
-			inst, err := q.CreateInstance(ctx, generated.CreateInstanceParams{
-				ApplicationID: appID, ProcessTypeID: pt.ID, Idx: int32(i + 1), ContainerName: n, Status: "pending",
-			})
-			if err != nil {
-				return err
-			}
-			insts = append(insts, inst)
-		}
-		return nil
+	pt, err := q.CreateProcessType(ctx, generated.CreateProcessTypeParams{
+		ApplicationID:      appID,
+		Name:               in.Name,
+		Command:            command,
+		ExecEntrypoint:     execEntrypoint,
+		ExecArgs:           execArgs,
+		Replicas:           replicas,
+		Routable:           in.Routable,
+		CpuLimit:           optFloat(in.CPULimit),
+		MemoryLimit:        optInt(in.MemoryLimit),
+		HealthCheckType:    optText(in.HealthCheckType),
+		HealthCheckCommand: optText(in.HealthCheckCommand),
 	})
 	if err != nil {
-		return generated.ApplicationProcessType{}, nil, ScalePlan{}, mapProcessTypeUniqueViolation(err)
+		return generated.ApplicationProcessType{}, nil, mapProcessTypeUniqueViolation(err)
 	}
-	s.MarkConfigChanged(ctx, appID)
-	// Nothing to do to any container: a new type's containers appear on the next
-	// deploy, as they always have. Only SCALING an existing type acts at once.
-	return pt, insts, ScalePlan{}, nil
+	var insts []generated.ApplicationInstance
+	for i, n := range names {
+		inst, err := q.CreateInstance(ctx, generated.CreateInstanceParams{
+			ApplicationID: appID, ProcessTypeID: pt.ID, Idx: int32(i + 1), ContainerName: n, Status: "pending",
+		})
+		if err != nil {
+			return generated.ApplicationProcessType{}, nil, mapProcessTypeUniqueViolation(err)
+		}
+		insts = append(insts, inst)
+	}
+	return pt, insts, nil
 }
 
 // UpdateProcessType applies a patch.
@@ -395,14 +402,34 @@ func (s *ApplicationService) CreateProcessType(ctx context.Context, appID pgtype
 // surplus rows (idx above the new count) are deleted and missing ones minted, pending.
 // The returned plan says what must happen to the containers.
 func (s *ApplicationService) UpdateProcessType(ctx context.Context, appID, typeID pgtype.UUID, p ProcessTypePatch) (generated.ApplicationProcessType, []generated.ApplicationInstance, ScalePlan, error) {
-	none := ScalePlan{}
-	cur, err := s.queries.GetProcessType(ctx, typeID)
-	if err != nil || cur.ApplicationID != appID {
-		return generated.ApplicationProcessType{}, nil, none, ErrProcessTypeNotFound
+	var pt generated.ApplicationProcessType
+	var plan ScalePlan
+	if err := store.WithTx(ctx, s.db, func(q *generated.Queries) error {
+		var err error
+		pt, plan, err = s.UpdateProcessTypeTx(ctx, q, appID, typeID, p)
+		return err
+	}); err != nil {
+		return generated.ApplicationProcessType{}, nil, ScalePlan{}, err
 	}
-	app, err := s.queries.GetApplication(ctx, appID)
+	insts, err := s.queries.ListInstancesByProcessType(ctx, typeID)
 	if err != nil {
-		return generated.ApplicationProcessType{}, nil, none, fmt.Errorf("loading application: %w", err)
+		return generated.ApplicationProcessType{}, nil, ScalePlan{}, fmt.Errorf("listing instances: %w", err)
+	}
+	s.MarkConfigChanged(ctx, appID)
+	return pt, insts, plan, nil
+}
+
+// UpdateProcessTypeTx is UpdateProcessType inside the caller's transaction. It
+// does not stamp the config-changed marker. ⚠️ q must be a transaction.
+func (s *ApplicationService) UpdateProcessTypeTx(ctx context.Context, q *generated.Queries, appID, typeID pgtype.UUID, p ProcessTypePatch) (generated.ApplicationProcessType, ScalePlan, error) {
+	none := ScalePlan{}
+	cur, err := q.GetProcessType(ctx, typeID)
+	if err != nil || cur.ApplicationID != appID {
+		return generated.ApplicationProcessType{}, none, ErrProcessTypeNotFound
+	}
+	app, err := q.GetApplication(ctx, appID)
+	if err != nil {
+		return generated.ApplicationProcessType{}, none, fmt.Errorf("loading application: %w", err)
 	}
 
 	command := cur.Command
@@ -437,88 +464,71 @@ func (s *ApplicationService) UpdateProcessType(ctx context.Context, appID, typeI
 
 	command, execEntrypoint, execArgs, err = commandForms(command, execEntrypoint, execArgs)
 	if err != nil {
-		return generated.ApplicationProcessType{}, nil, none, err
+		return generated.ApplicationProcessType{}, none, err
 	}
 	if err := validateHealth(app, cur.Routable, healthType.String, healthCommand.String); err != nil {
-		return generated.ApplicationProcessType{}, nil, none, err
+		return generated.ApplicationProcessType{}, none, err
 	}
 	if err := validateLimits(p.CPULimit, p.MemoryLimit); err != nil {
-		return generated.ApplicationProcessType{}, nil, none, err
+		return generated.ApplicationProcessType{}, none, err
 	}
 	if p.Replicas != nil {
-		if err := s.validateScale(ctx, appID, cur.Routable, replicas); err != nil {
-			return generated.ApplicationProcessType{}, nil, none, err
+		if err := s.validateScale(ctx, q, appID, cur.Routable, replicas); err != nil {
+			return generated.ApplicationProcessType{}, none, err
 		}
 	}
 
 	plan := ScalePlan{ApplicationID: appID, ProcessTypeID: typeID}
-	var pt generated.ApplicationProcessType
-	err = store.WithTx(ctx, s.db, func(q *generated.Queries) error {
-		var err error
-		pt, err = q.UpdateProcessType(ctx, generated.UpdateProcessTypeParams{
-			ID:                 typeID,
-			Command:            command,
-			ExecEntrypoint:     execEntrypoint,
-			ExecArgs:           execArgs,
-			Replicas:           replicas,
-			Routable:           cur.Routable,
-			CpuLimit:           cpu,
-			MemoryLimit:        mem,
-			HealthCheckType:    healthType,
-			HealthCheckCommand: healthCommand,
-		})
-		if err != nil {
-			return err
-		}
-		if replicas == cur.Replicas {
-			return nil
-		}
-		rows, err := q.ListInstancesByProcessType(ctx, typeID)
-		if err != nil {
-			return fmt.Errorf("listing instances: %w", err)
-		}
-		have := make(map[int32]bool, len(rows))
-		for _, r := range rows {
-			if r.Idx > replicas {
-				if err := q.DeleteInstance(ctx, r.ID); err != nil {
-					return fmt.Errorf("deleting instance %d: %w", r.Idx, err)
-				}
-				plan.RemoveContainers = append(plan.RemoveContainers, r.ContainerName)
-				continue
-			}
-			have[r.Idx] = true
-		}
-		generation := newGeneration()
-		for idx := int32(1); idx <= replicas; idx++ {
-			if have[idx] {
-				continue
-			}
-			name, err := instanceName(app.Slug, cur.Name, idx, generation)
-			if err != nil {
-				return err
-			}
-			if _, err := q.CreateInstance(ctx, generated.CreateInstanceParams{
-				ApplicationID: appID, ProcessTypeID: typeID, Idx: idx, ContainerName: name, Status: "pending",
-			}); err != nil {
-				return fmt.Errorf("creating instance %d: %w", idx, err)
-			}
-			plan.CreateContainers = true
-		}
-		return nil
+	pt, err := q.UpdateProcessType(ctx, generated.UpdateProcessTypeParams{
+		ID:                 typeID,
+		Command:            command,
+		ExecEntrypoint:     execEntrypoint,
+		ExecArgs:           execArgs,
+		Replicas:           replicas,
+		Routable:           cur.Routable,
+		CpuLimit:           cpu,
+		MemoryLimit:        mem,
+		HealthCheckType:    healthType,
+		HealthCheckCommand: healthCommand,
 	})
 	if err != nil {
-		var verr *ProcessTypeValidationError
-		if errors.As(err, &verr) {
-			return generated.ApplicationProcessType{}, nil, none, err
-		}
-		return generated.ApplicationProcessType{}, nil, none, mapProcessTypeUniqueViolation(err)
+		return generated.ApplicationProcessType{}, none, mapProcessTypeUniqueViolation(err)
 	}
-	insts, err := s.queries.ListInstancesByProcessType(ctx, typeID)
+	if replicas == cur.Replicas {
+		return pt, plan, nil
+	}
+	rows, err := q.ListInstancesByProcessType(ctx, typeID)
 	if err != nil {
-		return generated.ApplicationProcessType{}, nil, none, fmt.Errorf("listing instances: %w", err)
+		return generated.ApplicationProcessType{}, none, fmt.Errorf("listing instances: %w", err)
 	}
-	s.MarkConfigChanged(ctx, appID)
-	return pt, insts, plan, nil
+	have := make(map[int32]bool, len(rows))
+	for _, r := range rows {
+		if r.Idx > replicas {
+			if err := q.DeleteInstance(ctx, r.ID); err != nil {
+				return generated.ApplicationProcessType{}, none, fmt.Errorf("deleting instance %d: %w", r.Idx, err)
+			}
+			plan.RemoveContainers = append(plan.RemoveContainers, r.ContainerName)
+			continue
+		}
+		have[r.Idx] = true
+	}
+	generation := newGeneration()
+	for idx := int32(1); idx <= replicas; idx++ {
+		if have[idx] {
+			continue
+		}
+		name, err := instanceName(app.Slug, cur.Name, idx, generation)
+		if err != nil {
+			return generated.ApplicationProcessType{}, none, err
+		}
+		if _, err := q.CreateInstance(ctx, generated.CreateInstanceParams{
+			ApplicationID: appID, ProcessTypeID: typeID, Idx: idx, ContainerName: name, Status: "pending",
+		}); err != nil {
+			return generated.ApplicationProcessType{}, none, mapProcessTypeUniqueViolation(fmt.Errorf("creating instance %d: %w", idx, err))
+		}
+		plan.CreateContainers = true
+	}
+	return pt, plan, nil
 }
 
 // DeleteProcessType removes a non-routable type, its instance row (cascade) and its

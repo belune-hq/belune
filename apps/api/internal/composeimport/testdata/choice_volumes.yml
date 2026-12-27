@@ -1,0 +1,17 @@
+services:
+  app:
+    image: a/b:1
+    volumes:
+      - data:/data
+      - /srv/a:/a
+      - /srv/b:/b
+      - /srv/c:/c
+      - ./state:/state
+      - ./app.conf:/etc/app.conf
+      - ./other.conf:/etc/other.conf
+    env_file: [app.env]
+    secrets: [token]
+volumes:
+  data: {name: existing-data}
+secrets:
+  token: {file: ./token.txt}

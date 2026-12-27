@@ -44,6 +44,9 @@ type planner struct {
 	strings       map[string]stringVariables
 	files         map[string]string      // supplied files by cleaned path
 	envIndex      map[string]*references // who mentions which service in `environment`
+	// answers holds the selected option of every choice item. nil while the plan
+	// of the defaults is being made.
+	answers map[string]string
 }
 
 // state is what the planner learns about one service and needs across services.
@@ -59,6 +62,8 @@ type state struct {
 	publishable int
 	// mounts are the volume and directory sources, for the sharing check.
 	mounts []mountSource
+	// managed: the selection runs the service as a managed database.
+	managed bool
 	// hasVolume and writableHost limit replicas, as the scale validator does.
 	hasVolume, writableHost bool
 }
@@ -71,7 +76,65 @@ type mountSource struct {
 
 // BuildPlan says what importing p would do. It is PURE: it reads nothing but its
 // arguments. p comes from Load with the same input.
-func BuildPlan(p *types.Project, in Input, role string, f Facts) (*Plan, error) {
+//
+// choices maps an item id to one of that item's option ids. nil gives the plan as
+// offered. Non-nil, even empty, RESOLVES that selection: every item takes its
+// answer or its default, and an answer that needs something which was not sent is
+// refused. An answer the plan of the defaults did not offer is an InputError.
+func BuildPlan(p *types.Project, in Input, role string, f Facts, choices map[string]string) (*Plan, error) {
+	offered, err := build(p, in, role, f, nil)
+	if err != nil || choices == nil {
+		return offered, err
+	}
+	answers, err := answersTo(offered, in, choices)
+	if err != nil {
+		return nil, err
+	}
+	return build(p, in, role, f, answers)
+}
+
+// answersTo checks the choices against what was offered and fills in the defaults.
+func answersTo(offered *Plan, in Input, choices map[string]string) (map[string]string, error) {
+	answers := map[string]string{}
+	items := map[string]PlanItem{}
+	for _, it := range offered.Items {
+		items[it.ID] = it
+		for _, o := range it.Options {
+			if o.Default {
+				answers[it.ID] = o.ID
+			}
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(choices)) {
+		it, ok := items[id]
+		switch {
+		case !ok:
+			return nil, inputErrorf("choice %q: the plan has no such item", id)
+		case it.Status != StatusChoice:
+			return nil, inputErrorf("choice %q: this item is not a choice", id)
+		case !slices.ContainsFunc(it.Options, func(o PlanOption) bool { return o.ID == choices[id] }):
+			return nil, inputErrorf("choice %q: %q is not one of its options", id, choices[id])
+		}
+		answers[id] = choices[id]
+	}
+	for _, id := range slices.Sorted(maps.Keys(in.Allowlists)) {
+		if answers[id] != "public" {
+			return nil, inputErrorf("allowlist %q: only a port answered \"public\" takes one", id)
+		}
+	}
+	return answers, nil
+}
+
+// answer is the selected option of a choice item, or "" for the plan of the
+// defaults.
+func (pl *planner) answer(service, field string) string {
+	return pl.answers["services."+service+"."+field]
+}
+
+// resolving reports whether a selection is being planned, not the offer.
+func (pl *planner) resolving() bool { return pl.answers != nil }
+
+func build(p *types.Project, in Input, role string, f Facts, answers map[string]string) (*Plan, error) {
 	raw, err := rawDocuments(in.Compose)
 	if err != nil {
 		return nil, inputErrorf("failed to parse %s: %v", composeFile, err)
@@ -93,6 +156,7 @@ func BuildPlan(p *types.Project, in Input, role string, f Facts) (*Plan, error) 
 		envFiles:      map[string]parsedEnv{},
 		strings:       map[string]stringVariables{},
 		files:         map[string]string{},
+		answers:       answers,
 	}
 
 	for _, key := range slices.Sorted(maps.Keys(in.Files)) {
@@ -125,7 +189,7 @@ func BuildPlan(p *types.Project, in Input, role string, f Facts) (*Plan, error) 
 	for _, name := range pl.names {
 		st := pl.services[name]
 		kind := KindApplication
-		if st.offer != nil && st.offer.DefaultOn {
+		if st.managed {
 			kind = KindDatabase
 		}
 		pl.plan.Services = append(pl.plan.Services, PlannedService{
@@ -340,6 +404,9 @@ func (pl *planner) service(name string, st *state) {
 		include.Options[0].Default, include.Options[1].Default = false, true
 		pl.warn(name, "proxy", "Belune is the reverse proxy; its domains replace this service")
 	}
+	if a := pl.answer(name, "include"); a != "" {
+		st.include = a == "include"
+	}
 	pl.image(name, st)
 	pl.databaseOffer(name, st)
 	pl.commandItems(name, st)
@@ -397,7 +464,7 @@ func (pl *planner) publishedPorts() {
 // whenFor limits an app-only item to the container when the service is planned as a
 // managed database, which would carry none of it.
 func whenFor(st *state) string {
-	if st.offer != nil && st.offer.DefaultOn {
+	if st.managed {
 		return whenContainer
 	}
 	return ""

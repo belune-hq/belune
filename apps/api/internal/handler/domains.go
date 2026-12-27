@@ -13,7 +13,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/belune-hq/belune/internal/appvalidate"
@@ -246,36 +245,7 @@ func validateInternalPath(p string) string {
 // excludeID skips the row being updated, which would otherwise conflict with
 // itself.
 func (h *Handler) checkHostTLSAgreement(ctx context.Context, hostname, sslMode string, certID, dnsProviderID, excludeID pgtype.UUID) string {
-	siblings, err := h.queries.ListDomainsByHostname(ctx, hostname)
-	if err != nil {
-		// Not worth failing the request over — the reconciler still guards it.
-		slog.Warn("domains: failed to check hostname TLS agreement", "hostname", hostname, "error", err)
-		return ""
-	}
-	for _, s := range siblings {
-		if excludeID.Valid && s.ID == excludeID {
-			continue
-		}
-		if s.SslMode != sslMode {
-			return fmt.Sprintf(
-				"%s is already served with TLS mode %q on path %s. Every path on one hostname shares a certificate, so they must all use the same mode.",
-				hostname, s.SslMode, s.Path,
-			)
-		}
-		if sslMode == proxy.SSLModeDNSChallenge && s.DnsProviderID != dnsProviderID {
-			return fmt.Sprintf(
-				"%s already uses a different DNS provider on path %s. Every path on one hostname shares a certificate, so they must use the same provider.",
-				hostname, s.Path,
-			)
-		}
-		if sslMode == proxy.SSLModeCustom && s.CertificateID != certID {
-			return fmt.Sprintf(
-				"%s already serves a different certificate on path %s. Every path on one hostname shares a certificate.",
-				hostname, s.Path,
-			)
-		}
-	}
-	return ""
+	return service.HostTLSDisagreement(ctx, h.queries, hostname, sslMode, certID, dnsProviderID, excludeID)
 }
 
 //apidoc:tag applications/domains
@@ -1234,30 +1204,18 @@ func (h *Handler) createDomainRecord(ctx context.Context, applicationID string, 
 	if err != nil {
 		return generated.Domain{}, fmt.Errorf("%w: %v", errDomainResolveFailed, err)
 	}
-	if err := netshare.CheckChange(ctx, h.queries, app, func(m *netshare.Member) {
-		m.Domains = append(m.Domains, generated.Domain{Hostname: params.Hostname, ContainerPort: params.ContainerPort})
-	}); err != nil {
-		return generated.Domain{}, err
-	}
-
-	domain, err := h.queries.CreateDomain(ctx, params)
+	domain, err := service.CreateDomainRow(ctx, h.queries, app, params)
 	if err != nil {
-		// (hostname, path) is unique. Adding shop.com/api twice is a mistake
-		// the caller can fix, so say what happened rather than returning
-		// something that reads as "the server is broken".
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			// ⚠️ A typed error, not fmt.Errorf("%w: ...", errDomainConflict).
-			// The wrapped form puts the sentinel's own text in Error(), and
-			// AddDomain writes that straight to the client — which changed a
-			// published 409 body to "domain conflict: shop.com is already
-			// configured". This keeps errors.Is working and the message clean.
-			return generated.Domain{}, &domainConflictError{
-				msg: fmt.Sprintf("%s%s is already configured",
-					params.Hostname, strings.TrimSuffix(params.Path, "/")),
-			}
+		// ⚠️ A typed error, not fmt.Errorf("%w: ...", errDomainConflict).
+		// The wrapped form puts the sentinel's own text in Error(), and
+		// AddDomain writes that straight to the client — which changed a
+		// published 409 body to "domain conflict: shop.com is already
+		// configured". This keeps errors.Is working and the message clean.
+		var taken *service.DomainTakenError
+		if errors.As(err, &taken) {
+			return generated.Domain{}, &domainConflictError{msg: taken.Error()}
 		}
-		return generated.Domain{}, fmt.Errorf("insert domain: %w", err)
+		return generated.Domain{}, err
 	}
 
 	row, err := h.queries.GetApplicationWithProjectSlug(ctx, applicationUUID)

@@ -1,0 +1,6 @@
+{
+  "choices": {
+    "services.db.database": "application",
+    "services.extra.include": "leave_out"
+  }
+}

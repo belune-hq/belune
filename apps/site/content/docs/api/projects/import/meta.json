@@ -1,6 +1,7 @@
 {
   "title": "Compose Import",
   "pages": [
-    "plan-compose-import"
+    "plan-compose-import",
+    "apply-compose-import"
   ]
 }

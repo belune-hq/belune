@@ -31,7 +31,13 @@ services:
       - ./.env
     environment:
       # railpack (and pack) build via this BuildKit daemon on the build network.
-      BUILDKIT_HOST: tcp://buildkit:1234
+      BUILDKIT_HOST: tcp://buildkit.belune.internal:1234
+      # Makes Belune dial the bundled services as <name>.belune.internal, so that
+      # DATABASE_URL and REDIS_URL in .env need no rewrite. Those are the network
+      # aliases below: change neither without the other. A bare name falls
+      # through to a project network while the service is down, and reaches
+      # whichever app holds it there; a dotted one gets no answer.
+      BELUNE_PLATFORM_DOMAIN: belune.internal
       # Caddy's admin API is a Unix socket on the caddyadmin volume, never a TCP
       # port (see infra/caddy/Caddyfile.template). Set here rather than in .env
       # because `environment:` beats `env_file:`, so installs whose .env still
@@ -95,8 +101,10 @@ services:
       - "${DOCKER_GID:-999}"
     # default: Postgres, Redis, Caddy. build: BuildKit, which is on nothing else.
     networks:
-      - default
-      - build
+      default:
+        aliases:
+          - belune.belune.internal
+      build: {}
     depends_on:
       postgres:
         condition: service_healthy
@@ -122,6 +130,10 @@ services:
 
   postgres:
     image: postgres:16-alpine
+    networks:
+      default:
+        aliases:
+          - postgres.belune.internal
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-belune}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -147,6 +159,10 @@ services:
 
   redis:
     image: redis:7-alpine
+    networks:
+      default:
+        aliases:
+          - redis.belune.internal
     volumes:
       - redisdata:/data
     healthcheck:
@@ -181,7 +197,9 @@ services:
     image: moby/buildkit:v0.31.1
     privileged: true
     networks:
-      - build
+      build:
+        aliases:
+          - buildkit.belune.internal
     command: --addr tcp://0.0.0.0:1234 --config /etc/buildkit/buildkitd.toml
     volumes:
       - buildkitcache:/var/lib/buildkit
@@ -201,6 +219,10 @@ services:
     # degraded one. BELUNE_CADDY_IMAGE is the bring-your-own escape hatch: point
     # it back at upstream and every core function keeps working.
     image: ${BELUNE_CADDY_IMAGE:-ghcr.io/belune-hq/belune-caddy:2}
+    networks:
+      default:
+        aliases:
+          - caddy.belune.internal
     ports:
       - "80:80"
       - "443:443"
@@ -296,6 +318,10 @@ services:
   # fixed, so re-registration overwrites rather than accumulates.
   crowdsec:
     image: crowdsecurity/crowdsec:v1.8.1
+    networks:
+      default:
+        aliases:
+          - crowdsec.belune.internal
     environment:
       DISABLE_AGENT: "true"
       DISABLE_ONLINE_API: "true"

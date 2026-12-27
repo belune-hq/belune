@@ -75,25 +75,32 @@ type App struct {
 // New initialises all application dependencies in dependency order.
 // Returns an error if any required resource (DB, Docker, Redis) is unavailable.
 func New(cfg *config.Config) (*App, error) {
-	db, err := store.Connect(cfg.DatabaseURL)
+	// Creating the client connects to nothing; the database check needs it first.
+	dockerClient, err := docker.New()
 	if err != nil {
-		return nil, fmt.Errorf("connect to database: %w", err)
+		return nil, fmt.Errorf("create docker client: %w", err)
+	}
+	if len(cfg.QualifiedHosts) > 0 {
+		// Names only: the addresses carry passwords.
+		slog.Info("dialing bundled services by their platform names",
+			"names", cfg.QualifiedHosts, "domain", cfg.PlatformDomain)
+	}
+
+	db, err := connectDatabase(cfg, dockerClient)
+	if err != nil {
+		_ = dockerClient.Close()
+		return nil, err
 	}
 
 	if cfg.SkipMigrations {
 		slog.Warn("BELUNE_SKIP_MIGRATIONS=true — auto-migration disabled, schema may be ahead or behind binary expectations")
 	} else if err := store.RunMigrations(cfg.DatabaseURL, migrations.Files); err != nil {
+		_ = dockerClient.Close()
 		db.Close()
 		return nil, fmt.Errorf("run migrations: %w", err)
 	}
 
 	queries := generated.New(db)
-
-	dockerClient, err := docker.New()
-	if err != nil {
-		db.Close()
-		return nil, fmt.Errorf("create docker client: %w", err)
-	}
 
 	// Everything that acts on containers goes through the resolver rather than
 	// this client, so the day a second host exists only the resolver changes.
@@ -176,6 +183,7 @@ func New(cfg *config.Config) (*App, error) {
 	// CrowdSec runs cscli inside the crowdsec container, so it needs the same Docker
 	// client the capability prober uses to exec into Caddy's.
 	crowdsecSvc := crowdsec.NewService(queries, crowdsec.NewController(crowdsec.NewContainerRunner(dockerClient)), cfg.Keyring, auditSvc)
+	crowdsecSvc.SetPlatformDomain(cfg.PlatformDomain)
 	capiManager := crowdsec.NewCAPIManager(dockerClient, queries)
 	taskHandler := &worker.TaskHandler{
 		CAPI:                  capiManager,
@@ -395,6 +403,19 @@ func (a *App) Run(ctx context.Context) error {
 	})
 
 	return g.Wait()
+}
+
+// connectDatabase opens the pool, after making sure no container on a project
+// network answers to a name the configuration dials.
+func connectDatabase(cfg *config.Config, rt runtime.ContainerRuntime) (*pgxpool.Pool, error) {
+	if err := service.CheckPlatformNames(context.Background(), cfg, rt); err != nil {
+		return nil, err
+	}
+	db, err := store.Connect(cfg.DatabaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("connect to database: %w", err)
+	}
+	return db, nil
 }
 
 // resolveCaddyContainer fills in the Caddy container's real name by looking for

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/belune-hq/belune/internal/netalias"
 	"github.com/belune-hq/belune/internal/pkg/crypto"
 )
 
@@ -48,7 +49,13 @@ const (
 )
 
 type Config struct {
-	Port               int
+	Port int
+	// PlatformDomain is BELUNE_PLATFORM_DOMAIN: when set, the bundled services'
+	// bare names in the addresses below are dialed as <name>.<domain>.
+	PlatformDomain string
+	// QualifiedHosts are the names that rewrite changed, for the startup log.
+	QualifiedHosts []string
+
 	DatabaseURL        string
 	RedisURL           string
 	JWTSecret          string
@@ -344,8 +351,27 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	cfg.Keyring = keyring
+	cfg.qualifyAddresses(os.Getenv(netalias.DomainEnv))
 
 	return cfg, nil
+}
+
+// qualifyAddresses is the one place configured addresses are rewritten, so that
+// every consumer, and the reserved alias names, read the same value. BuildKit's
+// is read from the environment by buildkit.Host, which does the same. The public
+// URLs are links handed to browsers, not addresses Belune dials.
+func (c *Config) qualifyAddresses(domain string) {
+	q := netalias.NewQualifier(domain)
+	c.PlatformDomain = q.Domain
+	c.DatabaseURL = q.Postgres(c.DatabaseURL)
+	for _, address := range []*string{
+		&c.RedisURL, &c.CaddyAdminURL, &c.CaddyTLSProbeAddr, &c.DashboardUpstream,
+		&c.OTLPEndpoint, &c.SMTPHost, &c.BackupS3Endpoint,
+	} {
+		*address = q.Address(*address)
+	}
+	q.Address(os.Getenv("BUILDKIT_HOST")) // only to have it named in the log
+	c.QualifiedHosts = q.Changed
 }
 
 // beluneDir returns the PaaS install directory, used to derive default paths.

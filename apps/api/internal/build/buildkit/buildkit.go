@@ -9,12 +9,14 @@ import (
 	"net/url"
 	"os"
 	"time"
+
+	"github.com/belune-hq/belune/internal/netalias"
 )
 
 // Host returns the BuildKit daemon address, BUILDKIT_HOST or the dev default.
 func Host() string {
 	if h := os.Getenv("BUILDKIT_HOST"); h != "" {
-		return h
+		return netalias.NewQualifier(os.Getenv(netalias.DomainEnv)).Address(h)
 	}
 	return "tcp://localhost:1234"
 }

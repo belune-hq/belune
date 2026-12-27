@@ -52,6 +52,10 @@ function buildCrumbs(
     crumbs.push({ label: "New Project" });
     return crumbs;
   }
+  if (segs[1] === "import") {
+    crumbs.push({ label: "Import from Compose" });
+    return crumbs;
+  }
 
   const projectId = segs[1];
   crumbs.push({

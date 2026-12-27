@@ -11,6 +11,8 @@ A **project** groups the applications, databases, and volumes it depends on, plu
 
 **New Project** asks for a name and a slug, auto-derived from the name (lowercase, numbers, and hyphens) but editable before you save. 
 
+If you already have a `docker-compose.yml`, [import it](/docs/core/project/compose-import) instead.
+
 Creating a project also creates its own private Docker network behind the scenes — it's what every application and database you add will join.
 
 A project has four tabs: **Overview**, **Backups** ([destinations](/docs/core/project/backup-destinations) and recent activity), **Env Vars**, and **Settings**.

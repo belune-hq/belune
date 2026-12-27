@@ -4,6 +4,7 @@
   "pages": [
     "overview",
     "backup-destinations",
-    "templates"
+    "templates",
+    "compose-import"
   ]
 }

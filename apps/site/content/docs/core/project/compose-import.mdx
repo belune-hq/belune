@@ -1,0 +1,57 @@
+---
+title: Import From Docker Compose
+description: Turn a docker-compose file into Belune applications and databases, reviewing every decision first.
+---
+
+Belune can read a Docker Compose file, show you what it would create, and create it. Start from **Import from Compose** on the **Projects** page to make a new project, or from **Import Compose** on a project to add to one you have.
+
+The import has three steps. In **Source**, paste or upload the compose file, and a `.env` file if it uses variables. In **Review**, answer the questions and fix anything that is refused. **Import** then saves everything at once and schedules the deploys. If anything cannot be saved, nothing is.
+
+Nothing in the file is dropped silently: each feature is mapped, asked about, warned about or refused.
+
+## What Maps Directly
+
+- The image, entrypoint and command (as argument lists, exactly as Compose reads them).
+- Environment variables, including those from `env_file`.
+- Named volumes, as persistent volumes of the application.
+- `depends_on`, as deploy dependencies. A service another one waits to *finish* becomes a run-once [job](/docs/core/application/jobs).
+- `network_mode: service:<name>`, as network sharing.
+- Health check commands, CPU and memory limits, replicas, and runtime settings such as `shm_size`, `user` and `stop_grace_period`.
+- `secrets` and `configs`, as file mounts.
+- Each service name, as a network name other services in the project can use.
+- A Traefik `Host()` rule, as a domain on the application.
+
+Services you give a profile are offered when you tick that profile in **Review**. A reverse proxy such as Traefik or Nginx Proxy Manager is left out by default, because Belune is the proxy.
+
+## What Asks You, and Why
+
+- **Managed database.** An official `postgres`, `mysql` or `mongo` image can run as a Belune [database](/docs/core/database/overview), with backups and managed credentials. It starts empty. The offer is off when a managed database could not behave the same way, and the page says why. A `redis` service is offered but off, because a managed Redis requires a password.
+- **Ports.** The HTTP port is reached through your domains. Any other port can be published on the server only (`127.0.0.1`), or to an allowlist of addresses. Publishing a port needs an admin. To allow everyone, enter `0.0.0.0/0` and `::/0` yourself.
+- **Host paths.** An absolute path on the server can be mounted (admin only), or replaced with a new, empty persistent volume. A relative directory becomes an empty volume; your files are not copied.
+- **Existing volumes.** A volume that already exists on the server can be adopted with its data (admin only), or replaced with an empty one. Stop any container still using it first.
+- **Files.** The import cannot read files from your computer. Where the compose file refers to one, paste its contents, or import without it.
+
+Importing into a project changes nothing that is already in it.
+
+## What Is Refused
+
+A refusal blocks the import until you resolve it. Leaving the service out, with its switch in **Review**, always lifts a refusal about that service alone.
+
+| Refused | What to Do Instead |
+|---|---|
+| `network_mode: host` or `none` | Publish the ports the service needs. |
+| `privileged` | Grant the specific capability or device with `cap_add` or `devices`. |
+| Mounting the Docker socket | Leave the service out. |
+| One volume or directory shared by two services | Each would get its own empty copy, because a persistent volume belongs to one application. Keep one of the services, or, as an admin with an absolute host path, choose the host path for both. |
+| A service with `build` and no `image` | Create an application from the repository instead. |
+| External networks, and `include` or `extends` from another file | Put everything in one file. |
+
+## After the Import
+
+Imported services are ordinary Belune applications and databases. Nothing stays linked to the compose file: change them in the dashboard, and importing the file again creates new ones.
+
+Deploys start once the imported databases are running, which can take a minute or two.
+
+## Admin Permissions
+
+Host paths, published ports, extra capabilities, devices and adopting a volume are for admins. A member sees them marked as needing an admin. An import that includes any of them must be made from an admin's signed-in session; an API token is refused.

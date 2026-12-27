@@ -34,6 +34,7 @@ import { Route as DevThemeRouteImport } from './routes/dev.theme'
 import { Route as AppDeploymentsIndexRouteImport } from './routes/_app/deployments/index'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects/index'
 import { Route as AppProjectsProjectIdRouteImport } from './routes/_app/projects/$projectId'
+import { Route as AppProjectsImportRouteImport } from './routes/_app/projects/import'
 import { Route as AppProjectsNewRouteImport } from './routes/_app/projects/new'
 import { Route as AppRequestsIndexRouteImport } from './routes/_app/requests/index'
 import { Route as AppProjectsProjectIdIndexRouteImport } from './routes/_app/projects/$projectId/index'
@@ -179,6 +180,11 @@ const AppProjectsProjectIdRoute = AppProjectsProjectIdRouteImport.update({
   path: '/projects/$projectId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProjectsImportRoute = AppProjectsImportRouteImport.update({
+  id: '/projects/import',
+  path: '/projects/import',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppProjectsNewRoute = AppProjectsNewRouteImport.update({
   id: '/projects/new',
   path: '/projects/new',
@@ -320,6 +326,7 @@ export interface FileRoutesByFullPath {
   '/templates': typeof AppTemplatesRoute
   '/dev/theme': typeof DevThemeRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRouteWithChildren
+  '/projects/import': typeof AppProjectsImportRoute
   '/projects/new': typeof AppProjectsNewRoute
   '/deployments/': typeof AppDeploymentsIndexRoute
   '/projects/': typeof AppProjectsIndexRoute
@@ -365,6 +372,7 @@ export interface FileRoutesByTo {
   '/team': typeof AppTeamRoute
   '/templates': typeof AppTemplatesRoute
   '/dev/theme': typeof DevThemeRoute
+  '/projects/import': typeof AppProjectsImportRoute
   '/projects/new': typeof AppProjectsNewRoute
   '/deployments': typeof AppDeploymentsIndexRoute
   '/projects': typeof AppProjectsIndexRoute
@@ -412,6 +420,7 @@ export interface FileRoutesById {
   '/_app/templates': typeof AppTemplatesRoute
   '/dev/theme': typeof DevThemeRoute
   '/_app/projects/$projectId': typeof AppProjectsProjectIdRouteWithChildren
+  '/_app/projects/import': typeof AppProjectsImportRoute
   '/_app/projects/new': typeof AppProjectsNewRoute
   '/_app/deployments/': typeof AppDeploymentsIndexRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
@@ -460,6 +469,7 @@ export interface FileRouteTypes {
     | '/templates'
     | '/dev/theme'
     | '/projects/$projectId'
+    | '/projects/import'
     | '/projects/new'
     | '/deployments/'
     | '/projects/'
@@ -505,6 +515,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/templates'
     | '/dev/theme'
+    | '/projects/import'
     | '/projects/new'
     | '/deployments'
     | '/projects'
@@ -551,6 +562,7 @@ export interface FileRouteTypes {
     | '/_app/templates'
     | '/dev/theme'
     | '/_app/projects/$projectId'
+    | '/_app/projects/import'
     | '/_app/projects/new'
     | '/_app/deployments/'
     | '/_app/projects/'
@@ -761,6 +773,13 @@ declare module '@tanstack/react-router' {
       path: '/projects/$projectId'
       fullPath: '/projects/$projectId'
       preLoaderRoute: typeof AppProjectsProjectIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/import': {
+      id: '/_app/projects/import'
+      path: '/projects/import'
+      fullPath: '/projects/import'
+      preLoaderRoute: typeof AppProjectsImportRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/projects/new': {
@@ -993,6 +1012,7 @@ interface AppRouteChildren {
   AppTeamRoute: typeof AppTeamRoute
   AppTemplatesRoute: typeof AppTemplatesRoute
   AppProjectsProjectIdRoute: typeof AppProjectsProjectIdRouteWithChildren
+  AppProjectsImportRoute: typeof AppProjectsImportRoute
   AppProjectsNewRoute: typeof AppProjectsNewRoute
   AppDeploymentsIndexRoute: typeof AppDeploymentsIndexRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
@@ -1015,6 +1035,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppTeamRoute: AppTeamRoute,
   AppTemplatesRoute: AppTemplatesRoute,
   AppProjectsProjectIdRoute: AppProjectsProjectIdRouteWithChildren,
+  AppProjectsImportRoute: AppProjectsImportRoute,
   AppProjectsNewRoute: AppProjectsNewRoute,
   AppDeploymentsIndexRoute: AppDeploymentsIndexRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,

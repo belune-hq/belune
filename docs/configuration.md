@@ -80,10 +80,11 @@ Rotation is a procedure, not a setting — see
 
 | Variable | Default | Notes |
 |---|---|---|
+| `BELUNE_PLATFORM_DOMAIN` | *empty* | *Internal* — set to `belune.internal` by the shipped compose file; don't change it. When set, a configured address whose host is exactly a bundled service (`postgres`, `redis`, `caddy`, `crowdsec`, `buildkit`, `belune`) is dialed as `<name>.belune.internal`, a network alias the same file defines. `.env` is not rewritten |
 | `CADDY_ADMIN_URL` | `http://localhost:2019` | Caddy admin API: `http://…` or `unix:///path/to/socket`. The production stack uses `unix:///run/caddy-admin/admin.sock`, set in its compose file |
 | `CADDY_CONTAINER_NAME` | *auto-detect* | *Internal* — found by the `belune-system=caddy` label; only set it if you run Caddy outside the Compose stack |
 | `CADDY_TLS_PROBE_ADDR` | `caddy:443` | *Internal* — where the TLS status probe dials |
-| `DASHBOARD_UPSTREAM` | `belune:8080` | *Internal* — set by Compose and the Caddyfile template |
+| `DASHBOARD_UPSTREAM` | `belune:8080` | *Internal* — where Caddy dials Belune. To override it, use a dotted name or an IP. The same goes for `BELUNE_DASHBOARD_UPSTREAM` and for an address inside `BELUNE_CADDY_GLOBAL_OPTIONS`, such as an `acme_ca`: these are read by Caddy, so Belune cannot keep a network alias from taking over a single-word name in them |
 | `API_CONTAINER_NAME` | *self-detect* | *Internal* — overriding risks attaching to the wrong container |
 | `PROXY_PEER_CIDRS` | *empty* | Extra TCP peers to treat as the Caddy proxy, comma-separated addresses or CIDRs. Belune finds its own Caddy container; set this only when it cannot (the dev stack, where the API runs on the host, or a Caddy that is not a container). ⚠️ Every entry may claim any client IP, so never list a network you do not control |
 | `ACCESS_LOG_PATH` | `../../infra/caddy/logs/access.log` | *Internal* — Caddy access log the request-log tailer reads |

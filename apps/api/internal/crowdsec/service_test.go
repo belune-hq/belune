@@ -128,7 +128,7 @@ type rig struct {
 func newRig(t *testing.T) *rig {
 	t.Helper()
 	r := &rig{store: &memStore{}, run: newFakeRunner(), audit: &recordingAudit{}, now: time.Date(2026, 10, 25, 12, 0, 0, 0, time.UTC)}
-	r.svc = NewService(r.store, NewController(r.run), xorCipher{}, r.audit)
+	r.svc = NewService(r.store, NewController(r.run), xorCipher{}, r.audit, "")
 	r.svc.now = func() time.Time { return r.now }
 	// An empty, healthy local API by default.
 	r.run.on("bouncers list", "[]", nil).
@@ -235,6 +235,25 @@ func TestPrepare_RegistersTheBouncerAndSealsItsKey(t *testing.T) {
 
 	row, _ := r.store.GetCrowdSecConfig(context.Background())
 	assert.Equal(t, "sealed:KEY-FROM-CROWDSEC", string(row.BouncerKeyEncrypted), "the key is stored sealed")
+}
+
+// Caddy is on every project network, so a bare `crowdsec` there could be answered
+// by an app, and bans would silently stop. Under the domain it is no longer
+// reserved, so what Prepare hands over has to be dotted.
+func TestPrepare_AddressGivenToCaddy(t *testing.T) {
+	for domain, want := range map[string]string{
+		"":                "http://crowdsec:8080",
+		"belune.internal": "http://crowdsec.belune.internal:8080",
+	} {
+		r := newRig(t)
+		r.svc = NewService(r.store, NewController(r.run), xorCipher{}, r.audit, domain)
+		r.enable(t)
+		r.run.on("bouncers add", "KEY", nil)
+
+		d, err := r.svc.Prepare(context.Background())
+		require.NoError(t, err)
+		assert.Equal(t, want, d.APIURL, "domain %q", domain)
+	}
 }
 
 func TestPrepare_KeepsAnExistingRegistration(t *testing.T) {

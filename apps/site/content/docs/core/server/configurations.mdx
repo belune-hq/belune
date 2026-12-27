@@ -196,6 +196,16 @@ Instance-wide settings and host housekeeping — the instance's identity and the
 The HTTPS status badge reflects the live state: **HTTPS active**, **Waiting for certificate**, **Expiring**, **Expired**, **Failed**, or **HTTPS off**, with a manual recheck button and a timestamp for when it was last checked.
 </Callout>
 
+### Bundled Service Names
+
+Belune reaches its own Postgres, Redis, Caddy, CrowdSec and BuildKit by dotted names such as `postgres.belune.internal`, which the shipped compose file defines as network aliases. A dotted name gets no answer while its service is down, whereas a single word such as `postgres` could be answered by an application using it as its [network alias](/docs/core/application/settings#network-alias).
+
+The compose file turns this on with `BELUNE_PLATFORM_DOMAIN`. Don't change it. Your `.env` keeps its values: `DATABASE_URL` and `REDIS_URL` that name a bundled service are qualified when Belune reads them, and any other host is left as written.
+
+If an address in `.env` names a single-word host that an application or database already answers to, Belune refuses to start and names the container. Change the address to a dotted name or an IP, or disconnect the container as the message describes.
+
+In settings that only Caddy reads, such as `BELUNE_DASHBOARD_UPSTREAM` and `BELUNE_CADDY_GLOBAL_OPTIONS` (an `acme_ca` address), use a dotted name or an IP.
+
 ### Metrics Retention
 
 <Screenshot name="server-metrics-retention" alt="The Metrics Retention card: host metrics, application logs, and request log windows." />

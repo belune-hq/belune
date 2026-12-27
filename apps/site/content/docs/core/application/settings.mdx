@@ -211,7 +211,7 @@ An alias:
 - is unique within its project, across applications and databases;
 - cannot contain an 8-character hexadecimal segment, which Belune's own container names use;
 - cannot be `localhost`;
-- cannot be a single-word hostname that Belune itself is configured to connect to, such as `minio` in a backup destination at `http://minio:9000`. On a standard install this includes `postgres`, `redis`, `buildkit`, `caddy`, `crowdsec` and `belune`.
+- cannot be a single-word hostname that Belune itself is configured to connect to, such as `minio` in a backup destination at `http://minio:9000`. The bundled services do not count: with the shipped compose file Belune reaches them by [dotted names](/docs/core/server/configurations#bundled-service-names), so `postgres` and `redis` are yours to use. An install running an older compose file still reserves `postgres`, `redis`, `buildkit`, `caddy`, `crowdsec` and `belune`.
 
 Preview deployments and applications running [inside another's network](/docs/core/application/network-sharing) have none.
 

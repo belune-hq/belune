@@ -127,12 +127,12 @@ func (p *AliasPolicy) notStillAnswered(ctx context.Context, runtimes runtime.Run
 	return nil
 }
 
-// dialed lists every address Belune is configured to connect to.
-func (p *AliasPolicy) dialed(ctx context.Context) ([]string, error) {
-	c := p.cfg
+// configuredAddresses are the addresses Belune is configured to connect to
+// without reading the database.
+func configuredAddresses(c *config.Config) []string {
 	out := []string{
 		c.RedisURL, buildkit.Host(), c.CaddyAdminURL, c.CaddyTLSProbeAddr, c.DashboardUpstream,
-		crowdsec.APIURL, c.OTLPEndpoint, c.SMTPHost, c.PublicBaseURL, c.WebhookPublicURL,
+		crowdsec.APIURLFor(c.PlatformDomain), c.OTLPEndpoint, c.SMTPHost, c.PublicBaseURL, c.WebhookPublicURL,
 	}
 	// The platform's remote backup storage, which the Remote Storage card can
 	// set after startup. The .env value too: a blank saved one falls back to it.
@@ -148,6 +148,12 @@ func (p *AliasPolicy) dialed(ctx context.Context) ([]string, error) {
 			out = append(out, fallback.Host)
 		}
 	}
+	return out
+}
+
+// dialed lists every address Belune connects to.
+func (p *AliasPolicy) dialed(ctx context.Context) ([]string, error) {
+	out := configuredAddresses(p.cfg)
 	stored, err := p.queries.ListStoredDialedURLs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("listing stored addresses: %w", err)

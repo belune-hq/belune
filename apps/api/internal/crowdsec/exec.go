@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/belune-hq/belune/internal/netalias"
 	"github.com/belune-hq/belune/internal/runtime"
 )
 
@@ -29,8 +30,8 @@ const (
 	// to both.
 	SystemLabel = "crowdsec"
 
-	// APIURL is where Caddy reaches the local API: the compose service name on the
-	// project network. Not published to the host.
+	// APIURL is where Caddy reaches the local API: the compose service name, not
+	// published to the host. What Caddy is given is APIURLFor.
 	APIURL = "http://crowdsec:8080"
 
 	// execTimeout bounds one cscli call. A call is ~100ms against a healthy API; a
@@ -46,6 +47,9 @@ const (
 	// ask at once.
 	maxParallel = 4
 )
+
+// APIURLFor is APIURL under the platform domain (netalias.DomainEnv).
+func APIURLFor(domain string) string { return netalias.NewQualifier(domain).Address(APIURL) }
 
 // ErrUnavailable means the CrowdSec container could not be reached: it is absent,
 // stopped, or the runtime would not exec into it. It is not "CrowdSec said no".

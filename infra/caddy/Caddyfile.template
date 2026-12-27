@@ -39,7 +39,7 @@
 # port, so writing `:80, :443` would split this into srv0=:443 + srv1=:80 and
 # quietly strand every dynamically-added route on the wrong server.
 :80 {
-	# The API's address *on Caddy's network* — the compose service name, not
+	# The API's address *on Caddy's network* — its dotted compose alias, not
 	# localhost, which from in here is Caddy itself. The API re-asserts this at
 	# startup (DASHBOARD_UPSTREAM); the default keeps a freshly-started Caddy
 	# working before it connects.
@@ -49,7 +49,7 @@
 	# header when, and only when, the connection comes from this container. This is
 	# one of three places the dashboard is served from (see
 	# newDashboardProxyHandle); leaving it out attributes every visitor to Caddy.
-	reverse_proxy {$BELUNE_DASHBOARD_UPSTREAM:belune:8080} {
+	reverse_proxy {$BELUNE_DASHBOARD_UPSTREAM:belune.belune.internal:8080} {
 		header_up X-Belune-Client-IP {client_ip}
 	}
 }

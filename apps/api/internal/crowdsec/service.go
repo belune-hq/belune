@@ -96,6 +96,8 @@ type Service struct {
 	audit  Auditor
 	now    func() time.Time
 
+	platformDomain string
+
 	// regMu serialises bouncer registration. Two admins pressing Enable together
 	// must not each register a bouncer and each store a different key.
 	regMu sync.Mutex
@@ -106,8 +108,10 @@ type Service struct {
 	autoban autobanRun
 }
 
-func NewService(store Store, ctl *Controller, cipher Cipher, audit Auditor) *Service {
-	return &Service{store: store, ctl: ctl, cipher: cipher, audit: audit, now: time.Now}
+// platformDomain (netalias.DomainEnv, "" when unset) qualifies the address Caddy
+// is given for the local API.
+func NewService(store Store, ctl *Controller, cipher Cipher, audit Auditor, platformDomain string) *Service {
+	return &Service{store: store, ctl: ctl, cipher: cipher, audit: audit, now: time.Now, platformDomain: platformDomain}
 }
 
 // DefaultPolicy is the policy of an install that never touched it.
@@ -395,7 +399,7 @@ func (s *Service) Prepare(ctx context.Context) (proxy.CrowdSecDesire, error) {
 	if !row.Enabled {
 		return proxy.CrowdSecDesire{}, nil
 	}
-	desire := proxy.CrowdSecDesire{Enabled: true, APIURL: APIURL}
+	desire := proxy.CrowdSecDesire{Enabled: true, APIURL: APIURLFor(s.platformDomain)}
 
 	h := s.Look(ctx)
 	if !h.Reachable {

@@ -51,6 +51,9 @@ type ComposeImportParams struct {
 type ImportedResource struct {
 	Service string `json:"service"`
 	ID      string `json:"id"`
+	// Scheduled is set on a database only: whether its provisioning was queued.
+	// Nothing queues it later.
+	Scheduled *bool `json:"scheduled,omitempty"`
 }
 
 // ComposeImportResult is what was written, and what the caller still has to queue

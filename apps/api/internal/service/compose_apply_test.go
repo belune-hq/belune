@@ -29,16 +29,22 @@ func TestImportComposeRefusesAMemberTheAdminGrants(t *testing.T) {
 		"host mount": `volumes: ["/srv/a:/a"]`,
 		"port":       `ports: ["5432:5432", "6379:6379"]`,
 		"capability": `cap_add: [NET_ADMIN]`,
+		"device":     `devices: ["/dev/net/tun:/dev/net/tun"]`,
+		"adopted":    "volumes: [data:/d]\nvolumes:\n  data: {name: existing-data}",
 	} {
 		t.Run(name, func(t *testing.T) {
 			in := composeimport.Input{Compose: "services:\n  x:\n    image: a/b:1\n    " + grant + "\n", BeluneDir: "/opt/belune"}
 			project, err := composeimport.Load(ctx, in)
 			require.NoError(t, err)
 			choices := map[string]string{}
-			if name == "capability" {
+			switch name {
+			case "capability":
 				choices["services.x.cap_add[0]"] = "grant"
+			case "device":
+				choices["services.x.devices[0]"] = "grant"
 			}
-			plan, err := composeimport.BuildPlan(project, in, "admin", composeimport.Facts{}, choices)
+			facts := composeimport.Facts{ExistingVolumes: map[string]composeimport.VolumeFact{"existing-data": {Exists: true}}}
+			plan, err := composeimport.BuildPlan(project, in, "admin", facts, choices)
 			require.NoError(t, err)
 			require.True(t, service.ImportNeedsAdmin(plan))
 

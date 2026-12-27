@@ -64,7 +64,7 @@ func newApplyFixture(t *testing.T) depsFixture {
 	t.Helper()
 	f := newDepsFixture(t)
 	env.Asynq.Tasks = nil
-	t.Cleanup(func() { env.Asynq.Tasks, env.Asynq.EnqueueErr = nil, nil })
+	t.Cleanup(func() { env.Asynq.Tasks, env.Asynq.EnqueueErr, env.Asynq.EnqueueTypeErr = nil, nil, nil })
 	return f
 }
 
@@ -304,21 +304,45 @@ services:
 }
 
 func TestComposeApply_AdminGrantsNeedASession(t *testing.T) {
+	// One case per grant that has an admin + session route of its own.
+	for name, tc := range map[string]struct {
+		service string
+		choices map[string]string
+		written string
+	}{
+		"host mount":     {`volumes: ["/srv/media:/media"]`, nil, "application_host_mounts"},
+		"port":           {`ports: ["5432:5432", "6379:6379"]`, nil, "application_ports"},
+		"capability":     {`cap_add: [NET_ADMIN]`, map[string]string{"services.x.cap_add[0]": "grant"}, ""},
+		"device":         {`devices: ["/dev/net/tun:/dev/net/tun"]`, map[string]string{"services.x.devices[0]": "grant"}, ""},
+		"adopted volume": {"volumes: [data:/d]\nvolumes:\n  data: {name: existing-data}", nil, "adopted_volumes"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newApplyFixture(t)
+			composeVolume(t)
+			resp := env.DoRequest(t, "POST", "/api/tokens", map[string]any{"name": "pat", "scopes": service.AllScopes}, testutil.AuthHeader(f.admin))
+			require.Equal(t, http.StatusCreated, resp.StatusCode)
+			pat := testutil.ReadJSON(t, resp)["token"].(string)
+
+			req := map[string]any{"compose": "services:\n  x:\n    image: a/b:1\n    " + tc.service + "\n", "project_name": "p"}
+			body := applyBody(t, pat, req, tc.choices)
+			refusedApply(t, pat, body, http.StatusForbidden, "signed-in session")
+			code, out := applyCompose(t, f.admin, body)
+			require.Equal(t, http.StatusCreated, code, "%v", out)
+			if tc.written != "" {
+				assert.Positive(t, importRows(t)[tc.written])
+			}
+		})
+	}
+}
+
+// A token may import what needs no admin grant.
+func TestComposeApply_TokenWithoutAdminGrants(t *testing.T) {
 	f := newApplyFixture(t)
 	resp := env.DoRequest(t, "POST", "/api/tokens", map[string]any{"name": "pat", "scopes": service.AllScopes}, testutil.AuthHeader(f.admin))
 	require.Equal(t, http.StatusCreated, resp.StatusCode)
 	pat := testutil.ReadJSON(t, resp)["token"].(string)
-
-	req := map[string]any{"compose": hostStack, "project_name": "p"}
-	body := applyBody(t, pat, req, nil)
-	refusedApply(t, pat, body, http.StatusForbidden, "signed-in session")
-	code, out := applyCompose(t, f.admin, body)
-	require.Equal(t, http.StatusCreated, code, "%v", out)
-	assert.Equal(t, []string{"/srv/media"}, queryStrings(t, `SELECT host_path FROM application_host_mounts`))
-
-	// A token may import what needs no admin grant.
-	req = map[string]any{"compose": "services:\n  x: {image: \"a/b:1\"}\n", "project_name": "q"}
-	code, out = applyCompose(t, pat, applyBody(t, pat, req, nil))
+	req := map[string]any{"compose": "services:\n  x: {image: \"a/b:1\"}\n", "project_name": "q"}
+	code, out := applyCompose(t, pat, applyBody(t, pat, req, nil))
 	require.Equal(t, http.StatusCreated, code, "%v", out)
 }
 
@@ -397,16 +421,98 @@ services:
 	assert.Empty(t, env.Proxy.AddedRoutes)
 }
 
-// The import is saved even when nothing can be queued.
+// The import is saved even when nothing can be queued, and says which databases
+// will never start.
 func TestComposeApply_QueueDown(t *testing.T) {
+	for name, tc := range map[string]struct {
+		fail      func()
+		scheduled bool
+	}{
+		"everything": {func() { env.Asynq.EnqueueErr = errors.New("redis is down") }, false},
+		"only the deploy": {func() {
+			env.Asynq.EnqueueTypeErr = map[string]error{"template:finalize": errors.New("redis is down")}
+		}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newApplyFixture(t)
+			body := applyBody(t, f.admin, map[string]any{"compose": applyStack, "project_name": "p"}, nil)
+			tc.fail()
+			code, out := applyCompose(t, f.admin, body)
+			require.Equal(t, http.StatusCreated, code, "%v", out)
+			assert.Equal(t, false, out["deploy_scheduled"])
+			assert.Contains(t, out["message"], "Deploy the applications by hand")
+			assert.Contains(t, out["message"], "delete it and add it again")
+			assert.Equal(t, tc.scheduled, out["databases"].([]any)[0].(map[string]any)["scheduled"])
+			assert.NotContains(t, out["applications"].([]any)[0], "scheduled")
+			assert.Equal(t, 3, importRows(t)["applications"])
+		})
+	}
+}
+
+// What only a chosen answer can get wrong is refused, with nothing written.
+func TestComposeApply_RefusedUnderTheSelection(t *testing.T) {
+	const pg = "  db:\n    image: postgres:16\n    environment: {POSTGRES_PASSWORD: x}\n"
+	database := map[string]string{"services.db.database": "database"}
+	for name, tc := range map[string]struct {
+		compose string
+		choices map[string]string
+		message string
+	}{
+		"database that is a job": {
+			pg + "  app:\n    image: a/b:1\n    depends_on:\n      db: {condition: service_completed_successfully}\n",
+			database, "cannot be a managed database",
+		},
+		"database that is a network parent": {
+			pg + "  side:\n    image: a/b:1\n    network_mode: service:db\n",
+			database, "cannot be a managed database",
+		},
+		"mysql with a root user": {
+			"  db:\n    image: mysql:8\n    environment: {MYSQL_USER: root, MYSQL_PASSWORD: x, MYSQL_ROOT_PASSWORD: y}\n",
+			database, "MYSQL_USER is root",
+		},
+		"domain without an HTTP port": {
+			"  web:\n    image: a/b:1\n    ports: [\"8081:80\"]\n" +
+				"    labels: [\"traefik.enable=true\", \"traefik.http.routers.w.rule=Host(`new.example.com`)\"]\n",
+			map[string]string{"services.web.ports[0]": "skip", "services.web.domains.new.example.com": "add"},
+			"needs an HTTP port",
+		},
+		"env file not sent": {
+			"  web:\n    image: a/b:1\n    env_file: [{path: ./app.env, required: true}]\n",
+			nil, "was not sent",
+		},
+		"config file not sent": {
+			"  web:\n    image: a/b:1\n    configs: [{source: c, target: /etc/app/c.conf}]\nconfigs:\n  c: {file: ./c.conf}\n",
+			nil, "was not sent",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newApplyFixture(t)
+			req := map[string]any{"compose": "services:\n" + tc.compose, "project_name": "p"}
+			refusedApply(t, f.admin, applyBody(t, f.admin, req, tc.choices), http.StatusBadRequest, tc.message)
+		})
+	}
+}
+
+// A left-out network child does not publish through the parent it would have run in.
+func TestComposeApply_LeftOutChildPublishesNothing(t *testing.T) {
 	f := newApplyFixture(t)
-	body := applyBody(t, f.admin, map[string]any{"compose": applyStack, "project_name": "p"}, nil)
-	env.Asynq.EnqueueErr = errors.New("redis is down")
-	code, out := applyCompose(t, f.admin, body)
+	req := map[string]any{"compose": "services:\n  app:\n    image: a/b:1\n  vpn:\n    image: a/c:1\n" +
+		"    network_mode: service:app\n    ports: [\"9000:9000\", \"9001:9001\"]\n", "project_name": "p"}
+	code, out := applyCompose(t, f.admin, applyBody(t, f.admin, req, map[string]string{"services.vpn.include": "leave_out"}))
 	require.Equal(t, http.StatusCreated, code, "%v", out)
-	assert.Equal(t, false, out["deploy_scheduled"])
-	assert.Contains(t, out["message"], "by hand")
-	assert.Equal(t, 3, importRows(t)["applications"])
+	assert.Len(t, out["applications"], 1)
+	assert.Zero(t, importRows(t)["application_ports"])
+}
+
+func TestComposeApply_DomainTLSDisagreement(t *testing.T) {
+	f := newApplyFixture(t)
+	other := f.app(t, "owner")
+	resp := env.DoRequest(t, "POST", "/api/projects/"+f.projectID+"/applications/"+other+"/domains",
+		map[string]any{"hostname": "x.example.com", "path": "/api", "ssl_mode": "off"}, testutil.AuthHeader(f.admin))
+	require.Equal(t, http.StatusCreated, resp.StatusCode, "%v", readJSONClose(t, resp))
+	req := map[string]any{"compose": "services:\n  web:\n    image: a/b:1\n    ports: [\"8081:80\"]\n" +
+		"    labels: [\"traefik.enable=true\", \"traefik.http.routers.w.rule=Host(`x.example.com`)\"]\n", "project_name": "p"}
+	refusedApply(t, f.admin, applyBody(t, f.admin, req, nil), http.StatusBadRequest, "TLS mode")
 }
 
 func TestComposeApply_Quota(t *testing.T) {

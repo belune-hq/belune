@@ -131,7 +131,8 @@ func (h *Handler) ApplyComposeImport(w http.ResponseWriter, r *http.Request) {
 		Databases:    append([]service.ImportedResource{}, res.Databases...),
 	}
 	if !scheduled {
-		out.Message = "everything was imported, but its deployment could not be scheduled: deploy it by hand"
+		out.Message = "everything was saved, but its deployment could not be scheduled. Deploy the applications by hand. " +
+			"A database that stays in Creating was never started: delete it and add it again."
 	}
 	writeJSON(w, http.StatusCreated, out)
 }
@@ -149,15 +150,17 @@ func (h *Handler) scheduleImport(res service.ComposeImportResult) bool {
 	}
 	ok := true
 	databaseIDs := []string{}
-	for _, id := range res.DatabaseIDs {
+	for i, id := range res.DatabaseIDs {
 		databaseIDs = append(databaseIDs, uuidToString(id))
-		task, err := service.NewProvisionDBTask(id)
-		if err != nil {
+		queued := false
+		if task, err := service.NewProvisionDBTask(id); err != nil {
 			slog.Error("compose import: failed to build the provision task", "error", err)
-			ok = false
-			continue
+		} else {
+			queued = enqueue(task, "critical")
 		}
-		ok = enqueue(task, "critical") && ok
+		// res.Databases is in the same order; the slice is shared with the caller.
+		res.Databases[i].Scheduled = &queued
+		ok = queued && ok
 	}
 	if len(res.Applications) == 0 {
 		return ok

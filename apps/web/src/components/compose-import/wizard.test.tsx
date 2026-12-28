@@ -489,6 +489,9 @@ describe("refusals that describe one shared fact", () => {
     expect(summary.getByRole("listitem").textContent).toContain(
       "data is used by a, b, c (3 services)",
     );
+    expect(summary.getByRole("listitem").textContent).toContain(
+      "leave all but one of them out",
+    );
     for (const name of NAMES) {
       const scroll = vi.fn();
       screen.getByTestId(`compose-service-${name}`).scrollIntoView = scroll;
@@ -507,9 +510,43 @@ describe("refusals that describe one shared fact", () => {
           .textContent,
       ).toContain("data is used by a, b, and"),
     );
+    expect(
+      within(screen.getByTestId("compose-refusals")).getByRole("listitem")
+        .textContent,
+    ).toContain("leave one of them out");
     fireEvent.click(screen.getByRole("switch", { name: "Include b" }));
     await after(() =>
       expect(screen.queryByTestId("compose-refusals")).toBeNull(),
+    );
+  });
+});
+
+describe("a shared host path", () => {
+  it("tells a member an admin can mount it", async () => {
+    useAuthStore.setState({ user: { role: "member" } as User });
+    h.plan.mockImplementation(async () => ({
+      project_name: "stack",
+      available_profiles: [],
+      services: [],
+      volumes: [],
+      items: [],
+      blocking: true,
+      digest: "d",
+      resolved: {
+        services: [],
+        items: [],
+        blocking: true,
+        refusals: ["a", "b"].map((name) =>
+          item(`services.${name}.volumes[0].shared`, "refused", {
+            group: "shared:path:/srv/data",
+          }),
+        ),
+      },
+    }));
+    render(<ComposeImportWizard />);
+    await review();
+    expect(screen.getByTestId("compose-refusals").textContent).toContain(
+      "leave one of them out, or ask an admin to mount the host path",
     );
   });
 });

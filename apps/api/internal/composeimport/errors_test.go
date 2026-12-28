@@ -42,6 +42,16 @@ func TestUnsetVariableIsNamedOnce(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestVariablesSetInEnvAreNotNamed(t *testing.T) {
+	compose := "services:\n"
+	for name, variable := range map[string]string{"a": "SET", "b": "UNSET"} {
+		compose += "  " + name + ":\n    image: a/b:1\n    healthcheck:\n      test: [CMD, \"true\"]\n      retries: $" + variable + "\n"
+	}
+	msg := loadMessage(t, Input{Compose: compose, Env: "SET=3\n"})
+	assert.Contains(t, msg, "`UNSET` has no value")
+	assert.NotContains(t, msg, "`SET`")
+}
+
 func TestManyUnsetVariablesAreCounted(t *testing.T) {
 	compose := services(1, "    image: a/b:1\n    healthcheck:\n      test: [CMD, \"true\"]\n      retries: $A\n    environment:\n")
 	for _, name := range strings.Split("BCDEFGHIJK", "") {
@@ -155,6 +165,15 @@ func TestPortCollisionBetweenChildren(t *testing.T) {
 	assert.Len(t, blocking(t, compose, "c"), 1)
 	assert.Empty(t, blocking(t, compose, "a"))
 	assert.Empty(t, blocking(t, compose, "b"))
+
+	// Leaving out "a", which claimed the port first, also has to lift the
+	// refusal. This asks the offered plan's gate: a re-resolved plan would no
+	// longer compute the collision at all.
+	p := plan(t, Input{Compose: compose}, roleAdmin, Facts{})
+	included, kinds := p.Selection()
+	require.Len(t, Refusals(p.Items, included, kinds), 1)
+	included["a"] = false
+	assert.Empty(t, Refusals(p.Items, included, kinds))
 }
 
 func TestCycleStillLiftsWhenOneMemberIsLeftOut(t *testing.T) {

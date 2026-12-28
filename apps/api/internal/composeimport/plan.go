@@ -191,6 +191,9 @@ type PlanItem struct {
 	// File: a choice that asks for a file's contents. It is the key in Input.Files
 	// that supplies them.
 	File string `json:"file,omitempty"`
+	// Group is the same on every refusal that states one fact about several
+	// services, so it can be shown once. Display only.
+	Group string `json:"group,omitempty"`
 }
 
 // PlanOption is one answer to a choice.

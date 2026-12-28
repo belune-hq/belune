@@ -158,7 +158,7 @@ func Load(ctx context.Context, in Input) (project *types.Project, err error) {
 		return nil, inputErrorf("%s", errTooLarge)
 	}
 	if err != nil {
-		return nil, &InputError{msg: strings.ReplaceAll(err.Error(), workingDir+"/", "")}
+		return nil, loadError(strings.ReplaceAll(err.Error(), workingDir+"/", ""), docs, effective, b)
 	}
 	total := len(project.Services) + len(project.DisabledServices)
 	if total == 0 {

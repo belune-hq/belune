@@ -48,7 +48,14 @@ func (pl *planner) network(name string, st *state) {
 	case mode == "bridge" || mode == "default":
 		pl.warn(name, "network_mode", "`network_mode: %s` is ignored: every application joins the project network", mode)
 	case mode == "host" || mode == "none" || strings.HasPrefix(mode, "container:"):
-		deny("network_mode", "`network_mode: %s` is not supported", mode)
+		advice := "to share another service's network, use `network_mode: service:<name>` with a service in this file"
+		switch mode {
+		case "host":
+			advice = "publish the ports the service needs instead"
+		case "none":
+			advice = "remove it, or the service would have no network at all"
+		}
+		deny("network_mode", "`network_mode: %s` is not supported: %s", mode, advice)
 	default:
 		pl.warn(name, "network_mode", "`network_mode: %s` is ignored: every application joins the project network", mode)
 	}

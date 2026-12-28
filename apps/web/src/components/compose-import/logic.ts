@@ -141,6 +141,27 @@ export function answeredRequest(
   return { ...planRequest(inputs), choices: answers.choices, allowlists };
 }
 
+export interface RefusalLine {
+  key: string;
+  /** The items this line stands for; their messages differ only by service. */
+  items: PlanItem[];
+  services: string[];
+}
+
+/** One line per group, and one per ungrouped refusal, in the server's order. */
+export function groupRefusals(refusals: PlanItem[]): RefusalLine[] {
+  const lines = new Map<string, RefusalLine>();
+  for (const item of refusals) {
+    const key = item.group ?? item.id;
+    const line = lines.get(key) ?? { key, items: [], services: [] };
+    line.items.push(item);
+    if (item.service && !line.services.includes(item.service))
+      line.services.push(item.service);
+    lines.set(key, line);
+  }
+  return [...lines.values()];
+}
+
 export function serviceAnchor(name: string) {
   return `compose-service-${name}`;
 }

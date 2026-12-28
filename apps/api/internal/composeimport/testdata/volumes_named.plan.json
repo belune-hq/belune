@@ -184,7 +184,8 @@
       "field": "volumes",
       "status": "refused",
       "admin_only": false,
-      "message": "the external volume `missing_external` does not exist on this server"
+      "message": "the external volume `missing_external` does not exist on this server",
+      "group": "external-volume:missing_external"
     },
     {
       "id": "services.app.volumes[6]",

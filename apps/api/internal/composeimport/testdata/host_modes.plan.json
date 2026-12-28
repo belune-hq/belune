@@ -347,7 +347,7 @@
       "field": "network_mode",
       "status": "refused",
       "admin_only": false,
-      "message": "`network_mode: container:abc` is not supported"
+      "message": "`network_mode: container:abc` is not supported: to share another service's network, use `network_mode: service:\u003cname\u003e` with a service in this file"
     },
     {
       "id": "services.hostnet.network_alias",
@@ -391,7 +391,7 @@
       "field": "network_mode",
       "status": "refused",
       "admin_only": false,
-      "message": "`network_mode: host` is not supported"
+      "message": "`network_mode: host` is not supported: publish the ports the service needs instead"
     },
     {
       "id": "services.ipc.network_alias",
@@ -479,7 +479,7 @@
       "field": "network_mode",
       "status": "refused",
       "admin_only": false,
-      "message": "`network_mode: none` is not supported"
+      "message": "`network_mode: none` is not supported: remove it, or the service would have no network at all"
     },
     {
       "id": "services.pid.network_alias",

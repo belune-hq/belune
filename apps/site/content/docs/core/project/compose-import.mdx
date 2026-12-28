@@ -39,7 +39,9 @@ A refusal blocks the import until you resolve it. Leaving the service out, with 
 
 | Refused | What to Do Instead |
 |---|---|
-| `network_mode: host` or `none` | Publish the ports the service needs. |
+| `network_mode: host` | Publish the ports the service needs. |
+| `network_mode: none` | Remove it, or the service would have no network at all. |
+| `network_mode: container:<name>` | Use `network_mode: service:<name>` with a service in the file. |
 | `privileged` | Grant the specific capability or device with `cap_add` or `devices`. |
 | Mounting the Docker socket | Leave the service out. |
 | One volume or directory shared by two services | Each would get its own empty copy, because a persistent volume belongs to one application. Keep one of the services, or, as an admin with an absolute host path, choose the host path for both. |

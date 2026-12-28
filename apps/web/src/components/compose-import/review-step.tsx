@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label";
 import type { PlannedVolume } from "@/lib/api/compose-import";
 import { CheckLink } from "./check-link";
 import { Message } from "./message";
-import { parseAllowlist, publicPorts, serviceAnchor } from "./logic";
+import { parseAllowlist, publicPorts } from "./logic";
+import { RefusalSummary } from "./refusal-summary";
 import { ServiceCard } from "./service-card";
 import type { ImportSession } from "./use-import-session";
 
@@ -44,27 +45,7 @@ export function ReviewStep({
         <Alert variant="destructive" data-testid="compose-refusals">
           <AlertTitle>This cannot be imported yet</AlertTitle>
           <AlertDescription>
-            <ul className="space-y-1">
-              {resolved.refusals.map((it) => (
-                <li key={it.id}>
-                  {it.service && (
-                    <Button
-                      variant="link"
-                      className="mr-1 h-auto p-0 font-mono"
-                      aria-label={`Show service ${it.service}`}
-                      onClick={() =>
-                        document
-                          .getElementById(serviceAnchor(it.service))
-                          ?.scrollIntoView?.({ block: "start" })
-                      }
-                    >
-                      {it.service}
-                    </Button>
-                  )}
-                  <Message text={it.message} />
-                </li>
-              ))}
-            </ul>
+            <RefusalSummary refusals={resolved.refusals} isAdmin={isAdmin} />
           </AlertDescription>
         </Alert>
       )}
@@ -141,7 +122,7 @@ export function ReviewStep({
 
       {error && (
         <Alert variant="destructive">
-          <AlertDescription className="text-destructive">
+          <AlertDescription className="text-destructive whitespace-pre-line">
             {error.message}{" "}
             {error.unknown && (
               <CheckLink projectId={session.inputs.projectId} />

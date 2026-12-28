@@ -19400,6 +19400,9 @@
           "file": {
             "type": "string"
           },
+          "group": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },

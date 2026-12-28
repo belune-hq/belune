@@ -344,6 +344,14 @@ func (pl *planner) variablesIn(s string) stringVariables {
 		pl.failed = inputErrorf("%s", errTooLarge)
 		return out
 	}
+	out = parseVariables(s)
+	pl.strings[s] = out
+	return out
+}
+
+// parseVariables reads one string. The caller charges the budget for it.
+func parseVariables(s string) stringVariables {
+	var out stringVariables
 	for name, v := range template.ExtractVariables(map[string]any{"v": s}, template.DefaultPattern) {
 		if v.DefaultValue == "" && v.PresenceValue == "" && !v.Required {
 			out.plain = append(out.plain, name)
@@ -352,7 +360,6 @@ func (pl *planner) variablesIn(s string) stringVariables {
 	for _, m := range emptyDefault.FindAllStringSubmatch(s, -1) {
 		out.emptied = append(out.emptied, m[1])
 	}
-	pl.strings[s] = out
 	return out
 }
 

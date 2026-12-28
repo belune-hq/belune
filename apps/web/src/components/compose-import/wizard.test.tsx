@@ -425,3 +425,97 @@ describe("the Compose import wizard", () => {
     await after(() => expect(importButton().disabled).toBe(false));
   });
 });
+
+describe("refusals that describe one shared fact", () => {
+  const NAMES = ["a", "b", "c"];
+  const shared = (names: string[]) =>
+    names.map((name) =>
+      item(`services.${name}.volumes[0].shared`, "refused", {
+        message: `\`data\` is shared with others of ${name}`,
+        group: "shared:volume:data",
+        with: names.filter((n) => n !== name),
+      }),
+    );
+
+  // As the server does: a refusal goes when any service it names is left out.
+  beforeEach(() => {
+    h.plan.mockImplementation(async (req: ComposePlanRequest) => {
+      const includes = NAMES.map((name) =>
+        item(`services.${name}.include`, "choice", {
+          options: options("include", "leave_out"),
+        }),
+      );
+      const all = shared(NAMES);
+      const plan: ComposePlan = {
+        project_name: "stack",
+        available_profiles: [],
+        services: NAMES.map((name) => ({
+          name,
+          include: true,
+          kind: "application",
+          database_offer: null,
+        })),
+        volumes: [],
+        items: [...includes, ...all],
+        blocking: true,
+        digest: "d",
+      };
+      if (req.choices) {
+        const out = NAMES.filter(
+          (n) => req.choices?.[`services.${n}.include`] === "leave_out",
+        );
+        const refusals = all.filter(
+          (it) => !out.some((n) => n === it.service || it.with?.includes(n)),
+        );
+        plan.resolved = {
+          services: plan.services,
+          items: plan.items,
+          blocking: refusals.length > 0,
+          refusals,
+        };
+      }
+      return plan;
+    });
+  });
+
+  it("shows one line with a link to each card, until services are left out", async () => {
+    render(<ComposeImportWizard />);
+    await review();
+    const summary = within(screen.getByTestId("compose-refusals"));
+    expect(summary.getAllByRole("listitem")).toHaveLength(1);
+    expect(summary.getByRole("listitem").textContent).toContain(
+      "data is used by a, b, c (3 services)",
+    );
+    for (const name of NAMES) {
+      const scroll = vi.fn();
+      screen.getByTestId(`compose-service-${name}`).scrollIntoView = scroll;
+      fireEvent.click(
+        summary.getByRole("button", { name: `Show service ${name}` }),
+      );
+      expect(scroll).toHaveBeenCalled();
+      const card = within(screen.getByTestId(`compose-service-${name}`));
+      expect(card.getByText("See the summary above.")).toBeTruthy();
+    }
+
+    for (const name of ["b", "c"])
+      fireEvent.click(screen.getByRole("switch", { name: `Include ${name}` }));
+    await after(() =>
+      expect(screen.queryByTestId("compose-refusals")).toBeNull(),
+    );
+  });
+});
+
+describe("a Source-step error of several lines", () => {
+  it("keeps its line breaks", async () => {
+    h.plan.mockRejectedValue(new ApiError("first line\nsecond line", 400));
+    render(<ComposeImportWizard />);
+    fireEvent.change(screen.getByLabelText("Compose file"), {
+      target: { value: "services: {}" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Plan" }));
+    const alert = await screen.findByText(/first line/);
+    expect(alert.textContent).toContain("first line\nsecond line");
+    // jsdom has no layout: the class is what turns the newline into a break.
+    expect(alert.className).toContain("whitespace-pre-line");
+  });
+});

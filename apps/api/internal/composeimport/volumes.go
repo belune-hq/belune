@@ -191,7 +191,7 @@ func (pl *planner) namedVolume(name string, st *state, field string, v types.Ser
 		it.AdminOnly = true
 		readOnly()
 	case bool(decl.External):
-		deny("the external volume `%s` does not exist on this server", decl.Name)
+		deny("the external volume `%s` does not exist on this server", decl.Name).Group = "external-volume:" + decl.Name
 	case foreign:
 		deny("volume `%s` uses a volume driver or driver options, which cannot be recreated", decl.Name)
 	default:
@@ -392,6 +392,7 @@ func (pl *planner) sharedMounts() {
 			} else {
 				it = pl.refuse(u.service, u.item+".shared", "`%s` is shared with %s, and a persistent volume belongs to one application", source, with)
 				it.With = others
+				it.Group = "shared:" + key
 			}
 			it.ID = "services." + u.service + "." + u.item + ".shared"
 		}

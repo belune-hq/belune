@@ -84,7 +84,47 @@ func TestDecide(t *testing.T) {
 	}
 }
 
+// The implicit network-parent edge: the parent's container must be running, whatever
+// its health says.
+func TestDecideStarted(t *testing.T) {
+	up := func(health string) []ContainerFact { return []ContainerFact{{Running: true, Health: health}} }
+	tests := []struct {
+		name   string
+		mod    func(*Input)
+		want   Verdict
+		reason string
+	}{
+		{"unhealthy", func(i *Input) { i.Containers = up("unhealthy") }, Ready, ""},
+		{"starting", func(i *Input) { i.Containers = up("starting") }, Ready, ""},
+		{"healthy", func(i *Input) { i.Containers = up("healthy") }, Ready, ""},
+		{"no healthcheck", func(i *Input) { i.Containers = up("") }, Ready, ""},
+		{"not running", func(i *Input) { i.Containers = []ContainerFact{{Running: false}} }, Waiting, "no running container"},
+		{"no containers", func(i *Input) { i.Containers = nil }, Waiting, "no running container"},
+		{"in flight", func(i *Input) { i.InFlight = true }, Waiting, "deploying"},
+		{"stopped", func(i *Input) { i.AppStatus = "stopped" }, Failed, "is stopped"},
+		{"scaled to zero", func(i *Input) { i.Replicas = 0 }, Failed, "is scaled to zero"},
+		{"never deployed", func(i *Input) { i.LatestFinished = "" }, Failed, "has never been deployed"},
+		{"last deploy failed", func(i *Input) { i.LatestFinished = DeployFailed }, Failed, "its last deployment failed"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			in := Input{Kind: KindApplication, Condition: ConditionStarted, RunMode: RunModeService,
+				LatestFinished: DeploySuccess, AppStatus: "running", Replicas: 1, Containers: running}
+			tc.mod(&in)
+			got := Decide(in)
+			require.Equal(t, tc.want, got.Verdict, "reason %q", got.Reason)
+			require.Equal(t, tc.reason, got.Reason)
+		})
+	}
+}
+
 func TestConditionFor(t *testing.T) {
+	// ConditionStarted is the worker's own, never the rule for a stored edge.
+	for _, kind := range []string{KindApplication, KindDatabase} {
+		for _, mode := range []string{"", RunModeService, RunModeJob} {
+			require.NotEqual(t, ConditionStarted, ConditionFor(kind, mode), "%s/%s", kind, mode)
+		}
+	}
 	require.Equal(t, ConditionCompleted, ConditionFor(KindApplication, RunModeJob))
 	require.Equal(t, ConditionReady, ConditionFor(KindApplication, RunModeService))
 	require.Equal(t, ConditionReady, ConditionFor(KindDatabase, ""))

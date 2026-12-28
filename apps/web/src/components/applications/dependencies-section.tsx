@@ -128,7 +128,9 @@ export function DependenciesSection({ projectId, applicationId }: Props) {
                   {networkParent.name}
                 </span>
                 <span className="text-text-faint text-xs">
-                  waits until ready (network parent)
+                  {listed.has(`application:${networkParent.id}`)
+                    ? "waits until ready (network parent)"
+                    : "waits until running (network parent)"}
                 </span>
               </p>
             )}

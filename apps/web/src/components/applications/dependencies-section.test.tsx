@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   data: undefined as unknown,
   mutate: vi.fn(),
   error: null as Error | null,
+  application: undefined as unknown,
 }));
 
 vi.mock("@/lib/hooks/use-dependencies", () => ({
@@ -19,7 +20,7 @@ vi.mock("@/lib/hooks/use-dependencies", () => ({
   }),
 }));
 vi.mock("@/lib/hooks/use-applications", () => ({
-  useApplication: () => ({ data: undefined }),
+  useApplication: () => ({ data: mocks.application }),
   useApplications: () => ({
     data: [
       {
@@ -85,6 +86,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.data = deps();
   mocks.error = null;
+  mocks.application = undefined;
 });
 
 describe("DependenciesSection", () => {
@@ -96,6 +98,35 @@ describe("DependenciesSection", () => {
     expect(items[1].textContent).toContain(
       "waits until completed successfully",
     );
+  });
+
+  it("says the network parent is waited for until running, or ready if listed", () => {
+    mocks.application = {
+      network_parent_id: "wrk",
+      network_parent: { id: "wrk", name: "worker", status: "running" },
+    };
+    const { rerender } = render(
+      <DependenciesSection projectId="p" applicationId="self" />,
+    );
+    expect(
+      screen.getByText("waits until running (network parent)"),
+    ).toBeTruthy();
+
+    // A stored edge on the parent keeps the wait for healthy.
+    mocks.data = deps({
+      dependencies: [
+        {
+          id: "e3",
+          kind: "application",
+          target_id: "wrk",
+          name: "worker",
+          condition: "ready",
+          target_run_mode: "service",
+        },
+      ],
+    });
+    rerender(<DependenciesSection projectId="p" applicationId="self" />);
+    expect(screen.getByText("waits until ready (network parent)")).toBeTruthy();
   });
 
   it("lists what depends on it, read-only", () => {

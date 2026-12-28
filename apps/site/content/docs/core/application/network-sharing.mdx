@@ -29,8 +29,11 @@ inside it is the **child**.
 2. On the child, open **Settings**, choose the parent under **Network**, and save.
 3. Deploy the child. Nothing changes until you do.
 
-Any project member can do this. The child's deploy always waits for the parent to be
-ready. If the parent is stopped, the child's deploy fails at once.
+Any project member can do this. The child's deploy always waits for the parent's
+container to be running. A failing health check on the parent does not block the child,
+except when an imported Compose file asked for it with `depends_on` and
+`condition: service_healthy`: the child then lists the parent under **Dependencies** and
+waits for it to be healthy. If the parent is stopped, the child's deploy fails at once.
 
 ## Limits
 

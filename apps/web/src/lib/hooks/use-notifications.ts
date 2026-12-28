@@ -1,5 +1,10 @@
 import { useCallback } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 import { queryKeys } from "./query-keys";
 import { useSSEWithReconnect } from "./use-sse";
@@ -49,6 +54,31 @@ export function useMarkAllNotificationsRead() {
 }
 
 /**
+ * A finished deploy changes the application's status, which the tables would
+ * otherwise show only at their next poll. Invalidating a project's application
+ * list also covers its applications' details and deployments, which sit under
+ * the same key.
+ */
+function invalidateApplications(qc: QueryClient, link: string | null) {
+  const projectId = link?.match(/^\/projects\/([^/]+)\/applications\//)?.[1];
+  if (projectId) {
+    qc.invalidateQueries({
+      queryKey: queryKeys.applications.all(projectId),
+    });
+    return;
+  }
+  // No project to go by: every project's applications, and nothing else
+  // under ["projects"] (project metrics and the like are slow to refetch).
+  qc.invalidateQueries({
+    predicate: ({ queryKey }) =>
+      typeof queryKey[1] === "string" &&
+      queryKeys.applications
+        .all(queryKey[1])
+        .every((part, i) => queryKey[i] === part),
+  });
+}
+
+/**
  * Subscribes to the live notification SSE stream. The DB is the source of
  * truth, so on each pushed event we reconcile by invalidating the list +
  * unread queries rather than trusting the payload alone; the payload is used
@@ -64,6 +94,9 @@ export function useNotificationStream() {
       try {
         const n = JSON.parse(raw) as Notification;
         toast(n.title, { description: n.body || undefined });
+        if (n.type.startsWith("deployment.")) {
+          invalidateApplications(qc, n.link);
+        }
       } catch {
         // Heartbeats / malformed frames: the invalidation above is enough.
       }

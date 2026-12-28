@@ -123,7 +123,7 @@ export function ReviewStep({
       {error && (
         <Alert variant="destructive">
           <AlertDescription className="text-destructive whitespace-pre-line">
-            {error.message}{" "}
+            <Message text={error.message} />{" "}
             {error.unknown && (
               <CheckLink projectId={session.inputs.projectId} />
             )}

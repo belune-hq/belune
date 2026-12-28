@@ -188,7 +188,7 @@ export function SourceStep({
           )}
           {active && session.error && (
             <Alert variant="destructive">
-              <AlertDescription className="text-destructive">
+              <AlertDescription className="text-destructive whitespace-pre-line">
                 {session.error.message}{" "}
                 {session.error.unknown && (
                   <CheckLink projectId={session.inputs.projectId} />

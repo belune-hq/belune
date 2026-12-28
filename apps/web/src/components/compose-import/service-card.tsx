@@ -100,21 +100,14 @@ function ChoiceItem({
 }
 
 function RefusalText({ item }: { item: PlanItem }) {
-  const shared = item.id.endsWith(".shared");
   return (
     <div className="text-destructive text-sm">
       <p>
         <Message text={item.message} />
       </p>
-      {shared && (
-        <p className="mt-1 text-xs">
-          Each service would get its own empty copy, because a persistent volume
-          belongs to one application. Leave{" "}
-          {[item.service, ...(item.with ?? [])].length > 2
-            ? "all but one of"
-            : "one of"}{" "}
-          {[item.service, ...(item.with ?? [])].join(", ")} out of the import.
-        </p>
+      {/* The summary at the top says what to do, once for all of them. */}
+      {item.group?.startsWith("shared:") && (
+        <p className="mt-1 text-xs">See the summary above.</p>
       )}
     </div>
   );

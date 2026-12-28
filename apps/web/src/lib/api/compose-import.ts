@@ -27,9 +27,12 @@ export interface PlanItem {
   message: string;
   options?: PlanOption[];
   with?: string[];
+  with_any?: string[];
   without?: string[];
   /** Limits the item to one way of running a service with a database offer. */
   when?: "container" | "database";
+  /** The same on refusals that state one fact about several services. */
+  group?: string;
   /** A choice asking for a file's contents: the key in `files` that sends them. */
   file?: string;
 }

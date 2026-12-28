@@ -533,3 +533,14 @@ func TestComposePlan_DigestIsStable(t *testing.T) {
 	assert.Regexp(t, "^[0-9a-f]{64}$", first["digest"])
 	assert.Equal(t, first["digest"], second["digest"])
 }
+
+// Leaving out one of three sharers must not let the other two import with a
+// volume each.
+func TestComposeApply_SharedVolumeAmongThree(t *testing.T) {
+	f := newApplyFixture(t)
+	compose := "services:\n  one:\n    image: a/b:1\n    volumes: [data:/data]\n  two:\n    image: a/b:1\n    volumes: [data:/data]\n" +
+		"  three:\n    image: a/b:1\n    volumes: [data:/data]\nvolumes:\n  data: {}\n"
+	req := map[string]any{"compose": compose, "project_name": "p"}
+	refusedApply(t, f.admin, applyBody(t, f.admin, req, map[string]string{"services.three.include": "leave_out"}),
+		http.StatusBadRequest, "shared with")
+}

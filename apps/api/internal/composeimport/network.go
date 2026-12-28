@@ -48,7 +48,14 @@ func (pl *planner) network(name string, st *state) {
 	case mode == "bridge" || mode == "default":
 		pl.warn(name, "network_mode", "`network_mode: %s` is ignored: every application joins the project network", mode)
 	case mode == "host" || mode == "none" || strings.HasPrefix(mode, "container:"):
-		deny("network_mode", "`network_mode: %s` is not supported", mode)
+		advice := "to share another service's network, use `network_mode: service:<name>` with a service in this file"
+		switch mode {
+		case "host":
+			advice = "publish the ports the service needs instead"
+		case "none":
+			advice = "remove it, or the service would have no network at all"
+		}
+		deny("network_mode", "`network_mode: %s` is not supported: %s", mode, advice)
 	default:
 		pl.warn(name, "network_mode", "`network_mode: %s` is ignored: every application joins the project network", mode)
 	}
@@ -274,15 +281,20 @@ func (pl *planner) sharedNetworks() {
 			continue
 		}
 		group := netshare.Group{Parent: member(st.app)}
+		// The services behind group.Children, in the same order.
+		var services []string
 		for _, child := range st.children {
 			if pl.resolving() && !pl.services[child].include {
 				continue
 			}
 			group.Children = append(group.Children, member(pl.services[child].app))
+			services = append(services, child)
 		}
-		for i, collision := range group.Collisions() {
-			it := pl.refuse(name, fmt.Sprintf("network_ports[%d]", i), "%s", collision)
-			it.With = slices.Clone(st.children)
+		for i, collision := range group.Conflicts() {
+			it := pl.refuse(name, fmt.Sprintf("network_ports[%d]", i), "%s", collision.Message)
+			for _, child := range collision.Children {
+				it.With = append(it.With, services[child])
+			}
 		}
 	}
 }

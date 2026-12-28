@@ -201,9 +201,10 @@
       "status": "refused",
       "admin_only": false,
       "message": "`cache` is shared with worker, and a persistent volume belongs to one application",
-      "with": [
+      "with_any": [
         "worker"
-      ]
+      ],
+      "group": "shared:dir:cache"
     },
     {
       "id": "services.web.volumes[2].shared",
@@ -220,9 +221,10 @@
       "status": "refused",
       "admin_only": false,
       "message": "`compose_files` is shared with worker, and a persistent volume belongs to one application",
-      "with": [
+      "with_any": [
         "worker"
-      ]
+      ],
+      "group": "shared:volume:compose_files"
     },
     {
       "id": "services.worker.network_alias",
@@ -320,9 +322,10 @@
       "status": "refused",
       "admin_only": false,
       "message": "`cache` is shared with web, and a persistent volume belongs to one application",
-      "with": [
+      "with_any": [
         "web"
-      ]
+      ],
+      "group": "shared:dir:cache"
     },
     {
       "id": "services.worker.volumes[2].shared",
@@ -339,9 +342,10 @@
       "status": "refused",
       "admin_only": false,
       "message": "`compose_files` is shared with web, and a persistent volume belongs to one application",
-      "with": [
+      "with_any": [
         "web"
-      ]
+      ],
+      "group": "shared:volume:compose_files"
     }
   ],
   "summary": {

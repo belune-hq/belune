@@ -103,28 +103,46 @@ func (m Member) ports() []int32 {
 	return slices.Compact(out)
 }
 
-// Collisions lists every port claimed twice: by a parent domain and a child (the
+// Collision is one port claimed twice.
+type Collision struct {
+	Message string
+	// Children indexes Group.Children: the one that meets a parent domain, or the
+	// two that meet each other. The collision exists only with all of them.
+	Children []int
+}
+
+// Conflicts lists every port claimed twice: by a parent domain and a child (the
 // domain would reach the child while being labelled, and health-checked, as the
 // parent), or by two children (only one of them can listen on it).
-func (g Group) Collisions() []string {
+func (g Group) Conflicts() []Collision {
 	parentDomains := map[int32]string{}
 	for _, d := range g.Parent.Domains {
 		parentDomains[proxy.ResolveUpstreamPort(d.ContainerPort, g.Parent.App.ContainerPort)] = d.Hostname
 	}
-	owner := map[int32]string{}
-	var out []string
-	for _, c := range g.Children {
+	owner := map[int32]int{}
+	var out []Collision
+	for i, c := range g.Children {
 		for _, p := range c.ports() {
 			if host, ok := parentDomains[p]; ok {
-				out = append(out, fmt.Sprintf("port %d is used by both the domain %s on %s and by %s, which share one network",
-					p, host, g.Parent.App.Name, c.App.Name))
+				out = append(out, Collision{fmt.Sprintf("port %d is used by both the domain %s on %s and by %s, which share one network",
+					p, host, g.Parent.App.Name, c.App.Name), []int{i}})
 			}
 			if other, ok := owner[p]; ok {
-				out = append(out, fmt.Sprintf("port %d is used by both %s and %s, which share one network", p, other, c.App.Name))
+				out = append(out, Collision{fmt.Sprintf("port %d is used by both %s and %s, which share one network",
+					p, g.Children[other].App.Name, c.App.Name), []int{other, i}})
 				continue
 			}
-			owner[p] = c.App.Name
+			owner[p] = i
 		}
+	}
+	return out
+}
+
+// Collisions is the messages of Conflicts.
+func (g Group) Collisions() []string {
+	var out []string
+	for _, c := range g.Conflicts() {
+		out = append(out, c.Message)
 	}
 	return out
 }

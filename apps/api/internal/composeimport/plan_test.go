@@ -289,6 +289,30 @@ services:
 	}
 }
 
+// The deploy of a network child waits only for its parent to be running, so a file
+// that asks for healthy needs a stored dependency to keep that.
+func TestHealthyOnTheNetworkParentIsStored(t *testing.T) {
+	for name, tc := range map[string]struct {
+		dependsOn string
+		want      []PlannedDependency
+	}{
+		"none":            {"", []PlannedDependency{}},
+		"short form":      {"    depends_on: [vpn]\n", []PlannedDependency{}},
+		"service_started": {"    depends_on: {vpn: {condition: service_started}}\n", []PlannedDependency{}},
+		"service_healthy": {"    depends_on: {vpn: {condition: service_healthy}}\n",
+			[]PlannedDependency{{Name: "vpn", Kind: "application", Condition: "ready"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := plan(t, Input{Compose: "services:\n  vpn: {image: a/b:1}\n  torrent:\n    image: a/b:1\n    network_mode: service:vpn\n" + tc.dependsOn}, roleAdmin, Facts{})
+			for _, s := range p.Services {
+				if s.Name == "torrent" {
+					assert.ElementsMatch(t, tc.want, s.App.Dependencies)
+				}
+			}
+		})
+	}
+}
+
 // Every field compose-go can give a service is either read or warned about, so an
 // upgrade that adds a key cannot drop it silently.
 func TestEveryServiceFieldIsAccountedFor(t *testing.T) {

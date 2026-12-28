@@ -118,7 +118,15 @@ func (pl *planner) dependencies() {
 			switch {
 			case target == st.parent:
 				// A missing parent is already refused once, under network_mode.
-				if t != nil {
+				switch {
+				case t == nil:
+				// The implicit wait on a parent is only for it to be running, so
+				// healthy has to be a stored dependency.
+				case t.include && dep.Condition == types.ServiceConditionHealthy:
+					st.app.Dependencies = append(st.app.Dependencies,
+						PlannedDependency{Name: t.app.Name, Kind: depwait.KindApplication, Condition: depwait.ConditionReady})
+					pl.mapped(name, field, "its deploy waits for %s, whose network it shares, to be %s", target, depwait.ConditionReady).When = whenFor(st)
+				default:
 					pl.mapped(name, field, "it waits for %s, whose network it shares", target)
 				}
 				continue

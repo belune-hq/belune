@@ -29,6 +29,11 @@ const (
 	ConditionCompleted = "completed"
 )
 
+// ConditionStarted is the condition of the implicit network-parent edge: the target's
+// container is running, whatever its health says. ⛔ Internal only: never stored, never
+// accepted from a client, and ConditionFor never returns it.
+const ConditionStarted = "started"
+
 // Run modes, as stored on applications.run_mode.
 const (
 	RunModeService = "service"
@@ -135,7 +140,7 @@ const (
 // Input is everything Decide needs. Fields not relevant to the target's Kind are ignored.
 type Input struct {
 	Kind      string
-	Condition string // ConditionReady or ConditionCompleted
+	Condition string // ConditionReady, ConditionCompleted or ConditionStarted
 
 	// Application targets.
 	RunMode string
@@ -185,8 +190,11 @@ func Decide(in Input) Result {
 	case KindDatabase:
 		return decideDatabase(in)
 	case KindApplication:
-		if in.Condition == ConditionCompleted {
+		switch in.Condition {
+		case ConditionCompleted:
 			return decideJob(in)
+		case ConditionStarted:
+			return decideStarted(in)
 		}
 		return decideService(in)
 	}
@@ -225,18 +233,41 @@ func decideJob(in Input) Result {
 	return Result{Failed, "has never run"}
 }
 
-func decideService(in Input) Result {
+// serviceBlocked is what rules out a service before its containers are looked at.
+func serviceBlocked(in Input) (Result, bool) {
 	switch {
 	case in.InFlight:
-		return Result{Waiting, "deploying"}
+		return Result{Waiting, "deploying"}, true
 	case in.LatestFinished == "":
-		return Result{Failed, "has never been deployed"}
+		return Result{Failed, "has never been deployed"}, true
 	case in.LatestFinished == DeployFailed:
-		return Result{Failed, "its last deployment failed"}
+		return Result{Failed, "its last deployment failed"}, true
 	case in.AppStatus == "stopped":
-		return Result{Failed, "is stopped"}
+		return Result{Failed, "is stopped"}, true
 	case in.Replicas == 0:
-		return Result{Failed, "is scaled to zero"}
+		return Result{Failed, "is scaled to zero"}, true
+	}
+	return Result{}, false
+}
+
+// decideStarted asks only for a running container. Health is deliberately ignored: a
+// network child needs the parent's namespace, and a VPN client that reports unhealthy
+// while its tunnel is down still has one.
+func decideStarted(in Input) Result {
+	if res, blocked := serviceBlocked(in); blocked {
+		return res
+	}
+	for _, c := range in.Containers {
+		if c.Running {
+			return Result{Ready, ""}
+		}
+	}
+	return Result{Waiting, "no running container"}
+}
+
+func decideService(in Input) Result {
+	if res, blocked := serviceBlocked(in); blocked {
+		return res
 	}
 
 	var running, starting, unhealthy int

@@ -149,9 +149,15 @@ func (h *TaskHandler) evaluateDependency(ctx context.Context, dc *deployContext,
 	if err != nil {
 		return depwait.Result{}, fmt.Errorf("reading the application: %w", err)
 	}
+	// A stored edge's condition follows its target as it is now. Only the implicit
+	// network-parent edge carries one of its own.
+	condition := depwait.ConditionFor(depwait.KindApplication, target.RunMode)
+	if e.Condition == depwait.ConditionStarted {
+		condition = depwait.ConditionStarted
+	}
 	in := depwait.Input{
 		Kind:      depwait.KindApplication,
-		Condition: depwait.ConditionFor(depwait.KindApplication, target.RunMode),
+		Condition: condition,
 		RunMode:   target.RunMode,
 		AppStatus: target.Status,
 	}
@@ -219,9 +225,10 @@ func (h *TaskHandler) probeTCP(ctx context.Context, addr string) bool {
 	return depwait.DialTCP(ctx, addr)
 }
 
-// withNetworkParent adds the application's network parent as an implicit "ready"
-// dependency: Docker refuses to create a container in a stopped one's network. Not a
-// stored row.
+// withNetworkParent adds the application's network parent as an implicit "started"
+// dependency: Docker refuses to create a container in a stopped one's network, and
+// running is all it asks. Not a stored row. A stored edge to the parent replaces it, so
+// someone who asked to wait for healthy still does.
 func (h *TaskHandler) withNetworkParent(ctx context.Context, dc *deployContext, edges []generated.ListApplicationDependenciesRow) ([]generated.ListApplicationDependenciesRow, error) {
 	parentID := dc.app.NetworkParentID
 	if !parentID.Valid {
@@ -238,6 +245,6 @@ func (h *TaskHandler) withNetworkParent(ctx context.Context, dc *deployContext, 
 	}
 	return append(edges, generated.ListApplicationDependenciesRow{
 		ID: parentID, ApplicationID: dc.applicationID, DependsOnApplicationID: parentID,
-		Condition: depwait.ConditionReady, TargetName: parent.Name,
+		Condition: depwait.ConditionStarted, TargetName: parent.Name,
 	}), nil
 }

@@ -175,6 +175,39 @@ func TestChildWaitsForItsParent(t *testing.T) {
 	})
 }
 
+// unhealthyParent is a parent that deployed fine and whose health check now fails,
+// which is a VPN client with its tunnel down.
+func unhealthyParent(t *testing.T) (parent, child generated.Application, dep generated.Deployment, rt *testutil.MockContainerRuntime) {
+	t.Helper()
+	parent, child, dep = shared(t)
+	setStatus(t, parent.ID, status.ApplicationUnhealthy)
+	state := running(time.Now())
+	state.Health = "unhealthy"
+	rt = &testutil.MockContainerRuntime{InspectStates: map[string]*runtime.ContainerState{parent.Slug: state}}
+	return parent, child, dep, rt
+}
+
+// The child only needs the parent's network, which exists while its container runs.
+func TestChildDoesNotWaitForItsParentsHealth(t *testing.T) {
+	_, child, dep, rt := unhealthyParent(t)
+	setDepTimeout(t, child.ID, 2*time.Second)
+	start := time.Now()
+	require.NoError(t, depHandler(rt).HandleDeployTask(context.Background(), asynq.NewTask("deploy", mustMarshalPayload(t, child.ID, dep.ID))))
+	assert.Less(t, time.Since(start), 2*time.Second)
+	require.Len(t, rt.CreateCalls, 1)
+	assert.Equal(t, child.Slug, rt.CreateCalls[0].Name)
+}
+
+// A stored edge to the parent is the user asking for healthy, and still gets it.
+func TestAStoredEdgeOnTheParentStillWaitsForHealthy(t *testing.T) {
+	parent, child, dep, rt := unhealthyParent(t)
+	dependOnApp(t, child, parent, "ready")
+	setDepTimeout(t, child.ID, time.Second)
+	err := depHandler(rt).HandleDeployTask(context.Background(), asynq.NewTask("deploy", mustMarshalPayload(t, child.ID, dep.ID)))
+	require.ErrorContains(t, err, `dependency "vpn": not ready after 1s: unhealthy`)
+	assertUntouched(t, rt)
+}
+
 // parentDeploy runs the parent's deploy with one attached, successfully deployed
 // child, whose container state is childState.
 func parentDeploy(t *testing.T, childState *runtime.ContainerState, prepare func(child generated.Application)) (*testutil.MockTaskEnqueuer, generated.Deployment, generated.Application, error) {

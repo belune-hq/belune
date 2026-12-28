@@ -19430,6 +19430,12 @@
             },
             "type": "array"
           },
+          "with_any": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "without": {
             "items": {
               "type": "string"

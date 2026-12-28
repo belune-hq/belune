@@ -433,11 +433,12 @@ describe("refusals that describe one shared fact", () => {
       item(`services.${name}.volumes[0].shared`, "refused", {
         message: `\`data\` is shared with others of ${name}`,
         group: "shared:volume:data",
-        with: names.filter((n) => n !== name),
+        with_any: names.filter((n) => n !== name),
       }),
     );
 
-  // As the server does: a refusal goes when any service it names is left out.
+  // As the server does: a refusal goes with its own service, or once every
+  // other sharer is left out.
   beforeEach(() => {
     h.plan.mockImplementation(async (req: ComposePlanRequest) => {
       const includes = NAMES.map((name) =>
@@ -465,7 +466,9 @@ describe("refusals that describe one shared fact", () => {
           (n) => req.choices?.[`services.${n}.include`] === "leave_out",
         );
         const refusals = all.filter(
-          (it) => !out.some((n) => n === it.service || it.with?.includes(n)),
+          (it) =>
+            !out.includes(it.service) &&
+            it.with_any?.some((n) => !out.includes(n)),
         );
         plan.resolved = {
           services: plan.services,
@@ -497,8 +500,14 @@ describe("refusals that describe one shared fact", () => {
       expect(card.getByText("See the summary above.")).toBeTruthy();
     }
 
-    for (const name of ["b", "c"])
-      fireEvent.click(screen.getByRole("switch", { name: `Include ${name}` }));
+    fireEvent.click(screen.getByRole("switch", { name: "Include c" }));
+    await after(() =>
+      expect(
+        within(screen.getByTestId("compose-refusals")).getByRole("listitem")
+          .textContent,
+      ).toContain("data is used by a, b, and"),
+    );
+    fireEvent.click(screen.getByRole("switch", { name: "Include b" }));
     await after(() =>
       expect(screen.queryByTestId("compose-refusals")).toBeNull(),
     );

@@ -98,3 +98,70 @@ func TestNetworkModeRefusalsSayWhatToDo(t *testing.T) {
 		assert.Contains(t, it.Message, advice)
 	}
 }
+
+func blocking(t *testing.T, compose string, leftOut ...string) []string {
+	t.Helper()
+	choices := map[string]string{}
+	for _, name := range leftOut {
+		choices["services."+name+".include"] = "leave_out"
+	}
+	p := planChosen(t, Input{Compose: compose}, roleAdmin, Facts{}, choices)
+	included, kinds := p.Selection()
+	var ids []string
+	for _, it := range Refusals(p.Items, included, kinds) {
+		ids = append(ids, it.ID)
+	}
+	return ids
+}
+
+func TestSharedVolumeStaysRefusedWhileTwoShareIt(t *testing.T) {
+	compose := services(3, "    image: a/b:1\n    volumes: [shared:/data]\n") + "volumes:\n  shared: {}\n"
+	assert.Len(t, blocking(t, compose), 3)
+	assert.Equal(t, []string{"services.svc00.volumes[0].shared", "services.svc01.volumes[0].shared"},
+		blocking(t, compose, "svc02"))
+	assert.Empty(t, blocking(t, compose, "svc01", "svc02"))
+}
+
+func TestPortCollisionIsGatedByTheChildrenInIt(t *testing.T) {
+	// vpn serves 8080 on its domain, which is also a's port; b is not involved.
+	compose := `services:
+  vpn:
+    image: a/b:1
+    labels:
+      traefik.http.routers.r.rule: Host(` + "`vpn.example.com`" + `)
+      traefik.http.services.r.loadbalancer.server.port: "8080"
+  a:
+    image: a/b:1
+    network_mode: service:vpn
+    labels:
+      traefik.http.services.s.loadbalancer.server.port: "8080"
+  b:
+    image: a/b:1
+    network_mode: service:vpn
+    labels:
+      traefik.http.services.s.loadbalancer.server.port: "9000"
+`
+	require.Len(t, blocking(t, compose), 1)
+	assert.Len(t, blocking(t, compose, "b"), 1)
+	assert.Empty(t, blocking(t, compose, "a"))
+}
+
+func TestPortCollisionBetweenChildren(t *testing.T) {
+	compose := "services:\n  vpn:\n    image: a/b:1\n"
+	for name, port := range map[string]string{"a": "9000", "b": "9000", "c": "9100"} {
+		compose += "  " + name + ":\n    image: a/b:1\n    network_mode: service:vpn\n    labels:\n      traefik.http.services.s.loadbalancer.server.port: \"" + port + "\"\n"
+	}
+	require.Len(t, blocking(t, compose), 1)
+	assert.Len(t, blocking(t, compose, "c"), 1)
+	assert.Empty(t, blocking(t, compose, "a"))
+	assert.Empty(t, blocking(t, compose, "b"))
+}
+
+func TestCycleStillLiftsWhenOneMemberIsLeftOut(t *testing.T) {
+	compose := "services:\n"
+	for name, dep := range map[string]string{"a": "b", "b": "c", "c": "a"} {
+		compose += "  " + name + ":\n    image: a/b:1\n    depends_on: [" + dep + "]\n"
+	}
+	assert.Len(t, blocking(t, compose), 3)
+	assert.Empty(t, blocking(t, compose, "c"))
+}

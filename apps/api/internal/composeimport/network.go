@@ -281,15 +281,20 @@ func (pl *planner) sharedNetworks() {
 			continue
 		}
 		group := netshare.Group{Parent: member(st.app)}
+		// The services behind group.Children, in the same order.
+		var services []string
 		for _, child := range st.children {
 			if pl.resolving() && !pl.services[child].include {
 				continue
 			}
 			group.Children = append(group.Children, member(pl.services[child].app))
+			services = append(services, child)
 		}
-		for i, collision := range group.Collisions() {
-			it := pl.refuse(name, fmt.Sprintf("network_ports[%d]", i), "%s", collision)
-			it.With = slices.Clone(st.children)
+		for i, collision := range group.Conflicts() {
+			it := pl.refuse(name, fmt.Sprintf("network_ports[%d]", i), "%s", collision.Message)
+			for _, child := range collision.Children {
+				it.With = append(it.With, services[child])
+			}
 		}
 	}
 }

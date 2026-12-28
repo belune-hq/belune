@@ -181,8 +181,11 @@ type PlanItem struct {
 	AdminOnly bool         `json:"admin_only"`
 	Message   string       `json:"message"`
 	Options   []PlanOption `json:"options,omitempty"`
-	// With: a refusal that applies only while these services are included too.
+	// With: a refusal that applies only while ALL of these services are included too.
 	With []string `json:"with,omitempty"`
+	// WithAny: a refusal that applies only while AT LEAST ONE of these services is
+	// included too.
+	WithAny []string `json:"with_any,omitempty"`
 	// Without: a refusal that applies only while these services are left out.
 	Without []string `json:"without,omitempty"`
 	// When is "container" or "database" for an item that applies only to that way of
@@ -258,6 +261,9 @@ func Refusals(items []PlanItem, included map[string]bool, kinds map[string]strin
 			continue
 		}
 		if slices.ContainsFunc(it.With, func(s string) bool { return !included[s] }) {
+			continue
+		}
+		if len(it.WithAny) > 0 && !slices.ContainsFunc(it.WithAny, func(s string) bool { return included[s] }) {
 			continue
 		}
 		if slices.ContainsFunc(it.Without, func(s string) bool { return included[s] }) {

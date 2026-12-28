@@ -391,7 +391,7 @@ func (pl *planner) sharedMounts() {
 				it = pl.warn(u.service, u.item+".shared", "`%s` is shared with %s; only the host path option keeps it shared", source, with)
 			} else {
 				it = pl.refuse(u.service, u.item+".shared", "`%s` is shared with %s, and a persistent volume belongs to one application", source, with)
-				it.With = others
+				it.WithAny = others
 				it.Group = "shared:" + key
 			}
 			it.ID = "services." + u.service + "." + u.item + ".shared"

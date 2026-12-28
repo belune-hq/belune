@@ -64,6 +64,7 @@ vi.mock("@/components/ui/select", () => ({
   ),
 }));
 
+import { Message } from "./message";
 import { ComposeImportWizard } from "./wizard";
 
 function item(
@@ -563,5 +564,49 @@ describe("a Source-step error of several lines", () => {
     expect(alert.textContent).toContain("first line\nsecond line");
     // jsdom has no layout: the class is what turns the newline into a break.
     expect(alert.className).toContain("whitespace-pre-line");
+  });
+});
+
+// Planner and loader messages name things in backticks.
+describe("an error that names things in backticks", () => {
+  const MESSAGE = "`A` and `B` have no value";
+  const codes = (alert: HTMLElement) =>
+    [...alert.querySelectorAll("code")].map((c) => c.textContent);
+
+  it("shows them as code on the Source step", async () => {
+    h.plan.mockRejectedValue(new ApiError(MESSAGE, 400));
+    render(<ComposeImportWizard />);
+    fireEvent.change(screen.getByLabelText("Compose file"), {
+      target: { value: "services: {}" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Plan" }));
+    const alert = await screen.findByRole("alert");
+    expect(codes(alert)).toEqual(["A", "B"]);
+    expect(alert.textContent).not.toContain("`");
+  });
+
+  it("shows them as code on the Review step, keeping line breaks", async () => {
+    h.apply.mockRejectedValueOnce(new ApiError(`${MESSAGE}\nsecond line`, 400));
+    render(<ComposeImportWizard />);
+    await review();
+    await fillEnvFile();
+    fireEvent.click(importButton());
+    const alert = (await screen.findByText(/second line/)).closest(
+      '[role="alert"]',
+    ) as HTMLElement;
+    expect(codes(alert)).toEqual(["A", "B"]);
+    expect(alert.textContent).not.toContain("`");
+    expect(alert.textContent).toContain("have no value\nsecond line");
+    expect(
+      alert.querySelector('[data-slot="alert-description"]')?.className,
+    ).toContain("whitespace-pre-line");
+  });
+
+  it.each([
+    ["no backtick", "plain words", "plain words"],
+    ["an unpaired backtick", "`A` and `B and more", "A and B and more"],
+  ])("drops no words with %s", (_, text, shown) => {
+    const { container } = render(<Message text={text} />);
+    expect(container.textContent).toBe(shown);
   });
 });
